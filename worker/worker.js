@@ -1,6 +1,69 @@
 const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Creates the tables/columns/indexes the recurring and budget features need, so pushing this
+// Worker is the only deploy step. Every statement is idempotent. The result is cached per Worker
+// instance, so after the first request it costs nothing. A failure is never cached, so it retries.
+let schemaReady = null;
+
+function ensureSchema(env) {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await env.DB.batch([
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS Recurring_Transactions (
+          Recurring_ID TEXT PRIMARY KEY,
+          User_ID TEXT NOT NULL,
+          Type TEXT NOT NULL,
+          Main_Group TEXT NOT NULL,
+          Sub_Group_1 TEXT, Sub_Group_2 TEXT, Sub_Group_3 TEXT, Sub_Group_4 TEXT, Sub_Group_5 TEXT,
+          Description TEXT,
+          Amount REAL NOT NULL,
+          Project_ID TEXT,
+          Frequency TEXT NOT NULL,
+          Start_Date TEXT NOT NULL,
+          End_Date TEXT,
+          Occurrence_Count INTEGER NOT NULL DEFAULT 0,
+          Next_Due TEXT,
+          Is_Active INTEGER NOT NULL DEFAULT 1,
+          Created_At TEXT DEFAULT CURRENT_TIMESTAMP
+        )`),
+        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_recurring_user ON Recurring_Transactions(User_ID)"),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS Budgets (
+          Budget_ID TEXT PRIMARY KEY,
+          User_ID TEXT NOT NULL,
+          Main_Group TEXT NOT NULL,
+          Monthly_Limit REAL NOT NULL,
+          Created_At TEXT DEFAULT CURRENT_TIMESTAMP
+        )`),
+        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_budgets_user ON Budgets(User_ID)")
+      ]);
+
+      // SQLite has no "ADD COLUMN IF NOT EXISTS", so look first. A concurrent instance may add the
+      // column between the check and the ALTER; that "duplicate column" error is harmless.
+      const { results: cols } = await env.DB.prepare("PRAGMA table_info(Finance_Transactions)").all();
+      const existing = new Set((cols || []).map(c => c.name));
+      for (const col of ['Recurring_ID', 'Recurring_Date']) {
+        if (existing.has(col)) continue;
+        try {
+          await env.DB.prepare(`ALTER TABLE Finance_Transactions ADD COLUMN ${col} TEXT`).run();
+        } catch (e) {
+          if (!/duplicate column/i.test(String(e && e.message))) throw e;
+        }
+      }
+
+      await env.DB.prepare(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_fin_recurring_once ON Finance_Transactions(Recurring_ID, Recurring_Date) WHERE Recurring_ID IS NOT NULL"
+      ).run();
+    })().catch(err => {
+      schemaReady = null;
+      throw err;
+    });
+  }
+  return schemaReady;
+}
+
+const SCHEMA_ACTIONS = ['get_finance_ledger', 'get_recurring', 'save_recurring', 'delete_recurring', 'get_budgets', 'save_budget', 'delete_budget'];
+
 // Today's date (YYYY-MM-DD) in Asia/Manila (UTC+8), matching the app's ledger filters.
 function manilaToday() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -112,6 +175,12 @@ export default {
       try {
         const body = await request.json();
         const userId = body.userId;
+
+        // Self-migrating schema. Never allowed to block the request: if it fails, the actions below
+        // report their own clear error and the ledger still loads.
+        if (SCHEMA_ACTIONS.includes(body.action)) {
+          try { await ensureSchema(env); } catch (e) { }
+        }
 
         if (body.action === 'login') {
           const loginStr = String(body.username).toLowerCase();
@@ -377,7 +446,7 @@ export default {
             const { results } = await env.DB.prepare("SELECT * FROM Recurring_Transactions WHERE User_ID = ? ORDER BY Created_At DESC").bind(userId).all();
             return new Response(JSON.stringify({ status: "success", rules: results }), { headers: { "content-type": "application/json", ...corsHeaders } });
           } catch (e) {
-            return new Response(JSON.stringify({ status: "error", message: "Recurring tables are missing. Run the database migration in the README first." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+            return new Response(JSON.stringify({ status: "error", message: "Could not prepare the recurring-transactions tables. Check the Worker's D1 database binding." }), { headers: { "content-type": "application/json", ...corsHeaders } });
           }
         }
 
@@ -447,7 +516,7 @@ export default {
             const { results } = await env.DB.prepare("SELECT * FROM Budgets WHERE User_ID = ? ORDER BY Main_Group ASC").bind(userId).all();
             return new Response(JSON.stringify({ status: "success", budgets: results }), { headers: { "content-type": "application/json", ...corsHeaders } });
           } catch (e) {
-            return new Response(JSON.stringify({ status: "error", message: "Budgets table is missing. Run the database migration in the README first." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+            return new Response(JSON.stringify({ status: "error", message: "Could not prepare the budgets table. Check the Worker's D1 database binding." }), { headers: { "content-type": "application/json", ...corsHeaders } });
           }
         }
 

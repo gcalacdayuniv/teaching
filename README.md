@@ -45,8 +45,8 @@ The database uses Universally Unique Identifiers (UUIDs) for all primary keys, g
 * **`Budgets`:** Budget_ID (UUID), User_ID (UUID), Main_Group, Monthly_Limit, Created_At.
 * **`Imported_Databases`:** ID (UUID), User_ID (UUID), Project_Name, API_URL, Created_At.
 
-### Database Migration (run once in the D1 console, then redeploy the Worker)
-Required for recurring transactions and budgets. Until it is run, the ledger still loads normally and those two features show a clear "missing table" message.
+### Database Schema Migration (automatic)
+Recurring transactions and budgets need two new tables and two new columns on `Finance_Transactions`. `worker/worker.js` creates them itself: `ensureSchema()` runs idempotent `CREATE ... IF NOT EXISTS` statements (and checks `PRAGMA table_info` before each `ALTER TABLE`) on the first relevant request after a deploy, then caches the result for that Worker instance. It never blocks the ledger: if it fails, the ledger still loads, the failure is not cached, and the next request retries. **No manual SQL is needed, so pushing the Worker is the only deploy step.** The SQL below is kept as a reference and as a manual fallback:
 
 ```sql
 CREATE TABLE IF NOT EXISTS Recurring_Transactions (
@@ -82,17 +82,17 @@ CREATE TABLE IF NOT EXISTS Budgets (
 );
 CREATE INDEX IF NOT EXISTS idx_budgets_user ON Budgets(User_ID);
 ```
-The two `ALTER TABLE` lines fail with "duplicate column" if run twice; that is safe to ignore.
+If you run it by hand, the two `ALTER TABLE` lines fail with "duplicate column" when run twice; that is safe to ignore. When adding future schema changes, extend `ensureSchema()` the same way (idempotent statements only).
 
 ## Known Gaps & Roadmap
 Features not yet in the portal. Update the status when an item ships. Work top-down within each group.
 
 | Priority | Feature | Area | Status |
 |---|---|---|---|
-| 1 | Recurring transactions (rent, subscriptions, salary) | Finance | Done (needs DB migration) |
+| 1 | Recurring transactions (rent, subscriptions, salary) | Finance | Done |
 | 2 | Finance export (CSV / Excel of the filtered ledger) | Finance | Done |
 | 3 | Charts (spending by group, income vs expense trend) | Finance | Done |
-| 4 | Monthly budgets per Main Group with progress bars | Finance | Done (needs DB migration) |
+| 4 | Monthly budgets per Main Group with progress bars | Finance | Done |
 | 5 | Search and filters (text, group, project, amount range) | Finance | Planned |
 | 6 | Duplicate detection on CSV/Excel import | Finance | Planned |
 | 7 | Earnings summary per month / university | Teaching | Planned |
