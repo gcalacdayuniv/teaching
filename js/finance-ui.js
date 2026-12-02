@@ -20,20 +20,18 @@ export const FinanceUI = {
         const financeHtml = `
         <div id="financePanel" class="app-view hidden flex-col w-full h-full overflow-y-auto custom-scrollbar max-w-4xl mx-auto space-y-4 pb-24">
             
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 shrink-0">
-                <h2 class="text-sm font-bold text-gray-800 mb-2">Financial Overview</h2>
-                <div class="grid grid-cols-3 gap-2">
-                    <div class="bg-green-50 p-2 rounded-xl border border-green-100 text-center">
-                        <p class="text-[9px] text-green-600 font-bold uppercase tracking-wider">Total Income</p>
-                        <p class="text-sm sm:text-base font-black text-green-700 mt-0.5 truncate" id="finTotalIncome">₱0.00</p>
+            <div class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white p-5 shadow-md relative overflow-hidden">
+                <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
+                <p class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Balance</p>
+                <p class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight truncate" id="finNetBalance">₱0.00</p>
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+                        <p class="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5"><i class="fas fa-arrow-down"></i> Income</p>
+                        <p class="text-base sm:text-lg font-bold mt-0.5 truncate" id="finTotalIncome">₱0.00</p>
                     </div>
-                    <div class="bg-red-50 p-2 rounded-xl border border-red-100 text-center">
-                        <p class="text-[9px] text-red-600 font-bold uppercase tracking-wider">Total Expense</p>
-                        <p class="text-sm sm:text-base font-black text-red-700 mt-0.5 truncate" id="finTotalExpense">₱0.00</p>
-                    </div>
-                    <div class="bg-gray-50 p-2 rounded-xl border border-gray-200 text-center">
-                        <p class="text-[9px] text-gray-500 font-bold uppercase tracking-wider">Net Balance</p>
-                        <p class="text-sm sm:text-base font-black text-gray-800 mt-0.5 truncate" id="finNetBalance">₱0.00</p>
+                    <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
+                        <p class="text-[10px] font-semibold text-rose-300 uppercase tracking-wider flex items-center gap-1.5"><i class="fas fa-arrow-up"></i> Expense</p>
+                        <p class="text-base sm:text-lg font-bold mt-0.5 truncate" id="finTotalExpense">₱0.00</p>
                     </div>
                 </div>
             </div>
@@ -75,12 +73,12 @@ export const FinanceUI = {
 
         <div id="financeRecordModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
             <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-                <div class="bg-blue-800 p-2 flex justify-between items-center shrink-0">
-                    <h2 class="text-white font-bold text-base flex items-center ml-2">
-                        <i class="fas fa-wallet mr-2"></i><span id="recordModalTitleText">Log Transaction</span>
-                        <span id="recordModalBadge" class="text-[9px] bg-blue-600 px-1.5 py-0.5 rounded ml-2 hidden font-semibold border border-blue-400 truncate max-w-[120px]"></span>
+                <div class="bg-white border-b border-slate-100 p-3 flex justify-between items-center shrink-0">
+                    <h2 class="text-slate-800 font-bold text-base flex items-center ml-2">
+                        <i class="fas fa-wallet mr-2 text-blue-600"></i><span id="recordModalTitleText">Log Transaction</span>
+                        <span id="recordModalBadge" class="text-[9px] text-white bg-blue-600 px-1.5 py-0.5 rounded ml-2 hidden font-semibold border border-blue-400 truncate max-w-[120px]"></span>
                     </h2>
-                    <button type="button" onclick="FinanceManager.closeRecordForm()" class="text-blue-200 hover:text-white shrink-0 mr-1"><i class="fas fa-times text-lg"></i></button>
+                    <button type="button" onclick="FinanceManager.closeRecordForm()" class="text-slate-400 hover:text-slate-700 shrink-0 mr-1"><i class="fas fa-times text-lg"></i></button>
                 </div>
                 <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50">
                     <form id="financeRecordForm" class="space-y-4">
@@ -100,9 +98,9 @@ export const FinanceUI = {
 
         <div id="newProjectModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
             <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col">
-                <div class="bg-blue-800 p-4 flex justify-between items-center">
-                    <h2 class="text-white font-bold text-lg"><i class="fas fa-folder-plus mr-2"></i>New Project Tracker</h2>
-                    <button type="button" onclick="document.getElementById('newProjectModal').classList.add('hidden')" class="text-blue-200 hover:text-white shrink-0"><i class="fas fa-times text-xl"></i></button>
+                <div class="bg-white border-b border-slate-100 p-4 flex justify-between items-center">
+                    <h2 class="text-slate-800 font-bold text-lg"><i class="fas fa-folder-plus mr-2 text-indigo-600"></i>New Project Tracker</h2>
+                    <button type="button" onclick="document.getElementById('newProjectModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 shrink-0"><i class="fas fa-times text-xl"></i></button>
                 </div>
                 <form id="newProjectForm" class="p-5 space-y-4">
                     <div>

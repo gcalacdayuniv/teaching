@@ -5,17 +5,23 @@ export function injectComponents() {
     const overlayContainer = document.getElementById('overlay-container');
 
     overlayContainer.innerHTML = `
-        <div id="loginScreen" class="fixed inset-0 bg-blue-900 z-[200] flex flex-col items-center justify-center p-4 hidden">
-            <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-sm">
-                <div class="text-center mb-6">
-                    <i class="fas fa-shield-alt text-5xl text-blue-600 mb-2"></i>
-                    <h1 class="text-2xl font-bold text-gray-800">Professional Portal</h1>
-                    <p class="text-sm text-gray-500">Sign in to your account</p>
+        <div id="loginScreen" class="fixed inset-0 bg-gradient-to-br from-slate-900 via-blue-900 to-blue-700 z-[200] flex flex-col items-center justify-center p-4 hidden">
+            <div class="bg-white/95 backdrop-blur p-8 rounded-3xl shadow-2xl w-full max-w-sm">
+                <div class="text-center mb-7">
+                    <span class="inline-flex w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 text-white items-center justify-center shadow-lg mb-3"><i class="fas fa-graduation-cap text-2xl"></i></span>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Professional Portal</h1>
+                    <p class="text-sm text-slate-500 mt-1">Sign in to your account</p>
                 </div>
                 <form id="loginForm" class="space-y-4">
-                    <div><label class="block text-xs font-bold text-gray-600 uppercase mb-1">Username</label><input type="text" id="loginUser" required class="w-full border p-2.5 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50"></div>
-                    <div><label class="block text-xs font-bold text-gray-600 uppercase mb-1">Password</label><input type="password" id="loginPass" required class="w-full border p-2.5 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50"></div>
-                    <button type="submit" id="loginBtn" class="w-full bg-blue-600 text-white font-bold p-3 rounded-lg hover:bg-blue-700 transition shadow mt-2">Sign In</button>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+                        <div class="relative"><i class="fas fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="text" id="loginUser" required autocomplete="username" class="w-full border border-slate-200 pl-10 pr-3 py-3 rounded-xl outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 bg-slate-50 focus:bg-white text-sm"></div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                        <div class="relative"><i class="fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="password" id="loginPass" required autocomplete="current-password" class="w-full border border-slate-200 pl-10 pr-3 py-3 rounded-xl outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 bg-slate-50 focus:bg-white text-sm"></div>
+                    </div>
+                    <button type="submit" id="loginBtn" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold p-3 rounded-xl hover:from-blue-700 hover:to-blue-800 transition shadow-lg shadow-blue-600/25 mt-2">Sign In</button>
                     <p id="loginError" class="text-red-500 text-sm text-center font-semibold hidden"></p>
                 </form>
             </div>
@@ -38,9 +44,9 @@ export function injectComponents() {
 
         <div id="editRecordsModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden z-[300] items-center justify-center p-4">
             <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
-                <div class="bg-blue-800 p-3 sm:p-4 flex justify-between items-center rounded-t-xl shrink-0">
-                    <h2 class="text-white font-bold text-base sm:text-lg"><i class="fas fa-edit mr-2"></i>Edit Selected Records</h2>
-                    <button type="button" id="closeEditRecordsBtn" class="text-blue-200 hover:text-white shrink-0"><i class="fas fa-times text-xl"></i></button>
+                <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center rounded-t-xl shrink-0">
+                    <h2 class="text-slate-800 font-bold text-base sm:text-lg"><i class="fas fa-edit mr-2 text-amber-500"></i>Edit Selected Records</h2>
+                    <button type="button" id="closeEditRecordsBtn" class="text-slate-400 hover:text-slate-700 shrink-0"><i class="fas fa-times text-xl"></i></button>
                 </div>
                 <div class="p-3 sm:p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50 rounded-b-xl">
                     <form id="editRecordsForm" class="space-y-4">
@@ -56,9 +62,9 @@ export function injectComponents() {
 
         <div id="duplicateRecordsModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden z-[300] items-center justify-center p-4">
             <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
-                <div class="bg-green-700 p-3 sm:p-4 flex justify-between items-center rounded-t-xl shrink-0">
-                    <h2 class="text-white font-bold text-base sm:text-lg"><i class="fas fa-copy mr-2"></i>Duplicate Selected Records</h2>
-                    <button type="button" id="closeDuplicateRecordsBtn" class="text-green-200 hover:text-white shrink-0"><i class="fas fa-times text-xl"></i></button>
+                <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center rounded-t-xl shrink-0">
+                    <h2 class="text-slate-800 font-bold text-base sm:text-lg"><i class="fas fa-copy mr-2 text-green-600"></i>Duplicate Selected Records</h2>
+                    <button type="button" id="closeDuplicateRecordsBtn" class="text-slate-400 hover:text-slate-700 shrink-0"><i class="fas fa-times text-xl"></i></button>
                 </div>
                 <div class="p-3 sm:p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50 rounded-b-xl">
                     <form id="duplicateRecordsForm" class="space-y-4">
@@ -209,10 +215,34 @@ export function injectComponents() {
     `;
 
     mainView.innerHTML = `
-        <div id="welcomePanel" class="app-view hidden h-full flex-col items-center justify-center text-gray-400 py-20 pb-24">
-            <img id="welcomeAvatar" src="" class="w-24 h-24 rounded-full mb-4 shadow-md object-cover border-4 border-white bg-white">
-            <h2 class="text-2xl font-bold text-gray-600 mb-2">Welcome back, <span id="welcomeName"></span>!</h2>
-            <p class="text-lg text-center">Open the menu to get started.</p>
+        <div id="welcomePanel" class="app-view hidden h-full flex-col items-center justify-center py-10 pb-28">
+            <div class="w-full max-w-md mx-auto text-center">
+                <img id="welcomeAvatar" src="" class="w-24 h-24 rounded-full mx-auto mb-4 shadow-lg object-cover ring-4 ring-white bg-white">
+                <h2 class="text-2xl font-bold tracking-tight text-slate-800">Welcome back, <span id="welcomeName"></span>!</h2>
+                <p class="text-sm text-slate-500 mt-1">What would you like to do today?</p>
+                <div class="grid grid-cols-2 gap-3 mt-8 text-left">
+                    <a href="#/records" class="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md p-4 transition hover:-translate-y-0.5">
+                        <span class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3"><i class="fas fa-table-list"></i></span>
+                        <p class="font-semibold text-slate-800 text-sm">Records</p>
+                        <p class="text-xs text-slate-400 mt-0.5">View and manage hours</p>
+                    </a>
+                    <a href="#/finance" class="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md p-4 transition hover:-translate-y-0.5">
+                        <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3"><i class="fas fa-chart-line"></i></span>
+                        <p class="font-semibold text-slate-800 text-sm">Finance</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Income, expenses, projects</p>
+                    </a>
+                    <a href="#/log" class="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md p-4 transition hover:-translate-y-0.5">
+                        <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3"><i class="fas fa-pen-to-square"></i></span>
+                        <p class="font-semibold text-slate-800 text-sm">Log Hours</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Batch session generator</p>
+                    </a>
+                    <a href="#/resources" class="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md p-4 transition hover:-translate-y-0.5">
+                        <span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center mb-3"><i class="fas fa-folder-open"></i></span>
+                        <p class="font-semibold text-slate-800 text-sm">Resources</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Links and documents</p>
+                    </a>
+                </div>
+            </div>
         </div>
 
         <div id="logPanel" class="app-view hidden max-w-3xl mx-auto bg-white rounded-xl shadow-sm border p-4 sm:p-6 pb-24">
@@ -239,17 +269,26 @@ export function injectComponents() {
 
         <div id="viewPanel" class="app-view hidden max-w-6xl mx-auto flex-col space-y-3 sm:space-y-4 pb-24">
             <div class="grid grid-cols-3 gap-2 sm:gap-4 shrink-0">
-                <div id="cardRendered" class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border border-l-4 border-l-blue-500 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
-                    <p class="text-[9px] sm:text-xs font-bold text-gray-500 uppercase truncate">Rendered</p>
-                    <p class="text-sm sm:text-2xl font-bold text-gray-800 truncate" id="summaryHours">0</p>
+                <div id="cardRendered" class="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] sm:text-xs shrink-0"><i class="fas fa-clock"></i></span>
+                        <p class="text-[9px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Rendered</p>
+                    </div>
+                    <p class="text-base sm:text-2xl font-bold text-gray-900 truncate" id="summaryHours">0</p>
                 </div>
-                <div id="cardPaid" class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border border-l-4 border-l-green-500 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
-                    <p class="text-[9px] sm:text-xs font-bold text-gray-500 uppercase truncate">Total Paid</p>
-                    <p class="text-sm sm:text-2xl font-bold text-gray-800 truncate" id="summaryPaid">₱0.00</p>
+                <div id="cardPaid" class="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-[10px] sm:text-xs shrink-0"><i class="fas fa-circle-check"></i></span>
+                        <p class="text-[9px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Total Paid</p>
+                    </div>
+                    <p class="text-base sm:text-2xl font-bold text-gray-900 truncate" id="summaryPaid">₱0.00</p>
                 </div>
-                <div id="cardUnpaid" class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border border-l-4 border-l-amber-500 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
-                    <p class="text-[9px] sm:text-xs font-bold text-gray-500 uppercase truncate">Unpaid</p>
-                    <p class="text-sm sm:text-2xl font-bold text-gray-800 truncate" id="summaryUnpaid">₱0.00</p>
+                <div id="cardUnpaid" class="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-[10px] sm:text-xs shrink-0"><i class="fas fa-hourglass-half"></i></span>
+                        <p class="text-[9px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Unpaid</p>
+                    </div>
+                    <p class="text-base sm:text-2xl font-bold text-gray-900 truncate" id="summaryUnpaid">₱0.00</p>
                 </div>
             </div>
             <div class="bg-white p-3 rounded-xl border flex flex-col gap-2 shrink-0 shadow-sm">
@@ -320,7 +359,7 @@ export function injectComponents() {
                     <i class="fas fa-times text-xl"></i>
                 </button>
                 <div class="relative group mb-2" onclick="window.openProfilePicModal(); window.closeAllMenus();">
-                    <img id="menuAvatar" src="" class="w-20 h-20 rounded-full border-2 border-white shadow-sm object-cover bg-white cursor-pointer">
+                    <img id="menuAvatar" src="" class="w-20 h-20 rounded-full ring-4 ring-white shadow-md object-cover bg-white cursor-pointer">
                     <div class="absolute inset-0 bg-black bg-opacity-40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer">
                         <i class="fas fa-camera text-white"></i>
                     </div>
@@ -332,14 +371,14 @@ export function injectComponents() {
             <nav class="flex-1 overflow-y-auto py-3">
                 <div class="px-5 mb-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Settings</div>
                 <ul class="space-y-1 px-2 text-sm font-semibold text-gray-700">
-                    <li><button onclick="window.openUpdateDetailsModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 transition text-left"><i class="fas fa-id-card w-5 text-center text-gray-500"></i> Update Details</button></li>
-                    <li><button onclick="window.openProfilePicModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 transition text-left"><i class="fas fa-camera w-5 text-center text-gray-500"></i> Upload Profile Picture</button></li>
-                    <li><button onclick="window.openImportDbModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 transition text-left"><i class="fas fa-database w-5 text-center text-gray-500"></i> Import Databases</button></li>
-                    <li><button onclick="window.openChangePasswordModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-50 transition text-left"><i class="fas fa-key w-5 text-center text-gray-500"></i> Change Password</button></li>
+                    <li><button onclick="window.openUpdateDetailsModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-id-card w-5 text-center text-gray-500"></i> Update Details</button></li>
+                    <li><button onclick="window.openProfilePicModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-camera w-5 text-center text-gray-500"></i> Upload Profile Picture</button></li>
+                    <li><button onclick="window.openImportDbModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-database w-5 text-center text-gray-500"></i> Import Databases</button></li>
+                    <li><button onclick="window.openChangePasswordModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-key w-5 text-center text-gray-500"></i> Change Password</button></li>
                 </ul>
             </nav>
             <div class="p-3 border-t border-gray-100 bg-gray-50">
-                <button id="logout-btn" class="w-full bg-red-50 hover:bg-red-100 text-red-600 font-bold py-2 rounded-lg transition border border-red-100 shadow-sm flex items-center justify-center gap-2 text-sm"><i class="fas fa-sign-out-alt"></i> Sign Out</button>
+                <button id="logout-btn" class="w-full bg-white hover:bg-red-50 text-red-600 font-bold py-2.5 rounded-xl transition border border-red-100 shadow-sm flex items-center justify-center gap-2 text-sm"><i class="fas fa-sign-out-alt"></i> Sign Out</button>
             </div>
         `;
     }

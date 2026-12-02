@@ -223,7 +223,7 @@ export const FinanceForm = {
         const container = document.getElementById('financeEntriesContainer');
         const div = document.createElement('div');
         div.id = `fin-entry-${idx}`;
-        div.className = 'fin-entry bg-white border border-gray-200 rounded-xl p-3 relative shadow-sm transition-all duration-300';
+        div.className = 'fin-entry bg-white border border-gray-200 rounded-2xl p-3.5 relative shadow-sm transition-all duration-300';
 
         const today = new Date().toISOString().split('T')[0];
         const groupValue = this.currentPrefillGroup ? `value="${this.currentPrefillGroup}"` : '';
@@ -233,21 +233,21 @@ export const FinanceForm = {
             ${idx > 0 ? `<button type="button" onclick="this.parentElement.remove()" class="absolute -top-2 -right-2 bg-red-100 text-red-600 hover:bg-red-600 hover:text-white rounded-full w-5 h-5 flex items-center justify-center transition shadow-sm border border-white z-10"><i class="fas fa-times text-[10px]"></i></button>` : ''}
             
             <div class="mb-1.5">
-                <input type="text" id="finProject_${idx}" list="dl_Projects" class="w-full px-1.5 py-1 bg-gray-50 border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Project (New or Existing)" ${projectValue}>
+                <input type="text" id="finProject_${idx}" list="dl_Projects" class="w-full px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Project (New or Existing)" ${projectValue}>
             </div>
             
             <div class="flex gap-1.5 mb-1.5 items-center">
-                <select id="finType_${idx}" class="flex-1 px-1 py-1 bg-gray-50 border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" required>
+                <select id="finType_${idx}" class="flex-1 px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" required>
                     <option value="Expense">Expense</option>
                     <option value="Income">Income</option>
                 </select>
-                <input type="date" id="finDate_${idx}" class="flex-1 px-1 py-1 bg-gray-50 border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" value="${today}" required>
+                <input type="date" id="finDate_${idx}" class="flex-1 px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" value="${today}" required>
             </div>
             
             <div class="flex gap-1.5 mb-1.5 items-center">
                 <div class="relative flex-1">
-                    <span class="absolute left-1.5 top-[3px] text-gray-400 font-bold text-[11px]">₱</span>
-                    <input type="text" inputmode="text" id="finAmt_${idx}" onblur="FinanceManager.calculateAmount(this)" class="w-full pl-4 pr-1.5 py-1 bg-gray-50 border border-gray-200 rounded text-[11px] font-bold text-gray-800 outline-none focus:ring-1 focus:ring-blue-500" placeholder="e.g. 100+50" required>
+                    <span class="absolute left-2 top-[7px] text-gray-400 font-bold text-[11px]">₱</span>
+                    <input type="text" inputmode="text" id="finAmt_${idx}" onblur="FinanceManager.calculateAmount(this)" class="w-full pl-5 pr-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-bold text-gray-800 outline-none focus:ring-1 focus:ring-blue-500" placeholder="e.g. 100+50" required>
                 </div>
                 <div class="flex items-center justify-center px-1">
                     <label for="finFile_${idx}" title="Add/Update Image" class="cursor-pointer text-gray-400 hover:text-blue-500 transition relative">
@@ -260,42 +260,42 @@ export const FinanceForm = {
             </div>
 
             <div class="mb-1.5">
-                <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="w-full px-1.5 py-1 bg-gray-50 border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Main Group" ${groupValue} required>
+                <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="w-full px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Main Group" ${groupValue} required>
             </div>
 
             <div id="subgroups-container-${idx}" class="flex flex-col gap-1 mt-1.5 bg-gray-50/50 p-1.5 rounded border border-dashed border-gray-200">
                 <div class="flex items-center gap-1" id="sg-row-1-${idx}">
                     <i class="fas fa-level-up-alt rotate-90 text-gray-300 text-[10px] ml-1"></i>
-                    <input type="text" id="finSubGroup1_${idx}" list="dl_SubGroup1" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 1)" class="flex-1 px-1.5 py-1 bg-white border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 1">
+                    <input type="text" id="finSubGroup1_${idx}" list="dl_SubGroup1" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 1)" class="flex-1 px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 1">
                     <button type="button" id="sg-btn-1-${idx}" onclick="FinanceManager.showNextSubgroup(${idx}, 2)" class="text-blue-500 hover:bg-blue-100 p-0.5 rounded transition"><i class="fas fa-plus text-[10px]"></i></button>
                 </div>
                 <div class="hidden items-center gap-1" id="sg-row-2-${idx}">
                     <i class="fas fa-level-up-alt rotate-90 text-gray-300 text-[10px] ml-1"></i>
-                    <input type="text" id="finSubGroup2_${idx}" list="dl_SubGroup2" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 2)" class="flex-1 px-1.5 py-1 bg-white border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 2">
+                    <input type="text" id="finSubGroup2_${idx}" list="dl_SubGroup2" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 2)" class="flex-1 px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 2">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 2)" class="text-red-400 hover:bg-red-50 p-0.5 rounded transition"><i class="fas fa-times text-[10px]"></i></button>
                     <button type="button" id="sg-btn-2-${idx}" onclick="FinanceManager.showNextSubgroup(${idx}, 3)" class="text-blue-500 hover:bg-blue-100 p-0.5 rounded transition"><i class="fas fa-plus text-[10px]"></i></button>
                 </div>
                 <div class="hidden items-center gap-1" id="sg-row-3-${idx}">
                     <i class="fas fa-level-up-alt rotate-90 text-gray-300 text-[10px] ml-1"></i>
-                    <input type="text" id="finSubGroup3_${idx}" list="dl_SubGroup3" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 3)" class="flex-1 px-1.5 py-1 bg-white border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 3">
+                    <input type="text" id="finSubGroup3_${idx}" list="dl_SubGroup3" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 3)" class="flex-1 px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 3">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 3)" class="text-red-400 hover:bg-red-50 p-0.5 rounded transition"><i class="fas fa-times text-[10px]"></i></button>
                     <button type="button" id="sg-btn-3-${idx}" onclick="FinanceManager.showNextSubgroup(${idx}, 4)" class="text-blue-500 hover:bg-blue-100 p-0.5 rounded transition"><i class="fas fa-plus text-[10px]"></i></button>
                 </div>
                 <div class="hidden items-center gap-1" id="sg-row-4-${idx}">
                     <i class="fas fa-level-up-alt rotate-90 text-gray-300 text-[10px] ml-1"></i>
-                    <input type="text" id="finSubGroup4_${idx}" list="dl_SubGroup4" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 4)" class="flex-1 px-1.5 py-1 bg-white border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 4">
+                    <input type="text" id="finSubGroup4_${idx}" list="dl_SubGroup4" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 4)" class="flex-1 px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 4">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 4)" class="text-red-400 hover:bg-red-50 p-0.5 rounded transition"><i class="fas fa-times text-[10px]"></i></button>
                     <button type="button" id="sg-btn-4-${idx}" onclick="FinanceManager.showNextSubgroup(${idx}, 5)" class="text-blue-500 hover:bg-blue-100 p-0.5 rounded transition"><i class="fas fa-plus text-[10px]"></i></button>
                 </div>
                 <div class="hidden items-center gap-1" id="sg-row-5-${idx}">
                     <i class="fas fa-level-up-alt rotate-90 text-gray-300 text-[10px] ml-1"></i>
-                    <input type="text" id="finSubGroup5_${idx}" list="dl_SubGroup5" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 5)" class="flex-1 px-1.5 py-1 bg-white border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 5">
+                    <input type="text" id="finSubGroup5_${idx}" list="dl_SubGroup5" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 5)" class="flex-1 px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 5">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 5)" class="text-red-400 hover:bg-red-50 p-0.5 rounded transition"><i class="fas fa-times text-[10px]"></i></button>
                 </div>
             </div>
 
             <div class="mt-1.5">
-                <input type="text" id="finDesc_${idx}" class="w-full px-1.5 py-1 bg-gray-50 border border-gray-200 rounded text-[11px] outline-none focus:ring-1 focus:ring-blue-500" placeholder="Description" required>
+                <input type="text" id="finDesc_${idx}" class="w-full px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Description" required>
             </div>
             <input type="hidden" id="finId_${idx}">
         `;

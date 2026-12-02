@@ -92,7 +92,7 @@ function setupUI() {
         }
     };
 
-    window.addEventListener('hashchange', () => {
+    const syncActiveNav = () => {
         const currentHash = window.location.hash;
         document.querySelectorAll('.menu-link').forEach(link => {
             if (link.getAttribute('href') === currentHash) {
@@ -103,7 +103,14 @@ function setupUI() {
                 link.classList.add('text-gray-500');
             }
         });
-        
+    };
+
+    // Highlight the correct tab on first load / page refresh, not only after a hash change
+    syncActiveNav();
+
+    window.addEventListener('hashchange', () => {
+        syncActiveNav();
+
         window.closeAllMenus();
         
         if (window.closeProfileModals) {
