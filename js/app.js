@@ -108,6 +108,11 @@ function setupUI() {
     // Highlight the correct tab on first load / page refresh, not only after a hash change
     syncActiveNav();
 
+    // Subtle haptic tick on tab bar taps (where supported)
+    document.getElementById('bottomNavContainer')?.addEventListener('click', (e) => {
+        if (e.target.closest('.tab-item, .tab-fab') && navigator.vibrate) navigator.vibrate(8);
+    });
+
     window.addEventListener('hashchange', () => {
         syncActiveNav();
 
