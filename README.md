@@ -21,6 +21,7 @@ The client-side is a static Single-Page Application (SPA) using Vanilla JavaScri
 * **`js/finance-utils.js`:** Houses pure utility functions for the Finance module, including currency formatting and HTML5 Canvas Base64 receipt compression.
 * **`js/finance-ui.js`:** Handles all DOM layout injections, interactive modals, and the dynamic rendering of the 6-level deep collapsible financial tree.
 * **`js/finance-form.js`:** Manages form logic for project creation, transaction logging, sub-group dynamic fields, and form submission with API interaction.
+* **`js/finance-import.js`:** Handles CSV/Excel (.csv, .xlsx, .xls) transaction imports: file parsing (SheetJS lazy-loaded from CDN for Excel), header aliasing, row validation with preview, auto-creation of missing projects, and chunked batch saving via `add_finance_records`.
 * **`js/resources.js`:** Controls the automated link aggregator layout, categorized tabs, CRUD operations (Add, Edit, Soft Delete), and automated Google Workspace document generation/duplication via Google Apps Script (GAS) webhooks.
 * **`js/pwa.js`:** Generates and injects the dynamic PWA manifest Blob required for installability, adhering to strict static file deployment constraints.
 * **`js/app.js`:** The master orchestrator that imports and initializes all modules and global UI window functions.

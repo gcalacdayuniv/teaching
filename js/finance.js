@@ -2,6 +2,7 @@ import { CONFIG, API, Utils } from './globals.js';
 import { FinanceUtils } from './finance-utils.js';
 import { FinanceUI } from './finance-ui.js';
 import { FinanceForm } from './finance-form.js';
+import { FinanceImport } from './finance-import.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -17,6 +18,7 @@ export const FinanceManager = {
     ...FinanceUtils,
     ...FinanceUI,
     ...FinanceForm,
+    ...FinanceImport,
 
     init() {
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
@@ -24,6 +26,8 @@ export const FinanceManager = {
         
         document.getElementById('finPrevMonthBtn')?.addEventListener('click', () => this.shiftMonth(-1));
         document.getElementById('finNextMonthBtn')?.addEventListener('click', () => this.shiftMonth(1));
+
+        this.initImport();
     },
 
     shiftMonth(offset) {
