@@ -22,12 +22,16 @@ The client-side is a static Single-Page Application (SPA) using Vanilla JavaScri
 * **`js/finance-ui.js`:** Handles all DOM layout injections, interactive modals, and the dynamic rendering of the 6-level deep collapsible financial tree.
 * **`js/finance-form.js`:** Manages form logic for project creation, transaction logging, sub-group dynamic fields, and form submission with API interaction.
 * **`js/finance-import.js`:** Handles CSV/Excel (.csv, .xlsx, .xls) transaction imports: file parsing (SheetJS lazy-loaded from CDN for Excel), header aliasing, row validation with preview, auto-creation of missing projects, and chunked batch saving via `add_finance_records`.
+* **`js/finance-recurring.js`:** Recurring transaction rules (weekly, every 2 weeks, monthly, quarterly, yearly). Lists, creates, edits, pauses and deletes rules. The schedule of an existing rule is locked so booked entries are never repeated. Due entries are booked by the Worker whenever the ledger loads.
+* **`js/finance-export.js`:** Exports the currently filtered ledger as CSV or Excel in the same column layout the Import feature reads, so an export can be re-imported. Text cells that start with `=`, `+`, `-` or `@` are prefixed with `'` to prevent spreadsheet formula injection.
+* **`js/finance-charts.js`:** The Insights card on the Finance screen: ranked spending bars, a 6-month income vs expense chart (with a table view), and the Budgets tab. Dependency-free (HTML/CSS), colored from the validated palette defined in `styles.css` (`.viz-root`).
+* **`js/finance-budgets.js`:** Monthly budgets per Main Group with meters (accent, then warning at 80%, then critical over 100%, each with an icon and label).
 * **`js/resources.js`:** Controls the automated link aggregator layout, categorized tabs, CRUD operations (Add, Edit, Soft Delete), and automated Google Workspace document generation/duplication via Google Apps Script (GAS) webhooks.
 * **`js/pwa.js`:** Generates and injects the dynamic PWA manifest Blob required for installability, adhering to strict static file deployment constraints.
 * **`js/app.js`:** The master orchestrator that imports and initializes all modules and global UI window functions.
 
 ### 2. Backend API (Cloudflare Workers)
-* **`worker/worker.js`:** The centralized edge controller. It implements strict CORS headers locked to the frontend domain using environment variables (`env.ALLOWED_ORIGIN`). It parses payloads (`login`, `update_details`, `update_avatar`, `update_password`, `add_hours_batch`, `edit_hours_batch`, `delete_hours_batch`, `update_payment`, `add_resource`, `edit_resource`, `delete_resource`, `create_project`, `get_projects`, `get_finance_ledger`, `add_finance_records`, `add_imported_database`, `get_imported_databases`, `delete_imported_database`), scopes requests strictly to the active `User_ID`, and securely executes native SQL queries using the Cloudflare D1 API (`env.DB.prepare`). Redirect chains (like GAS webhooks) are explicitly handled to prevent parsing crashes.
+* **`worker/worker.js`:** The centralized edge controller. It implements strict CORS headers locked to the frontend domain using environment variables (`env.ALLOWED_ORIGIN`). It parses payloads (`login`, `update_details`, `update_avatar`, `update_password`, `add_hours_batch`, `edit_hours_batch`, `delete_hours_batch`, `update_payment`, `add_resource`, `edit_resource`, `delete_resource`, `create_project`, `get_projects`, `get_finance_ledger`, `add_finance_records`, `get_recurring`, `save_recurring`, `delete_recurring`, `get_budgets`, `save_budget`, `delete_budget`, `add_imported_database`, `get_imported_databases`, `delete_imported_database`), scopes requests strictly to the active `User_ID`, and securely executes native SQL queries using the Cloudflare D1 API (`env.DB.prepare`). Redirect chains (like GAS webhooks) are explicitly handled to prevent parsing crashes.
 
 ### 3. Database Layer (Cloudflare D1 - Serverless SQLite)
 The database uses Universally Unique Identifiers (UUIDs) for all primary keys, generated on the edge via `crypto.randomUUID()`.
@@ -36,8 +40,70 @@ The database uses Universally Unique Identifiers (UUIDs) for all primary keys, g
 * **`Teaching_Hours`:** Entry_ID (UUID), User_ID (UUID), Date, Start_Time, End_Time, Total_Hours, University, College, Subject_Code, Payment_Status, Date_Paid, Total_Earnings.
 * **`Resource_Links`:** Resource_ID (UUID), User_ID (UUID), Category, Title, URL, Is_Deleted (Integer/Boolean).
 * **`Projects`:** Project_ID (UUID), User_ID (UUID), Name, Created_At.
-* **`Finance_Transactions`:** Transaction_ID (UUID), User_ID (UUID), Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment (Base64).
+* **`Finance_Transactions`:** Transaction_ID (UUID), User_ID (UUID), Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment (Base64), Recurring_ID, Recurring_Date (set only on entries booked by a recurring rule; a unique index on the pair guarantees one entry per rule per date).
+* **`Recurring_Transactions`:** Recurring_ID (UUID), User_ID (UUID), Type, Main_Group, Sub_Group_1-5, Description, Amount, Project_ID, Frequency, Start_Date, End_Date, Occurrence_Count, Next_Due, Is_Active, Created_At.
+* **`Budgets`:** Budget_ID (UUID), User_ID (UUID), Main_Group, Monthly_Limit, Created_At.
 * **`Imported_Databases`:** ID (UUID), User_ID (UUID), Project_Name, API_URL, Created_At.
+
+### Database Migration (run once in the D1 console, then redeploy the Worker)
+Required for recurring transactions and budgets. Until it is run, the ledger still loads normally and those two features show a clear "missing table" message.
+
+```sql
+CREATE TABLE IF NOT EXISTS Recurring_Transactions (
+  Recurring_ID TEXT PRIMARY KEY,
+  User_ID TEXT NOT NULL,
+  Type TEXT NOT NULL,
+  Main_Group TEXT NOT NULL,
+  Sub_Group_1 TEXT, Sub_Group_2 TEXT, Sub_Group_3 TEXT, Sub_Group_4 TEXT, Sub_Group_5 TEXT,
+  Description TEXT,
+  Amount REAL NOT NULL,
+  Project_ID TEXT,
+  Frequency TEXT NOT NULL,
+  Start_Date TEXT NOT NULL,
+  End_Date TEXT,
+  Occurrence_Count INTEGER NOT NULL DEFAULT 0,
+  Next_Due TEXT,
+  Is_Active INTEGER NOT NULL DEFAULT 1,
+  Created_At TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_recurring_user ON Recurring_Transactions(User_ID);
+
+ALTER TABLE Finance_Transactions ADD COLUMN Recurring_ID TEXT;
+ALTER TABLE Finance_Transactions ADD COLUMN Recurring_Date TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_fin_recurring_once
+  ON Finance_Transactions(Recurring_ID, Recurring_Date) WHERE Recurring_ID IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS Budgets (
+  Budget_ID TEXT PRIMARY KEY,
+  User_ID TEXT NOT NULL,
+  Main_Group TEXT NOT NULL,
+  Monthly_Limit REAL NOT NULL,
+  Created_At TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_budgets_user ON Budgets(User_ID);
+```
+The two `ALTER TABLE` lines fail with "duplicate column" if run twice; that is safe to ignore.
+
+## Known Gaps & Roadmap
+Features not yet in the portal. Update the status when an item ships. Work top-down within each group.
+
+| Priority | Feature | Area | Status |
+|---|---|---|---|
+| 1 | Recurring transactions (rent, subscriptions, salary) | Finance | Done (needs DB migration) |
+| 2 | Finance export (CSV / Excel of the filtered ledger) | Finance | Done |
+| 3 | Charts (spending by group, income vs expense trend) | Finance | Done |
+| 4 | Monthly budgets per Main Group with progress bars | Finance | Done (needs DB migration) |
+| 5 | Search and filters (text, group, project, amount range) | Finance | Planned |
+| 6 | Duplicate detection on CSV/Excel import | Finance | Planned |
+| 7 | Earnings summary per month / university | Teaching | Planned |
+| 8 | Unpaid-record reminders (days outstanding) | Teaching | Planned |
+| 9 | PDF statement / invoice per school and period | Teaching | Planned |
+| 10 | Calendar view of sessions | Teaching | Planned |
+| 11 | Offline logging with background sync | App | Planned |
+| 12 | Dark mode | App | Planned |
+| 13 | PIN / biometric lock | App | Planned |
+| 14 | Receipt capture from camera | App | Planned |
+| 15 | Full data backup and restore | App | Planned |
 
 ## Development Directives
 When asked to add features, debug, or refactor, you must strictly adhere to the following rules:

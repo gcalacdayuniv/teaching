@@ -1,3 +1,69 @@
+const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Today's date (YYYY-MM-DD) in Asia/Manila (UTC+8), matching the app's ledger filters.
+function manilaToday() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+// The n-th occurrence (0-based) of a schedule, always computed from the start date
+// so month-end days never drift (e.g. the 31st becomes the 28th/30th, then back to the 31st).
+function recurringDate(start, frequency, n) {
+  const [y, m, d] = start.split('-').map(Number);
+  if (frequency === 'weekly' || frequency === 'biweekly') {
+    const step = frequency === 'weekly' ? 7 : 14;
+    return new Date(Date.UTC(y, m - 1, d + n * step)).toISOString().slice(0, 10);
+  }
+  const monthsStep = frequency === 'monthly' ? 1 : frequency === 'quarterly' ? 3 : 12;
+  const total = (m - 1) + n * monthsStep;
+  const targetYear = y + Math.floor(total / 12);
+  const targetMonth = total % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(targetYear, targetMonth, Math.min(d, lastDay))).toISOString().slice(0, 10);
+}
+
+// Turns every due recurring rule into ledger rows. Safe to call repeatedly: a unique index on
+// (Recurring_ID, Recurring_Date) plus INSERT OR IGNORE means a date can never be booked twice.
+async function processRecurring(env, userId) {
+  const today = manilaToday();
+  const { results: rules } = await env.DB.prepare(
+    "SELECT * FROM Recurring_Transactions WHERE User_ID = ? AND Is_Active = 1 AND Next_Due IS NOT NULL AND Next_Due <= ?"
+  ).bind(userId, today).all();
+  if (!rules || rules.length === 0) return 0;
+
+  const insertStmt = env.DB.prepare(`
+    INSERT OR IGNORE INTO Finance_Transactions
+    (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment, Recurring_ID, Recurring_Date)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
+  `);
+  const advanceStmt = env.DB.prepare("UPDATE Recurring_Transactions SET Occurrence_Count = ?, Next_Due = ? WHERE Recurring_ID = ? AND User_ID = ?");
+
+  const statements = [];
+  for (const r of rules) {
+    let n = r.Occurrence_Count || 0;
+    let due = recurringDate(r.Start_Date, r.Frequency, n);
+    let guard = 0;
+    while (due <= today && (!r.End_Date || due <= r.End_Date) && guard < 400) {
+      statements.push(insertStmt.bind(
+        crypto.randomUUID(), userId, due, r.Type, r.Main_Group,
+        r.Sub_Group_1 || null, r.Sub_Group_2 || null, r.Sub_Group_3 || null, r.Sub_Group_4 || null, r.Sub_Group_5 || null,
+        r.Description, r.Amount, r.Project_ID || null, r.Recurring_ID, due
+      ));
+      n++;
+      guard++;
+      due = recurringDate(r.Start_Date, r.Frequency, n);
+    }
+    const finished = r.End_Date && due > r.End_Date;
+    statements.push(advanceStmt.bind(n, finished ? null : due, r.Recurring_ID, userId));
+  }
+
+  // Chunked to stay well inside D1 batch limits; the unique index keeps retries harmless.
+  for (let i = 0; i < statements.length; i += 90) {
+    await env.DB.batch(statements.slice(i, i + 90));
+  }
+  return statements.length;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -249,6 +315,10 @@ export default {
         }
 
         if (body.action === 'get_finance_ledger') {
+          // Book any recurring rules that have come due. Never block the ledger if the
+          // recurring tables have not been migrated yet.
+          try { await processRecurring(env, userId); } catch (e) { }
+
           let transactions = [];
           try {
             const res = await env.DB.prepare("SELECT * FROM Finance_Transactions WHERE User_ID = ? ORDER BY Date DESC").bind(userId).all();
@@ -298,6 +368,107 @@ export default {
         if (body.action === 'delete_finance_record') {
           await env.DB.prepare("DELETE FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?")
             .bind(body.recordId, userId).run();
+          return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        // ---------- Recurring transactions ----------
+        if (body.action === 'get_recurring') {
+          try {
+            const { results } = await env.DB.prepare("SELECT * FROM Recurring_Transactions WHERE User_ID = ? ORDER BY Created_At DESC").bind(userId).all();
+            return new Response(JSON.stringify({ status: "success", rules: results }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          } catch (e) {
+            return new Response(JSON.stringify({ status: "error", message: "Recurring tables are missing. Run the database migration in the README first." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          }
+        }
+
+        if (body.action === 'save_recurring') {
+          const r = body.rule || {};
+          const fail = (message) => new Response(JSON.stringify({ status: "error", message }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          const amount = Number(r.amount);
+
+          if (r.type !== 'Income' && r.type !== 'Expense') return fail('Type must be Income or Expense.');
+          if (!r.group || !String(r.group).trim()) return fail('Main group is required.');
+          if (!Number.isFinite(amount) || amount <= 0) return fail('Amount must be greater than zero.');
+          if (r.endDate && !ISO_DATE.test(r.endDate)) return fail('Invalid end date.');
+
+          const subs = [r.subGroup1, r.subGroup2, r.subGroup3, r.subGroup4, r.subGroup5].map(s => (s && String(s).trim()) || null);
+          const description = (r.description && String(r.description).trim()) || String(r.group).trim();
+          const active = r.active === false || r.active === 0 ? 0 : 1;
+
+          if (r.id) {
+            // Editing: the schedule (start date and frequency) is locked so already-booked
+            // entries are never re-generated. Everything else can change.
+            const { results: existing } = await env.DB.prepare("SELECT * FROM Recurring_Transactions WHERE Recurring_ID = ? AND User_ID = ?").bind(r.id, userId).all();
+            if (!existing.length) return fail('Rule not found.');
+            const cur = existing[0];
+            if (r.endDate && r.endDate < cur.Start_Date) return fail('End date cannot be before the start date.');
+
+            let count = cur.Occurrence_Count || 0;
+            let nextDue = cur.Next_Due;
+            // Resuming a paused rule skips the dates missed while paused instead of back-filling them.
+            if (!cur.Is_Active && active) {
+              const today = manilaToday();
+              while (recurringDate(cur.Start_Date, cur.Frequency, count) < today) count++;
+            }
+            nextDue = recurringDate(cur.Start_Date, cur.Frequency, count);
+            if (r.endDate && nextDue > r.endDate) nextDue = null;
+
+            await env.DB.prepare(`
+              UPDATE Recurring_Transactions
+              SET Type = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ?,
+                  Description = ?, Amount = ?, Project_ID = ?, End_Date = ?, Is_Active = ?, Occurrence_Count = ?, Next_Due = ?
+              WHERE Recurring_ID = ? AND User_ID = ?
+            `).bind(r.type, String(r.group).trim(), ...subs, description, amount, r.projectId || null, r.endDate || null, active, count, nextDue, r.id, userId).run();
+            return new Response(JSON.stringify({ status: "success", id: r.id }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          }
+
+          if (!RECURRING_FREQUENCIES.includes(r.frequency)) return fail('Invalid frequency.');
+          if (!r.startDate || !ISO_DATE.test(r.startDate)) return fail('Start date is required.');
+          if (r.endDate && r.endDate < r.startDate) return fail('End date cannot be before the start date.');
+
+          const recurringId = crypto.randomUUID();
+          await env.DB.prepare(`
+            INSERT INTO Recurring_Transactions
+            (Recurring_ID, User_ID, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Frequency, Start_Date, End_Date, Occurrence_Count, Next_Due, Is_Active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+          `).bind(recurringId, userId, r.type, String(r.group).trim(), ...subs, description, amount, r.projectId || null, r.frequency, r.startDate, r.endDate || null, r.startDate, active).run();
+          return new Response(JSON.stringify({ status: "success", id: recurringId }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        if (body.action === 'delete_recurring') {
+          // Already-booked ledger entries are kept; only the rule is removed.
+          await env.DB.prepare("DELETE FROM Recurring_Transactions WHERE Recurring_ID = ? AND User_ID = ?").bind(body.id, userId).run();
+          return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        // ---------- Budgets ----------
+        if (body.action === 'get_budgets') {
+          try {
+            const { results } = await env.DB.prepare("SELECT * FROM Budgets WHERE User_ID = ? ORDER BY Main_Group ASC").bind(userId).all();
+            return new Response(JSON.stringify({ status: "success", budgets: results }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          } catch (e) {
+            return new Response(JSON.stringify({ status: "error", message: "Budgets table is missing. Run the database migration in the README first." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          }
+        }
+
+        if (body.action === 'save_budget') {
+          const group = body.group && String(body.group).trim();
+          const limit = Number(body.limit);
+          if (!group) return new Response(JSON.stringify({ status: "error", message: "Main group is required." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          if (!Number.isFinite(limit) || limit <= 0) return new Response(JSON.stringify({ status: "error", message: "Limit must be greater than zero." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+
+          const { results: existing } = await env.DB.prepare("SELECT Budget_ID FROM Budgets WHERE User_ID = ? AND LOWER(Main_Group) = LOWER(?)").bind(userId, group).all();
+          if (existing.length) {
+            await env.DB.prepare("UPDATE Budgets SET Monthly_Limit = ? WHERE Budget_ID = ? AND User_ID = ?").bind(limit, existing[0].Budget_ID, userId).run();
+            return new Response(JSON.stringify({ status: "success", id: existing[0].Budget_ID }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          }
+          const budgetId = crypto.randomUUID();
+          await env.DB.prepare("INSERT INTO Budgets (Budget_ID, User_ID, Main_Group, Monthly_Limit) VALUES (?, ?, ?, ?)").bind(budgetId, userId, group, limit).run();
+          return new Response(JSON.stringify({ status: "success", id: budgetId }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        if (body.action === 'delete_budget') {
+          await env.DB.prepare("DELETE FROM Budgets WHERE Budget_ID = ? AND User_ID = ?").bind(body.id, userId).run();
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 

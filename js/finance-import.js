@@ -87,7 +87,7 @@ function parseAmount(val) {
     return negative ? -Math.abs(n) : n;
 }
 
-function loadSheetJS() {
+export function loadSheetJS() {
     if (window.XLSX) return Promise.resolve();
     return new Promise((resolve, reject) => {
         const s = document.createElement('script');

@@ -319,3 +319,89 @@ input, textarea, select, [contenteditable], td, .select-text {
     }
     .tab-item, .tab-fab { min-height: 0; }
 }
+
+/* =========================================
+   Data visualisation (Finance insights)
+   Colors come from the validated reference palette:
+   series-1/2 = categorical slots 1-2, tracks = lighter step of the same ramp.
+   ========================================= */
+.viz-root {
+    --viz-surface: #ffffff;
+    --viz-text: #191919;
+    --viz-text-2: #666666;
+    --viz-grid: #e7e7e7;
+    --viz-axis: #c2c2c2;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --viz-track: #cce3fd;
+    --viz-warning: #fbb315;
+    --viz-critical: #dc3c3d;
+    --viz-warning-text: #8a5a00;
+    --viz-critical-text: #b42324;
+}
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+        --viz-surface: #191919;
+        --viz-text: #efefef;
+        --viz-text-2: #9c9c9c;
+        --viz-grid: #303030;
+        --viz-axis: #474747;
+        --series-1: #338ced;
+        --series-2: #e76624;
+        --viz-track: #0e3d7e;
+        --viz-warning-text: #fbb315;
+        --viz-critical-text: #f2797a;
+    }
+}
+:root[data-theme="dark"] .viz-root {
+    --viz-surface: #191919;
+    --viz-text: #efefef;
+    --viz-text-2: #9c9c9c;
+    --viz-grid: #303030;
+    --viz-axis: #474747;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --viz-track: #0e3d7e;
+    --viz-warning-text: #fbb315;
+    --viz-critical-text: #f2797a;
+}
+
+.viz-root { color: var(--viz-text); }
+.viz-muted { color: var(--viz-text-2); }
+
+/* Ranked horizontal bars */
+.viz-row { padding: 6px 0; border-radius: 8px; outline: none; cursor: default; }
+.viz-row:hover, .viz-row:focus-visible { background: rgba(100, 116, 139, 0.07); }
+.viz-row-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; margin-bottom: 4px; }
+.viz-row-head .viz-label { color: var(--viz-text); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viz-row-head .viz-value { color: var(--viz-text-2); white-space: nowrap; }
+.viz-bar { height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+
+/* Grouped columns */
+.viz-plot { position: relative; height: 168px; margin-left: 34px; }
+.viz-grid-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--viz-grid); }
+.viz-grid-line span { position: absolute; left: -34px; top: -7px; width: 30px; text-align: right; font-size: 10px; color: var(--viz-text-2); }
+.viz-base-line { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--viz-axis); }
+.viz-cols { position: absolute; inset: 0; display: flex; }
+.viz-col { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; border-radius: 8px; outline: none; }
+.viz-col:hover, .viz-col:focus-visible { background: rgba(100, 116, 139, 0.07); }
+.viz-col i { display: block; width: 100%; max-width: 20px; border-radius: 4px 4px 0 0; min-height: 0; }
+.viz-col i.inc { background: var(--series-1); }
+.viz-col i.exp { background: var(--series-2); }
+.viz-xlabels { display: flex; margin-left: 34px; margin-top: 6px; }
+.viz-xlabels span { flex: 1; text-align: center; font-size: 10px; color: var(--viz-text-2); }
+.viz-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* Meter (budgets) */
+.viz-meter { height: 8px; background: var(--viz-track); border-radius: 999px; overflow: hidden; }
+.viz-meter > div { height: 100%; border-radius: 999px; background: var(--series-1); }
+.viz-meter > div.warn { background: var(--viz-warning); }
+.viz-meter > div.crit { background: var(--viz-critical); }
+
+/* Tooltip */
+#finVizTip {
+    position: fixed; z-index: 400; pointer-events: none; max-width: 240px;
+    background: #191919; color: #efefef; font-size: 12px; line-height: 1.4;
+    padding: 8px 10px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    white-space: pre-line;
+}
