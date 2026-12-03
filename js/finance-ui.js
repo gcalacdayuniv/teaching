@@ -3,11 +3,11 @@ export const FinanceUI = {
         if (!dateStr) return '';
         try {
             const d = new Date(dateStr);
-            return new Intl.DateTimeFormat('en-CA', { 
-                timeZone: 'Asia/Manila', 
-                year: 'numeric', 
-                month: '2-digit', 
-                day: '2-digit' 
+            return new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Manila',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
             }).format(d);
         } catch (e) {
             return dateStr;
@@ -16,10 +16,10 @@ export const FinanceUI = {
 
     injectComponent() {
         const mainView = document.getElementById('main-view');
-        
+
         const financeHtml = `
         <div id="financePanel" class="app-view hidden flex-col w-full h-full overflow-y-auto custom-scrollbar max-w-4xl mx-auto space-y-4 pb-24">
-            
+
             <div class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white p-5 shadow-md relative overflow-hidden">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
                 <p class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Balance</p>
@@ -66,7 +66,7 @@ export const FinanceUI = {
                     </button>
                 </div>
             </div>
-            
+
             <div id="financeGroupsContainer" class="space-y-3 pb-4 pr-1">
             </div>
         </div>
@@ -128,16 +128,17 @@ export const FinanceUI = {
         <datalist id="dl_SubGroup4"></datalist>
         <datalist id="dl_SubGroup5"></datalist>
         `;
-        
+
         mainView.insertAdjacentHTML('beforeend', financeHtml);
     },
 
     renderCards(transactions, teachingHours, projects) {
         let globalIncome = 0;
         let globalExpense = 0;
-        const root = {}; 
+        const root = {};
+        const allRecords = [];
         const lists = { Projects: new Set(), MainGroup: new Set(), SubGroup1: new Set(), SubGroup2: new Set(), SubGroup3: new Set(), SubGroup4: new Set(), SubGroup5: new Set() };
-        
+
         projects.forEach(p => {
             lists.Projects.add(p.Name);
             root[`proj_${p.Project_ID}`] = {
@@ -152,7 +153,7 @@ export const FinanceUI = {
             const uni = th.University || 'Unknown';
             const col = th.College || th.Department || 'Unknown';
             const subj = th.Subject_Code || th.Subject || 'Unknown';
-            
+
             const key = `${date}_${uni}_${col}_${subj}`;
 
             if (!aggregatedEarnings[key]) {
@@ -177,6 +178,7 @@ export const FinanceUI = {
             if (ag.uni !== 'Unknown') lists.SubGroup1.add(ag.uni);
             if (ag.col !== 'Unknown') lists.SubGroup2.add(ag.col);
             if (ag.subj !== 'Unknown') lists.SubGroup3.add(ag.subj);
+            allRecords.push(record);
             this.insertIntoTree(root, record, projects);
             globalIncome += record.amount;
         });
@@ -188,7 +190,8 @@ export const FinanceUI = {
                 rawId: t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id || null,
                 date: formattedDate, type: t.Type, group: t.Main_Group,
                 subGroup1: t.Sub_Group_1, subGroup2: t.Sub_Group_2, subGroup3: t.Sub_Group_3, subGroup4: t.Sub_Group_4, subGroup5: t.Sub_Group_5,
-                desc: t.Description, amount: amt, projectId: t.Project_ID, attachment: t.Attachment
+                desc: t.Description, amount: amt, projectId: t.Project_ID, attachment: t.Attachment,
+                isExternal: !!t.isExternal
             };
 
             if (t.Main_Group) lists.MainGroup.add(t.Main_Group);
@@ -201,6 +204,7 @@ export const FinanceUI = {
             if (t.Type === 'Income') globalIncome += amt;
             else globalExpense += amt;
 
+            allRecords.push(record);
             this.insertIntoTree(root, record, projects);
         });
 
@@ -227,7 +231,7 @@ export const FinanceUI = {
             if (a.type === 'project' && b.type === 'project') {
                 const dateA = a.latestDate ? new Date(a.latestDate).getTime() : 0;
                 const dateB = b.latestDate ? new Date(b.latestDate).getTime() : 0;
-                if (dateB !== dateA) return dateB - dateA; 
+                if (dateB !== dateA) return dateB - dateA;
                 return a.title.localeCompare(b.title);
             }
 
@@ -238,35 +242,41 @@ export const FinanceUI = {
         });
 
         let html = '';
-        rootNodes.forEach(node => {
-            html += this.buildNodeHtml(node, 0);
-        });
+        if (this.ledgerView === 'daily') {
+            html = this.buildDailyHtml(allRecords, projects);
+        } else {
+            rootNodes.forEach(node => {
+                html += this.buildNodeHtml(node, 0);
+            });
+        }
 
         document.getElementById('financeGroupsContainer').innerHTML = html || `<p class="text-center text-gray-400 text-sm italic mt-8">No records match this date range.</p>`;
     },
 
     insertIntoTree(root, record, projects) {
         let path = [];
-        
+
         if (record.projectId) {
             const p = projects.find(x => x.Project_ID === record.projectId);
             path.push({ key: `proj_${record.projectId}`, title: p ? p.Name : 'Unknown Project', type: 'project', id: record.projectId });
-            if (record.group) {
-                path.push({ key: `group_${record.group.replace(/\s+/g, '_')}`, title: record.group, type: 'group', id: record.group });
-            }
         } else {
             path.push({ key: `type_${record.type}`, title: record.type, type: 'type', id: record.type });
-            if (record.group) {
-                path.push({ key: `group_${record.group.replace(/\s+/g, '_')}`, title: record.group, type: 'group', id: record.group });
-            }
         }
 
+        // Main group first, then its sub groups. The "flipped" view reverses this part of the path
+        // (deepest sub group on top, main group last); the Income / Expense / Project root stays put.
+        const groupItems = [];
+        if (record.group) {
+            groupItems.push({ key: `group_${record.group.replace(/\s+/g, '_')}`, title: record.group, type: 'group', id: record.group });
+        }
         const subs = [record.subGroup1, record.subGroup2, record.subGroup3, record.subGroup4, record.subGroup5];
         for (let sub of subs) {
             if (sub && sub.trim() !== '' && sub !== 'Unknown') {
-                path.push({ key: `sub_${sub.replace(/\s+/g, '_')}`, title: sub, type: 'sub' });
+                groupItems.push({ key: `sub_${sub.replace(/\s+/g, '_')}`, title: sub, type: 'sub' });
             }
         }
+        if (this.ledgerView === 'flipped') groupItems.reverse();
+        path.push(...groupItems);
 
         let currentLevel = root;
         path.forEach((pItem, index) => {
@@ -284,11 +294,11 @@ export const FinanceUI = {
                     children: {}
                 };
             }
-            
+
             const node = currentLevel[pItem.key];
             if (record.type === 'Income') node.income += record.amount;
             else node.expense += record.amount;
-            
+
             if (record.date) {
                 if (!node.latestDate || new Date(record.date) > new Date(node.latestDate)) {
                     node.latestDate = record.date;
@@ -298,7 +308,7 @@ export const FinanceUI = {
             if (index === path.length - 1) {
                 node.records.push(record);
             }
-            
+
             currentLevel = node.children;
         });
     },
@@ -307,47 +317,13 @@ export const FinanceUI = {
         let html = '';
         const net = node.income - node.expense;
         const netColor = net >= 0 ? 'text-green-600' : 'text-red-600';
-        
+
         let recordsHtml = '';
         if (node.records.length > 0) {
             node.records.sort((a, b) => new Date(a.date) - new Date(b.date));
-            
-            let rowsHtml = node.records.map(r => {
-                const isIncome = r.type === 'Income';
-                const sign = isIncome ? '+' : '-';
-                const colorClass = isIncome ? 'text-green-600' : 'text-red-600';
-                
-                const attachBtn = r.attachment ? `<button type="button" onclick="event.stopPropagation(); FinanceManager.viewImage(this.dataset.img)" data-img="${r.attachment}" class="text-[9px] bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1 mt-1 transition cursor-pointer relative z-10"><i class="fas fa-image"></i> Image</button>` : '';
-                
-                const actionMenu = r.rawId ? `
-                <td class="px-1 py-2 align-top pt-2.5 w-6 text-center relative z-10">
-                    <button type="button" onclick="event.stopPropagation(); FinanceManager.editRecord('${r.rawId}')" class="text-blue-500 hover:text-blue-700 px-1 py-0.5 rounded transition-colors focus:outline-none" title="Edit Transaction">
-                        <i class="fas fa-edit"></i>
-                    </button>
-                </td>` : `<td class="w-6"></td>`;
 
-                const rowEvents = r.rawId ? `
-                    onclick="FinanceManager.editRecord('${r.rawId}')"
-                    oncontextmenu="event.preventDefault(); FinanceManager.editRecord('${r.rawId}');"
-                    ontouchstart="this.pressTimer = window.setTimeout(() => { FinanceManager.editRecord('${r.rawId}'); }, 600);"
-                    ontouchend="clearTimeout(this.pressTimer);"
-                    ontouchmove="clearTimeout(this.pressTimer);"
-                ` : '';
+            let rowsHtml = node.records.map(r => this.buildRecordRow(r)).join('');
 
-                return `
-                <tr class="border-b border-gray-50 hover:bg-blue-50/50 transition relative select-none ${r.rawId ? 'cursor-pointer' : ''}" ${rowEvents}>
-                    <td class="px-3 py-2 whitespace-nowrap text-[11px] text-gray-500 align-top pt-3 w-20">${r.date}</td>
-                    <td class="px-3 py-2 align-top pt-2.5">
-                        <span class="font-semibold text-gray-700 block text-sm leading-tight">${r.desc}</span>
-                        <div>${attachBtn}</div>
-                    </td>
-                    <td class="px-3 py-2 text-right font-bold ${colorClass} whitespace-nowrap align-top pt-3 w-24">
-                        ${sign}₱${this.formatMoney(r.amount)}
-                    </td>
-                    ${actionMenu}
-                </tr>`;
-            }).join('');
-            
             recordsHtml = `
             <div class="overflow-x-auto ${level > 0 ? '' : 'px-1'}">
                 <table class="w-full text-left text-gray-600">
@@ -364,7 +340,7 @@ export const FinanceUI = {
         if (level === 0) {
             const icon = node.type === 'project' ? '<i class="fas fa-folder-open"></i>' : '<i class="fas fa-layer-group"></i>';
             const badge = node.type === 'project' ? `<span class="bg-indigo-100 text-indigo-800 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ml-2 border border-indigo-200">Project</span>` : '';
-            
+
             html += `
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-3">
                 <div class="p-4 bg-gray-50/80 hover:bg-gray-100 transition flex justify-between items-center cursor-pointer select-none" onclick="FinanceManager.toggleElement('${node.fullId}')">
@@ -384,7 +360,7 @@ export const FinanceUI = {
                         <i class="fas fa-chevron-down text-gray-400 transition-transform duration-300" id="icon-${node.fullId}"></i>
                     </div>
                 </div>
-                
+
                 <div class="hidden flex-col bg-white" id="body-${node.fullId}">
                     <div class="p-3 bg-gray-50 flex justify-between items-center border-t border-b border-gray-200 shadow-inner">
                         <div class="flex gap-4">
@@ -400,8 +376,8 @@ export const FinanceUI = {
                 </div>
             </div>`;
         } else {
-            const paddingBase = 1; 
-            const paddingIndent = level * 0.75; 
+            const paddingBase = 1;
+            const paddingIndent = level * 0.75;
             const paddingLeft = paddingBase + paddingIndent;
 
             html += `
@@ -423,6 +399,54 @@ export const FinanceUI = {
             </div>`;
         }
         return html;
+    },
+
+    // One transaction row. opts.showDate: leading date column (the daily view drops it, the day
+    // header already says it). opts.pathText: group path shown under the description.
+    buildRecordRow(r, opts = {}) {
+        const showDate = opts.showDate !== false;
+        const isIncome = r.type === 'Income';
+        const sign = isIncome ? '+' : '-';
+        const colorClass = isIncome ? 'text-green-600' : 'text-red-600';
+
+        const attachBtn = r.attachment ? `<button type="button" onclick="event.stopPropagation(); FinanceManager.viewImage(this.dataset.img)" data-img="${r.attachment}" class="text-[9px] bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1 mt-1 transition cursor-pointer relative z-10"><i class="fas fa-image"></i> Image</button>` : '';
+
+        const pathHtml = opts.pathText ? `<span class="block text-[10px] text-gray-400 leading-tight mt-0.5">${opts.pathText}</span>` : '';
+
+        // Imported (external) rows belong to another database, so they cannot become recurring rules
+        const repeatBtn = r.rawId && !r.isExternal ? `
+                    <button type="button" onclick="event.stopPropagation(); FinanceManager.openRecurringFromRecord('${r.rawId}')" class="text-amber-500 hover:text-amber-700 px-1 py-0.5 rounded transition-colors focus:outline-none" title="Repeat this record (make recurring)">
+                        <i class="fas fa-rotate"></i>
+                    </button>` : '';
+
+        const actionMenu = r.rawId ? `
+                <td class="px-1 py-2 align-top pt-2.5 w-14 text-center relative z-10 whitespace-nowrap">
+                    <button type="button" onclick="event.stopPropagation(); FinanceManager.editRecord('${r.rawId}')" class="text-blue-500 hover:text-blue-700 px-1 py-0.5 rounded transition-colors focus:outline-none" title="Edit Transaction">
+                        <i class="fas fa-edit"></i>
+                    </button>${repeatBtn}
+                </td>` : `<td class="w-6"></td>`;
+
+        const rowEvents = r.rawId ? `
+                    onclick="FinanceManager.editRecord('${r.rawId}')"
+                    oncontextmenu="event.preventDefault(); FinanceManager.editRecord('${r.rawId}');"
+                    ontouchstart="this.pressTimer = window.setTimeout(() => { FinanceManager.editRecord('${r.rawId}'); }, 600);"
+                    ontouchend="clearTimeout(this.pressTimer);"
+                    ontouchmove="clearTimeout(this.pressTimer);"
+                ` : '';
+
+        return `
+                <tr class="border-b border-gray-50 hover:bg-blue-50/50 transition relative select-none ${r.rawId ? 'cursor-pointer' : ''}" ${rowEvents}>
+                    ${showDate ? `<td class="px-3 py-2 whitespace-nowrap text-[11px] text-gray-500 align-top pt-3 w-20">${r.date}</td>` : ''}
+                    <td class="px-3 py-2 align-top pt-2.5">
+                        <span class="font-semibold text-gray-700 block text-sm leading-tight">${r.desc}</span>
+                        ${pathHtml}
+                        <div>${attachBtn}</div>
+                    </td>
+                    <td class="px-3 py-2 text-right font-bold ${colorClass} whitespace-nowrap align-top pt-3 w-24">
+                        ${sign}₱${this.formatMoney(r.amount)}
+                    </td>
+                    ${actionMenu}
+                </tr>`;
     },
 
     toggleElement(key) {

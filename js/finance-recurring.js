@@ -22,6 +22,10 @@ export const FinanceRecurring = {
         document.getElementById('finRecurringNewBtn')?.addEventListener('click', () => this.showRecurringForm(null));
         document.getElementById('finRecurringBackBtn')?.addEventListener('click', () => this.showRecurringList());
         document.getElementById('finRecurringForm')?.addEventListener('submit', (e) => this.submitRecurring(e));
+        document.getElementById('finRecPrev')?.addEventListener('change', (e) => {
+            const rec = this.recurringSourceRecords().find(r => String(r.id) === e.target.value);
+            if (rec) this.fillRecurringFromRecord(rec);
+        });
         document.getElementById('finRecurringList')?.addEventListener('click', (e) => this.handleRecurringListClick(e));
     },
 
@@ -58,6 +62,10 @@ export const FinanceRecurring = {
 
                     <form id="finRecurringForm" class="hidden flex-col flex-1 overflow-hidden">
                         <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50 space-y-3">
+                            <div id="finRecPrevWrap">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Start from a previous record <span class="text-slate-400 font-normal">(optional)</span></label>
+                                <select id="finRecPrev" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"></select>
+                            </div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">Type</label>
@@ -200,7 +208,50 @@ export const FinanceRecurring = {
         document.getElementById('finRecurringTitle').innerHTML = '<i class="fas fa-rotate mr-2 text-amber-500"></i>Recurring Transactions';
     },
 
-    showRecurringForm(rule) {
+    // Previous records that can seed a rule: this user's own saved transactions, newest first
+    // (imported/external rows belong to another database and are left out).
+    recurringSourceRecords() {
+        return (this.rawData?.transactions || [])
+            .filter(t => !t.isExternal)
+            .map(t => ({
+                id: t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id || null,
+                date: this.getGMT8Date(t.Date), type: t.Type === 'Income' ? 'Income' : 'Expense',
+                amount: parseFloat(t.Amount) || 0, desc: t.Description || '', projectId: t.Project_ID || '',
+                path: [t.Main_Group, t.Sub_Group_1, t.Sub_Group_2, t.Sub_Group_3, t.Sub_Group_4, t.Sub_Group_5].filter(Boolean)
+            }))
+            .filter(r => r.id && r.path.length)
+            .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+            .slice(0, 200);
+    },
+
+    fillRecurringFromRecord(rec) {
+        const set = (id, v) => { document.getElementById(id).value = v; };
+        set('finRecType', rec.type);
+        set('finRecAmount', rec.amount);
+        set('finRecGroup', rec.path.join(' > '));
+        set('finRecDesc', rec.desc === rec.path[0] ? '' : rec.desc);
+        set('finRecProject', rec.projectId);
+        // Start today, or the day after the record when it is dated today/future,
+        // so the rule never books a copy of the record that already exists.
+        const today = this.manilaToday();
+        let start = today;
+        if (rec.date >= today) {
+            const d = new Date(`${rec.date}T00:00:00Z`);
+            d.setUTCDate(d.getUTCDate() + 1);
+            start = d.toISOString().slice(0, 10);
+        }
+        set('finRecStart', start);
+    },
+
+    // The repeat button on a ledger row: open the rule form already filled from that record
+    async openRecurringFromRecord(rawId) {
+        const rec = this.recurringSourceRecords().find(r => String(r.id) === String(rawId));
+        if (!rec) { alert('This record cannot be made recurring.'); return; }
+        await this.openRecurringModal();
+        this.showRecurringForm(null, rec);
+    },
+
+    showRecurringForm(rule, prefill = null) {
         this.setRecurringMsg('');
         this.recurringEditingId = rule ? rule.Recurring_ID : null;
 
@@ -228,6 +279,14 @@ export const FinanceRecurring = {
             set('finRecStart', Utils.formatDateYYYYMMDD(new Date()));
             set('finRecEnd', '');
         }
+
+        const prevSel = document.getElementById('finRecPrev');
+        const prevRecs = this.recurringSourceRecords();
+        prevSel.innerHTML = '<option value="">Choose a record to copy…</option>' + prevRecs.map(r =>
+            `<option value="${esc(r.id)}">${esc(r.date)} · ${esc(r.path.join(' > '))} · ${r.type === 'Income' ? '+' : '-'}₱${this.formatMoney(r.amount)}</option>`).join('');
+        prevSel.value = prefill ? String(prefill.id) : '';
+        document.getElementById('finRecPrevWrap').classList.toggle('hidden', !!rule || !prevRecs.length);
+        if (prefill && !rule) this.fillRecurringFromRecord(prefill);
 
         const locked = !!rule;
         document.getElementById('finRecFrequency').disabled = locked;

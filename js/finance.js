@@ -7,6 +7,7 @@ import { FinanceRecurring } from './finance-recurring.js';
 import { FinanceExport } from './finance-export.js';
 import { FinanceCharts } from './finance-charts.js';
 import { FinanceBudgets } from './finance-budgets.js';
+import { FinanceViews } from './finance-views.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -27,6 +28,7 @@ export const FinanceManager = {
     ...FinanceExport,
     ...FinanceCharts,
     ...FinanceBudgets,
+    ...FinanceViews,
 
     init() {
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
@@ -38,6 +40,7 @@ export const FinanceManager = {
         this.initImport();
         this.initRecurring();
         this.initExport();
+        this.initViews();
         this.initInsights();
     },
 

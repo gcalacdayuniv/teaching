@@ -55,7 +55,7 @@ body {
     animation: backdropIn 0.2s ease-out backwards;
 }
 
-.fixed.inset-0[id$="Modal"]:not(.hidden) > div,
+.fixed.inset-0[id$="Modal"]:not(#financeChartsModal):not(.hidden) > div,
 #loginScreen:not(.hidden) > div {
     animation: modalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
@@ -280,12 +280,12 @@ input, textarea, select, [contenteditable], td, .select-text {
 }
 
 @media (max-width: 639px) {
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal) {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal) {
         align-items: flex-end !important;
         padding: 0 !important;
     }
 
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(.hidden) > div {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(.hidden) > div {
         width: 100% !important;
         max-width: none !important;
         margin: 0 !important;
@@ -297,7 +297,7 @@ input, textarea, select, [contenteditable], td, .select-text {
     }
 
     /* Grab handle */
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal) > div::before {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal) > div::before {
         content: '';
         display: block;
         width: 40px;

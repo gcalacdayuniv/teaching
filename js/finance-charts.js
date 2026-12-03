@@ -8,19 +8,32 @@ export const FinanceCharts = {
     trendTableView: false,
 
     initInsights() {
-        if (document.getElementById('finInsightsCard')) return;
+        if (document.getElementById('financeChartsModal')) return;
 
-        document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
-            <div id="finInsightsCard" class="viz-root shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-4">
-                <div class="flex items-center justify-between gap-2 mb-3">
-                    <h3 class="font-bold text-gray-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-simple text-blue-500"></i> Insights</h3>
+        // Header button, next to Export / Recurring
+        const recordBtn = document.querySelector('#financePanel button[onclick="FinanceManager.openRecordForm()"]');
+        if (recordBtn && !document.getElementById('finChartsBtn')) {
+            recordBtn.insertAdjacentHTML('beforebegin', `
+                <button id="finChartsBtn" type="button" title="Charts" class="group bg-white border border-violet-200 hover:border-violet-400 text-violet-600 hover:bg-violet-50 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm flex items-center gap-1.5">
+                    <i class="fas fa-chart-simple group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Charts</span>
+                </button>
+            `);
+        }
+
+        document.body.insertAdjacentHTML('beforeend', `
+            <div id="financeChartsModal" class="hidden fixed inset-0 z-[120] bg-white flex flex-col viz-root" role="dialog" aria-modal="true" aria-label="Charts">
+                <div class="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-slate-100" style="padding-top:max(0.75rem, env(safe-area-inset-top))">
+                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-simple text-violet-500"></i> Charts</h2>
                     <div id="finInsightsTabs" role="tablist" class="flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
                         <button type="button" role="tab" data-tab="spending" class="px-3 py-1.5 rounded-[10px] transition">Spending</button>
                         <button type="button" role="tab" data-tab="trend" class="px-3 py-1.5 rounded-[10px] transition">Trend</button>
                         <button type="button" role="tab" data-tab="budgets" class="px-3 py-1.5 rounded-[10px] transition">Budgets</button>
                     </div>
+                    <button type="button" id="finChartsCloseBtn" class="text-slate-400 hover:text-slate-700 w-9 h-9 flex items-center justify-center" aria-label="Close charts"><i class="fas fa-times text-lg"></i></button>
                 </div>
-                <div id="finInsightsBody"></div>
+                <div class="flex-1 overflow-y-auto custom-scrollbar px-3 sm:px-6 py-4" style="padding-bottom:max(1rem, env(safe-area-inset-bottom))">
+                    <div id="finInsightsBody" class="max-w-3xl mx-auto"></div>
+                </div>
             </div>
         `);
 
@@ -31,10 +44,32 @@ export const FinanceCharts = {
             });
         }
 
+        document.getElementById('finChartsBtn')?.addEventListener('click', () => this.openCharts());
+        document.getElementById('finChartsCloseBtn').addEventListener('click', () => this.closeCharts());
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.chartsOpen()) this.closeCharts();
+        });
         document.getElementById('finInsightsTabs').addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-tab]');
             if (btn) this.setInsightsTab(btn.dataset.tab);
         });
+    },
+
+    chartsOpen() {
+        const m = document.getElementById('financeChartsModal');
+        return !!m && !m.classList.contains('hidden');
+    },
+
+    openCharts() {
+        document.getElementById('financeChartsModal')?.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        this.renderInsights();
+    },
+
+    closeCharts() {
+        document.getElementById('financeChartsModal')?.classList.add('hidden');
+        document.getElementById('finVizTip')?.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
     },
 
     setInsightsTab(tab) {
@@ -97,6 +132,8 @@ export const FinanceCharts = {
 
     // ---- main render -------------------------------------------------------
     renderInsights() {
+        // Charts live in the full-screen modal and are only drawn while it is open
+        if (!this.chartsOpen()) return;
         const body = document.getElementById('finInsightsBody');
         if (!body) return;
 
