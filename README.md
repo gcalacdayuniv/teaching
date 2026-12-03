@@ -51,3 +51,10 @@ When asked to add features, debug, or refactor, you must strictly adhere to the 
 
 ## Task
 Whenever the user requests an update, refactor, or addition to the Professional Portal, analyze which specific module/file requires changes, draft the exact logic needed using this separated file architecture, and output the fully updated structural file scripts.
+
+## Deploy
+* **Push to `main` = deploy.** Cloudflare Workers Builds redeploys the API Worker `teachapi` from the `worker/` folder (root directory `worker`, deploy command `npx wrangler deploy`). The frontend Worker `teaching` redeploys from the repo root.
+* **All Worker config lives in `worker/wrangler.toml`:** name, entry, compatibility date, the D1 binding (`DB`) and every non-secret setting under `[vars]` (`ALLOWED_ORIGIN`). These apply on every deploy, so change them in that file, never in the dashboard. `keep_vars = true` stops a deploy from wiping dashboard-only values.
+* **Secrets are never committed.** Set them in the dashboard under Worker > Settings > Variables and Secrets, as type Secret. Currently one: `GAS_WEBHOOK_URL` (the Apps Script web-app URL used for Drive uploads; anyone holding it can call the script).
+* **Tables are created automatically.** Each table or column the code needs is created on first use by an `ensure*Schema` function in `worker/worker.js` (idempotent SQL, cached per instance with `once()`), so there are no manual SQL steps. To add a table, write a new `ensureXSchema = once(...)` and list it in `SCHEMA_GUARDS`.
+* **Everything in the repo is public.** The frontend config serves the whole repository as static files, so `worker/wrangler.toml` and `worker/worker.js` are downloadable. Keep secrets out of them.
