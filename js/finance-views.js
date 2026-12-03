@@ -1,15 +1,14 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const VIEWS = [
-    { id: 'grouped', label: 'By group', icon: 'fa-folder-tree', hint: 'Main group, then sub groups' },
-    { id: 'flipped', label: 'Sub first', icon: 'fa-arrow-up-wide-short', hint: 'Sub groups first, main group last' },
-    { id: 'daily', label: 'By day', icon: 'fa-calendar-day', hint: 'One block per day with a subtotal' }
+    { id: 'grouped', label: 'By group', icon: 'fa-folder-tree' },
+    { id: 'daily', label: 'By day', icon: 'fa-calendar-day' }
 ];
 
 const STORE_KEY = 'finLedgerView';
-const ORDER_KEY = 'finLevelOrder';
+const ORDER_KEY = 'finLevelOrder2';
 const LEVELS = { main: 'Main Group', s1: 'Sub Group 1', s2: 'Sub Group 2', s3: 'Sub Group 3', s4: 'Sub Group 4', s5: 'Sub Group 5' };
-const DEFAULT_ORDER = ['s5', 's4', 's3', 's2', 's1', 'main'];
+const DEFAULT_ORDER = ['main', 's1', 's2', 's3', 's4', 's5'];
 
 export const FinanceViews = {
     ledgerView: 'grouped',
@@ -19,36 +18,62 @@ export const FinanceViews = {
         try {
             const saved = localStorage.getItem(STORE_KEY);
             if (VIEWS.some(v => v.id === saved)) this.ledgerView = saved;
-        } catch (e) { /* storage unavailable: keep default */ }
-
-        try {
             const o = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null');
             if (Array.isArray(o) && o.length === 6 && Object.keys(LEVELS).every(k => o.includes(k))) this.levelOrder = o;
-        } catch (e) { /* keep default */ }
+        } catch (e) { /* storage unavailable: keep defaults */ }
 
         if (!document.getElementById('finViewSwitch')) {
             document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
-                <div id="finViewSwitch" role="tablist" aria-label="Ledger view" class="shrink-0 flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
-                    ${VIEWS.map(v => `<button type="button" role="tab" data-view="${v.id}" title="${v.hint}" class="flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5"><i class="fas ${v.icon}"></i><span>${v.label}</span>${v.id === 'flipped' ? '<i class="fas fa-sliders text-[10px] opacity-60"></i>' : ''}</button>`).join('')}
+                <div class="shrink-0 flex items-center gap-2">
+                    <div id="finViewSwitch" role="tablist" aria-label="Ledger view" class="flex-1 flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
+                        ${VIEWS.map(v => `<button type="button" role="tab" data-view="${v.id}" class="flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5"><i class="fas ${v.icon}"></i><span>${v.label}</span></button>`).join('')}
+                    </div>
+                    <button type="button" id="finLevelBtn" title="Group order settings" aria-label="Group order settings" aria-expanded="false" class="w-9 h-9 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-xl shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-sliders"></i></button>
                 </div>
+                <div id="finLevelPanel" class="hidden shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3"></div>
             `);
-            document.getElementById('finViewSwitch').insertAdjacentHTML('afterend', '<div id="finLevelPanel" class="hidden shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3"></div>');
             document.getElementById('finViewSwitch').addEventListener('click', (e) => {
                 const btn = e.target.closest('button[data-view]');
-                if (!btn) return;
-                // Tapping "Sub first" again toggles the level-order panel
-                if (btn.dataset.view === this.ledgerView && btn.dataset.view === 'flipped') {
-                    document.getElementById('finLevelPanel').classList.toggle('hidden');
-                    this.renderLevelPanel();
-                } else this.setLedgerView(btn.dataset.view);
+                if (btn) this.setLedgerView(btn.dataset.view);
             });
-            document.getElementById('finLevelPanel').addEventListener('click', (e) => {
+            document.getElementById('finLevelBtn').addEventListener('click', () => this.toggleLevelPanel());
+            const panel = document.getElementById('finLevelPanel');
+            panel.addEventListener('click', (e) => {
                 const b = e.target.closest('button[data-move]');
                 if (b) this.moveLevel(b.dataset.level, Number(b.dataset.move));
                 if (e.target.closest('#finLevelReset')) { this.levelOrder = [...DEFAULT_ORDER]; this.saveLevelOrder(); }
             });
+            panel.addEventListener('pointerdown', (e) => this.startLevelDrag(e));
         }
         this.paintViewSwitch();
+    },
+
+    toggleLevelPanel(force) {
+        const panel = document.getElementById('finLevelPanel');
+        const open = force ?? panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !open);
+        document.getElementById('finLevelBtn')?.setAttribute('aria-expanded', String(open));
+        if (open) this.renderLevelPanel();
+    },
+
+    paintViewSwitch() {
+        document.querySelectorAll('#finViewSwitch button').forEach(btn => {
+            const on = btn.dataset.view === this.ledgerView;
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+            btn.className = `flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5 ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
+        });
+        // Group order only applies to the grouped view
+        const gear = document.getElementById('finLevelBtn');
+        if (gear) gear.style.display = this.ledgerView === 'grouped' ? '' : 'none';
+        if (this.ledgerView !== 'grouped') this.toggleLevelPanel(false);
+    },
+
+    setLedgerView(view) {
+        if (!VIEWS.some(v => v.id === view) || view === this.ledgerView) return;
+        this.ledgerView = view;
+        try { localStorage.setItem(STORE_KEY, view); } catch (e) { /* ignore */ }
+        this.paintViewSwitch();
+        this.applyFilter();
     },
 
     // Declutters the Finance header: Charts + a "more" menu + the primary Record button.
@@ -122,19 +147,54 @@ export const FinanceViews = {
         if (!el) return;
         el.innerHTML = `
             <div class="flex items-center justify-between mb-2">
-                <p class="text-xs font-semibold text-slate-600">Level order (top = shown first)</p>
+                <p class="text-xs font-semibold text-slate-600">Group order <span class="font-normal text-slate-400">· drag <i class="fas fa-grip-vertical text-[10px]"></i> or use arrows</span></p>
                 <button type="button" id="finLevelReset" class="text-[11px] text-blue-600 font-semibold">Reset</button>
             </div>
-            <ol class="space-y-1">${this.levelOrder.map((k, i) => `
-                <li class="flex items-center justify-between bg-slate-50 rounded-lg px-2 py-1 text-sm">
-                    <span><span class="text-slate-400 text-xs mr-2">${i + 1}</span>${LEVELS[k]}</span>
+            <ol id="finLevelList" class="space-y-1">${this.levelOrder.map((k, i) => `
+                <li data-level="${k}" class="flex items-center justify-between bg-slate-50 rounded-lg pl-1 pr-1 py-1 text-sm">
+                    <span class="flex items-center">
+                        <span data-grip class="w-8 h-7 flex items-center justify-center text-slate-400 cursor-grab" style="touch-action:none" aria-hidden="true"><i class="fas fa-grip-vertical"></i></span>
+                        <span class="text-slate-400 text-xs mr-2 w-3">${i + 1}</span>${LEVELS[k]}
+                    </span>
                     <span class="flex gap-1">
                         <button type="button" data-level="${k}" data-move="-1" ${i === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-md text-slate-500 hover:bg-white disabled:opacity-30" aria-label="Move ${LEVELS[k]} up"><i class="fas fa-arrow-up"></i></button>
                         <button type="button" data-level="${k}" data-move="1" ${i === 5 ? 'disabled' : ''} class="w-7 h-7 rounded-md text-slate-500 hover:bg-white disabled:opacity-30" aria-label="Move ${LEVELS[k]} down"><i class="fas fa-arrow-down"></i></button>
                     </span>
                 </li>`).join('')}
             </ol>
-            <p class="text-[10px] text-slate-400 mt-2">Empty levels are skipped. Income / Expense / Project stays on top.</p>`;
+            <p class="text-[10px] text-slate-400 mt-2">Top = shown first under Income / Expense / Project. Empty levels are skipped.</p>`;
+    },
+
+    // Pointer-based drag (works for mouse and touch): grab the grip, the row follows, drop to commit
+    startLevelDrag(e) {
+        const grip = e.target.closest('[data-grip]');
+        const list = document.getElementById('finLevelList');
+        if (!grip || !list) return;
+        const item = grip.closest('li');
+        e.preventDefault();
+        grip.setPointerCapture?.(e.pointerId);
+        item.classList.add('shadow-md', 'bg-white', 'ring-1', 'ring-blue-300');
+
+        const move = (ev) => {
+            const siblings = Array.from(list.children).filter(li => li !== item);
+            const before = siblings.find(li => {
+                const r = li.getBoundingClientRect();
+                return ev.clientY < r.top + r.height / 2;
+            });
+            if (before) { if (item.nextElementSibling !== before) list.insertBefore(item, before); }
+            else if (list.lastElementChild !== item) list.appendChild(item);
+        };
+        const end = () => {
+            grip.removeEventListener('pointermove', move);
+            grip.removeEventListener('pointerup', end);
+            grip.removeEventListener('pointercancel', end);
+            const order = Array.from(list.children).map(li => li.dataset.level);
+            if (order.join() !== this.levelOrder.join()) { this.levelOrder = order; this.saveLevelOrder(); }
+            else this.renderLevelPanel();
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', end);
+        grip.addEventListener('pointercancel', end);
     },
 
     moveLevel(level, dir) {
@@ -147,23 +207,6 @@ export const FinanceViews = {
     saveLevelOrder() {
         try { localStorage.setItem(ORDER_KEY, JSON.stringify(this.levelOrder)); } catch (e) { /* ignore */ }
         this.renderLevelPanel();
-        this.applyFilter();
-    },
-
-    paintViewSwitch() {
-        document.querySelectorAll('#finViewSwitch button').forEach(btn => {
-            const on = btn.dataset.view === this.ledgerView;
-            btn.setAttribute('aria-selected', on ? 'true' : 'false');
-            btn.className = `flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5 ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
-        });
-    },
-
-    setLedgerView(view) {
-        if (!VIEWS.some(v => v.id === view) || view === this.ledgerView) return;
-        this.ledgerView = view;
-        try { localStorage.setItem(STORE_KEY, view); } catch (e) { /* ignore */ }
-        this.paintViewSwitch();
-        document.getElementById('finLevelPanel')?.classList.add('hidden');
         this.applyFilter();
     },
 
@@ -202,7 +245,7 @@ export const FinanceViews = {
                 }).join('');
 
                 return `
-                <details open class="fin-day bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" data-day="${esc(day.date)}">
+                <details class="fin-day bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden" data-day="${esc(day.date)}">
                     <summary class="cursor-pointer select-none px-3 py-2.5 flex items-center justify-between gap-2 bg-slate-50 border-b border-slate-100">
                         <span class="font-bold text-sm text-slate-700">${esc(this.dayLabel(day.date))}</span>
                         <span class="text-[11px] font-semibold flex items-center gap-2 whitespace-nowrap">

@@ -60,13 +60,12 @@ body {
     animation: modalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
-/* FAB menu items rise in one after another */
-#fabMenu:not(.hidden) .fab-item {
+/* FAB speed dial: section headers + label pill + round icon button, rising in order */
+#fabMenu:not(.hidden) .fab-item,
+#fabMenu:not(.hidden) .fab-section {
     animation: fabItemIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: var(--d, 0s);
 }
-#fabMenu:not(.hidden) .fab-item:nth-child(3) { animation-delay: 0.00s; }
-#fabMenu:not(.hidden) .fab-item:nth-child(2) { animation-delay: 0.05s; }
-#fabMenu:not(.hidden) .fab-item:nth-child(1) { animation-delay: 0.10s; }
 
 /* Tactile press feedback */
 button:not(:disabled):active,
@@ -216,19 +215,22 @@ input, textarea, select, [contenteditable], td, .select-text {
     font-weight: 600;
 }
 
+.tab-item {
+    margin: 6px 3px;
+    border-radius: 18px;
+    transition: background-color 0.2s ease;
+}
+
 .tab-ico {
-    width: 52px;
-    height: 28px;
-    border-radius: 14px;
+    height: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
-    transition: background-color 0.2s ease, transform 0.2s ease;
+    font-size: 17px;
 }
 
 .tab-label {
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1;
     max-width: 100%;
     overflow: hidden;
@@ -236,35 +238,69 @@ input, textarea, select, [contenteditable], td, .select-text {
     white-space: nowrap;
 }
 
-/* Active tab: app.js toggles bg-blue-100 / text-blue-700 on .menu-link */
+/* Active tab: app.js toggles bg-blue-100 / text-blue-700 on .menu-link; show it as a soft pill */
 .menu-link.tab-item.text-blue-700 {
-    background: transparent !important;
-    color: #2563eb;
+    background: #e4ecfb !important;
+    color: #1d4ed8;
 }
-.menu-link.tab-item.text-blue-700 .tab-ico {
-    background: #dbeafe;
-    transform: translateY(-1px);
-}
-.tab-item:active .tab-ico {
-    transform: scale(0.92);
-}
-.tab-item:hover { background: transparent; color: inherit; }
+.tab-item:active { background: #eef2f9; }
+.tab-item:hover { color: inherit; }
 
-.tab-fab-slot {
-    flex: 0 0 72px;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-}
+/* Floating action button, sitting above the tab bar at the right */
 .tab-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(58px + env(safe-area-inset-bottom) + 16px);
     width: 56px;
     height: 56px;
-    margin-top: -22px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 4px solid #f2f4f8;
     box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+}
+#fabMenu .fab-stack {
+    bottom: calc(58px + env(safe-area-inset-bottom) + 16px + 56px + 16px);
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
+}
+.fab-section {
+    margin: 4px 4px 0 0;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(15, 23, 42, 0.6);
+}
+.fab-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: flex-end;
+    width: 100%;
+    background: none;
+    border: 0;
+    padding: 0;
+}
+.fab-label {
+    background: #0f172a;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 10px 16px;
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+}
+.fab-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 17px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
 }
 
 /* ---- Cards: borderless, soft, like grouped lists ---- */

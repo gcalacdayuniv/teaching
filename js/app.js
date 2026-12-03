@@ -35,16 +35,12 @@ function setupUI() {
     window.toggleFAB = function() {
         const fabMenu = document.getElementById('fabMenu');
         const fabIcon = document.getElementById('fabIcon');
-        
-        if (fabMenu.classList.contains('hidden')) {
-            fabMenu.classList.remove('hidden');
-            fabMenu.classList.add('flex');
-            fabIcon.style.transform = 'rotate(45deg)'; 
-        } else {
-            fabMenu.classList.add('hidden');
-            fabMenu.classList.remove('flex');
-            fabIcon.style.transform = 'rotate(0deg)';
-        }
+        const fabBtn = document.getElementById('fabBtn');
+        const open = fabMenu.classList.contains('hidden');
+
+        fabMenu.classList.toggle('hidden', !open);
+        fabIcon.style.transform = open ? 'rotate(135deg)' : 'rotate(0deg)';
+        fabBtn?.setAttribute('aria-expanded', String(open));
     };
 
     window.toggleAccountMenu = function() {
@@ -76,8 +72,8 @@ function setupUI() {
         
         if (fabMenu && !fabMenu.classList.contains('hidden')) {
             fabMenu.classList.add('hidden');
-            fabMenu.classList.remove('flex');
             if (fabIcon) fabIcon.style.transform = 'rotate(0deg)';
+            document.getElementById('fabBtn')?.setAttribute('aria-expanded', 'false');
         }
     };
 

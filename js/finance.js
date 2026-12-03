@@ -43,6 +43,7 @@ export const FinanceManager = {
         this.initViews();
         this.initInsights();
         this.initToolbar();
+        document.getElementById('financeSubmitBtn')?.addEventListener('click', () => this.expandInvalidEntries(), true);
     },
 
     shiftMonth(offset) {

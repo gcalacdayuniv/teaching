@@ -114,25 +114,34 @@
 
         <div id="bottomNavContainer" class="fixed bottom-0 inset-x-0 z-50 flex flex-col items-center pointer-events-none">
 
-            <div id="fabMenu" class="hidden flex-col gap-2 items-center transition-opacity pointer-events-auto w-full max-w-md px-4" style="margin-bottom: 14px;">
-
-                <a href="#/log" onclick="window.toggleFAB()" class="fab-item w-full bg-white text-slate-700 shadow-xl border border-slate-100 px-3 py-3 rounded-2xl font-semibold flex items-center gap-3 hover:bg-slate-50 text-sm transition-colors">
-                    <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><i class="fas fa-pen-to-square text-sm"></i></span>
-                    Log Teaching Load
-                </a>
-
-                <button onclick="window.FinanceManager?.openRecordForm(); window.toggleFAB();" class="fab-item w-full bg-white text-slate-700 shadow-xl border border-slate-100 px-3 py-3 rounded-2xl font-semibold flex items-center gap-3 hover:bg-slate-50 text-sm transition-colors">
-                    <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i class="fas fa-wallet text-sm"></i></span>
-                    Log Transaction
-                </button>
-
-                <button onclick="window.openResourceModal(); window.toggleFAB();" class="fab-item w-full bg-white text-slate-700 shadow-xl border border-slate-100 px-3 py-3 rounded-2xl font-semibold flex items-center gap-3 hover:bg-slate-50 text-sm transition-colors">
-                    <span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0"><i class="fas fa-link text-sm"></i></span>
-                    Add Resource Link
-                </button>
+            <div id="fabMenu" class="hidden fixed inset-0 pointer-events-auto bg-slate-900/50" style="z-index:1" onclick="if (event.target === this) window.toggleFAB()">
+                <div class="fab-stack absolute right-4 flex flex-col items-end gap-3">
+                    <p class="fab-section" style="--d:.00s">Log</p>
+                    <a href="#/log" onclick="window.toggleFAB()" class="fab-item" style="--d:.03s">
+                        <span class="fab-label">Teaching load</span>
+                        <span class="fab-circle bg-violet-600"><i class="fas fa-pen-to-square"></i></span>
+                    </a>
+                    <button type="button" onclick="window.toggleFAB(); window.FinanceManager?.openRecordForm();" class="fab-item" style="--d:.06s">
+                        <span class="fab-label">Transaction</span>
+                        <span class="fab-circle bg-violet-600"><i class="fas fa-wallet"></i></span>
+                    </button>
+                    <p class="fab-section" style="--d:.09s">Add</p>
+                    <button type="button" onclick="window.toggleFAB(); window.FinanceManager?.openNewProjectModal();" class="fab-item" style="--d:.12s">
+                        <span class="fab-label">New project</span>
+                        <span class="fab-circle bg-emerald-600"><i class="fas fa-folder-plus"></i></span>
+                    </button>
+                    <button type="button" onclick="window.toggleFAB(); window.openResourceModal();" class="fab-item" style="--d:.15s">
+                        <span class="fab-label">Resource link</span>
+                        <span class="fab-circle bg-emerald-600"><i class="fas fa-link"></i></span>
+                    </button>
+                </div>
             </div>
 
-            <nav class="tabbar pointer-events-auto w-full bg-white/90 backdrop-blur-xl border-t border-slate-200/80 flex items-stretch">
+            <button type="button" onclick="window.toggleFAB()" id="fabBtn" aria-label="Add" aria-expanded="false" class="tab-fab pointer-events-auto bg-gradient-to-br from-blue-500 to-blue-700 text-white rounded-full focus:outline-none" style="z-index:2">
+                <i id="fabIcon" class="fas fa-plus text-xl transition-transform duration-300"></i>
+            </button>
+
+            <nav class="tabbar pointer-events-auto w-full bg-white/95 backdrop-blur-xl border-t border-slate-200/80 flex items-stretch">
 
                 <a href="#/records" id="menu-records" class="menu-link tab-item text-gray-500">
                     <span class="tab-ico"><i class="fas fa-table-list"></i></span><span class="tab-label">Records</span>
@@ -141,12 +150,6 @@
                 <a href="#/finance" id="menu-finance" class="menu-link tab-item text-gray-500">
                     <span class="tab-ico"><i class="fas fa-chart-line"></i></span><span class="tab-label">Finance</span>
                 </a>
-
-                <div class="tab-fab-slot">
-                    <button onclick="window.toggleFAB()" id="fabBtn" aria-label="Add" class="tab-fab bg-gradient-to-br from-blue-500 to-blue-700 text-white rounded-full focus:outline-none">
-                        <i id="fabIcon" class="fas fa-plus text-xl transition-transform duration-300"></i>
-                    </button>
-                </div>
 
                 <a href="#/resources" id="menu-resources" class="menu-link tab-item text-gray-500">
                     <span class="tab-ico"><i class="fas fa-folder-open"></i></span><span class="tab-label">Resources</span>

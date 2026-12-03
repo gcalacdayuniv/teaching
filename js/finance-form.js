@@ -300,6 +300,74 @@ export const FinanceForm = {
             <input type="hidden" id="finId_${idx}">
         `;
         container.appendChild(div);
+        this.decorateEntry(div, idx);
+    },
+
+    // Collapsible entry "window": a header (chevron, item number, live summary, remove) over the form body.
+    // New entries open and fold the others, so a long batch stays scannable.
+    decorateEntry(div, idx) {
+        const removeOld = div.querySelector(':scope > button.absolute');
+        removeOld?.remove();
+
+        const body = document.createElement('div');
+        body.className = 'fin-entry-body mt-2.5';
+        while (div.firstChild) body.appendChild(div.firstChild);
+
+        const head = document.createElement('div');
+        head.className = 'fin-entry-head flex items-center gap-2 cursor-pointer select-none';
+        head.setAttribute('role', 'button');
+        head.setAttribute('tabindex', '0');
+        head.setAttribute('aria-expanded', 'true');
+        head.innerHTML = `
+            <i class="fin-entry-chevron fas fa-chevron-down text-[10px] text-slate-400 transition-transform w-3 text-center"></i>
+            <span class="text-[11px] font-bold text-slate-700 shrink-0">Item ${idx + 1}</span>
+            <span class="fin-entry-summary flex-1 min-w-0 truncate text-[11px] text-slate-500"></span>
+            ${idx > 0 ? '<button type="button" class="fin-entry-remove text-slate-300 hover:text-red-500 w-6 h-6 flex items-center justify-center shrink-0" aria-label="Remove item"><i class="fas fa-trash-can text-xs"></i></button>' : ''}`;
+        div.appendChild(head);
+        div.appendChild(body);
+
+        const summarize = () => {
+            const g = (id) => document.getElementById(`${id}_${idx}`)?.value?.trim() || '';
+            const type = g('finType'), amt = g('finAmt');
+            const path = [g('finGroup'), g('finSubGroup1'), g('finSubGroup2'), g('finSubGroup3'), g('finSubGroup4'), g('finSubGroup5')].filter(Boolean).join(' › ');
+            const parts = [amt ? `${type === 'Income' ? '+' : '-'}₱${amt}` : '', path, g('finDesc')].filter(Boolean);
+            const el = head.querySelector('.fin-entry-summary');
+            el.textContent = parts.join(' · ') || 'New item';
+            el.className = `fin-entry-summary flex-1 min-w-0 truncate text-[11px] ${type === 'Income' ? 'text-green-600' : 'text-slate-500'}`;
+        };
+        div.addEventListener('input', summarize);
+        div.addEventListener('change', summarize);
+        summarize();
+
+        const toggle = (open) => {
+            const isOpen = open ?? body.classList.contains('hidden');
+            body.classList.toggle('hidden', !isOpen);
+            head.setAttribute('aria-expanded', String(isOpen));
+            head.querySelector('.fin-entry-chevron').style.transform = isOpen ? '' : 'rotate(-90deg)';
+            summarize();
+        };
+        div._toggleEntry = toggle;
+        head.addEventListener('click', (e) => {
+            if (e.target.closest('.fin-entry-remove')) { div.remove(); return; }
+            toggle();
+        });
+        head.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+        });
+
+        // Accordion: opening a new item folds the previous ones (only when there is more than one)
+        if (idx > 0) {
+            document.querySelectorAll('#financeEntriesContainer .fin-entry').forEach(other => {
+                if (other !== div) other._toggleEntry?.(false);
+            });
+        }
+    },
+
+    // Opens every collapsed item that holds an invalid field, so the browser can show its message
+    expandInvalidEntries() {
+        document.querySelectorAll('#financeEntriesContainer .fin-entry').forEach(entry => {
+            if (entry.querySelector(':invalid')) entry._toggleEntry?.(true);
+        });
     },
 
     async submitRecords(e) {
