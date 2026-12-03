@@ -15,7 +15,7 @@ export const FinanceCharts = {
         if (recordBtn && !document.getElementById('finChartsBtn')) {
             recordBtn.insertAdjacentHTML('beforebegin', `
                 <button id="finChartsBtn" type="button" title="Charts" class="group bg-white border border-violet-200 hover:border-violet-400 text-violet-600 hover:bg-violet-50 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm flex items-center gap-1.5">
-                    <i class="fas fa-chart-simple group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Charts</span>
+                    <i class="fas fa-chart-column group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Charts</span>
                 </button>
             `);
         }
@@ -23,7 +23,7 @@ export const FinanceCharts = {
         document.body.insertAdjacentHTML('beforeend', `
             <div id="financeChartsModal" class="hidden fixed inset-0 z-[120] bg-white flex flex-col viz-root" role="dialog" aria-modal="true" aria-label="Charts">
                 <div class="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-slate-100" style="padding-top:max(0.75rem, env(safe-area-inset-top))">
-                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-simple text-violet-500"></i> Charts</h2>
+                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-column text-violet-500"></i> Charts</h2>
                     <div id="finInsightsTabs" role="tablist" class="flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
                         <button type="button" role="tab" data-tab="spending" class="px-3 py-1.5 rounded-[10px] transition">Spending</button>
                         <button type="button" role="tab" data-tab="trend" class="px-3 py-1.5 rounded-[10px] transition">Trend</button>

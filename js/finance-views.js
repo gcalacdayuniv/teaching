@@ -51,6 +51,72 @@ export const FinanceViews = {
         this.paintViewSwitch();
     },
 
+    // Declutters the Finance header: Charts + a "more" menu + the primary Record button.
+    // Project / Recurring / Import / Export move into the menu (existing handlers stay attached).
+    initToolbar() {
+        if (document.getElementById('finMoreBtn')) return;
+        const recordBtn = document.querySelector('#financePanel button[onclick="FinanceManager.openRecordForm()"]');
+        const bar = recordBtn?.parentElement;
+        if (!bar) return;
+
+        const itemCls = 'w-full text-left px-3 py-2.5 hover:bg-slate-50 flex items-center gap-3 text-sm font-semibold text-slate-700';
+        const makeItem = (icon, color, label, extra = '') => `<button type="button" ${extra} class="${itemCls}"><i class="fas ${icon} w-4 text-center ${color}"></i><span>${label}</span></button>`;
+
+        // Retire the old standalone buttons (their modals and listeners are untouched)
+        bar.querySelector('button[onclick="FinanceManager.openNewProjectModal()"]')?.remove();
+        document.getElementById('finExportBtn')?.parentElement?.remove();
+
+        bar.insertAdjacentHTML('afterbegin', `
+            <div class="relative">
+                <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-9 h-9 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl shadow-sm flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
+                <div id="finMoreMenu" role="menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-30">
+                    ${makeItem('fa-folder-plus', 'text-indigo-500', 'New project', 'data-more="project"')}
+                    ${makeItem('fa-rotate', 'text-amber-500', 'Recurring', 'data-more="recurring"')}
+                    ${makeItem('fa-file-import', 'text-green-600', 'Import CSV / Excel', 'data-more="import"')}
+                    <div class="my-1 border-t border-slate-100"></div>
+                    ${makeItem('fa-file-csv', 'text-emerald-600', 'Export CSV', 'data-more="csv"')}
+                    ${makeItem('fa-file-excel', 'text-green-700', 'Export Excel', 'data-more="xlsx"')}
+                </div>
+            </div>`);
+
+        // Old Recurring / Import buttons: hide, the menu items forward to them
+        ['finRecurringBtn', 'finImportBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
+
+        // Charts becomes a compact icon button
+        const charts = document.getElementById('finChartsBtn');
+        if (charts) {
+            charts.className = 'w-9 h-9 bg-white border border-slate-200 hover:border-violet-300 text-violet-600 rounded-xl shadow-sm flex items-center justify-center';
+            charts.innerHTML = '<i class="fas fa-chart-column"></i>';
+            charts.setAttribute('aria-label', 'Charts');
+            bar.insertAdjacentElement('afterbegin', charts);
+        }
+        bar.classList.add('items-center');
+        bar.classList.remove('hidden');
+        // Keep Charts left of the menu
+        if (charts) bar.insertBefore(charts, document.getElementById('finMoreBtn').parentElement);
+
+        const menu = document.getElementById('finMoreMenu');
+        const btn = document.getElementById('finMoreBtn');
+        const close = () => { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = menu.classList.toggle('hidden') === false;
+            btn.setAttribute('aria-expanded', String(open));
+        });
+        document.addEventListener('click', close);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+        menu.addEventListener('click', (e) => {
+            const it = e.target.closest('button[data-more]');
+            if (!it) return;
+            close();
+            const a = it.dataset.more;
+            if (a === 'project') this.openNewProjectModal();
+            else if (a === 'recurring') this.openRecurringModal();
+            else if (a === 'import') this.openImportModal();
+            else this.exportLedger(a);
+        });
+    },
+
     renderLevelPanel() {
         const el = document.getElementById('finLevelPanel');
         if (!el) return;

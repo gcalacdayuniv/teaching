@@ -42,6 +42,7 @@ export const FinanceManager = {
         this.initExport();
         this.initViews();
         this.initInsights();
+        this.initToolbar();
     },
 
     shiftMonth(offset) {
