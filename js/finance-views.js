@@ -7,9 +7,13 @@ const VIEWS = [
 ];
 
 const STORE_KEY = 'finLedgerView';
+const ORDER_KEY = 'finLevelOrder';
+const LEVELS = { main: 'Main Group', s1: 'Sub Group 1', s2: 'Sub Group 2', s3: 'Sub Group 3', s4: 'Sub Group 4', s5: 'Sub Group 5' };
+const DEFAULT_ORDER = ['s5', 's4', 's3', 's2', 's1', 'main'];
 
 export const FinanceViews = {
     ledgerView: 'grouped',
+    levelOrder: [...DEFAULT_ORDER],
 
     initViews() {
         try {
@@ -17,18 +21,67 @@ export const FinanceViews = {
             if (VIEWS.some(v => v.id === saved)) this.ledgerView = saved;
         } catch (e) { /* storage unavailable: keep default */ }
 
+        try {
+            const o = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null');
+            if (Array.isArray(o) && o.length === 6 && Object.keys(LEVELS).every(k => o.includes(k))) this.levelOrder = o;
+        } catch (e) { /* keep default */ }
+
         if (!document.getElementById('finViewSwitch')) {
             document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
                 <div id="finViewSwitch" role="tablist" aria-label="Ledger view" class="shrink-0 flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
-                    ${VIEWS.map(v => `<button type="button" role="tab" data-view="${v.id}" title="${v.hint}" class="flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5"><i class="fas ${v.icon}"></i><span>${v.label}</span></button>`).join('')}
+                    ${VIEWS.map(v => `<button type="button" role="tab" data-view="${v.id}" title="${v.hint}" class="flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5"><i class="fas ${v.icon}"></i><span>${v.label}</span>${v.id === 'flipped' ? '<i class="fas fa-sliders text-[10px] opacity-60"></i>' : ''}</button>`).join('')}
                 </div>
             `);
+            document.getElementById('finViewSwitch').insertAdjacentHTML('afterend', '<div id="finLevelPanel" class="hidden shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3"></div>');
             document.getElementById('finViewSwitch').addEventListener('click', (e) => {
                 const btn = e.target.closest('button[data-view]');
-                if (btn) this.setLedgerView(btn.dataset.view);
+                if (!btn) return;
+                // Tapping "Sub first" again toggles the level-order panel
+                if (btn.dataset.view === this.ledgerView && btn.dataset.view === 'flipped') {
+                    document.getElementById('finLevelPanel').classList.toggle('hidden');
+                    this.renderLevelPanel();
+                } else this.setLedgerView(btn.dataset.view);
+            });
+            document.getElementById('finLevelPanel').addEventListener('click', (e) => {
+                const b = e.target.closest('button[data-move]');
+                if (b) this.moveLevel(b.dataset.level, Number(b.dataset.move));
+                if (e.target.closest('#finLevelReset')) { this.levelOrder = [...DEFAULT_ORDER]; this.saveLevelOrder(); }
             });
         }
         this.paintViewSwitch();
+    },
+
+    renderLevelPanel() {
+        const el = document.getElementById('finLevelPanel');
+        if (!el) return;
+        el.innerHTML = `
+            <div class="flex items-center justify-between mb-2">
+                <p class="text-xs font-semibold text-slate-600">Level order (top = shown first)</p>
+                <button type="button" id="finLevelReset" class="text-[11px] text-blue-600 font-semibold">Reset</button>
+            </div>
+            <ol class="space-y-1">${this.levelOrder.map((k, i) => `
+                <li class="flex items-center justify-between bg-slate-50 rounded-lg px-2 py-1 text-sm">
+                    <span><span class="text-slate-400 text-xs mr-2">${i + 1}</span>${LEVELS[k]}</span>
+                    <span class="flex gap-1">
+                        <button type="button" data-level="${k}" data-move="-1" ${i === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-md text-slate-500 hover:bg-white disabled:opacity-30" aria-label="Move ${LEVELS[k]} up"><i class="fas fa-arrow-up"></i></button>
+                        <button type="button" data-level="${k}" data-move="1" ${i === 5 ? 'disabled' : ''} class="w-7 h-7 rounded-md text-slate-500 hover:bg-white disabled:opacity-30" aria-label="Move ${LEVELS[k]} down"><i class="fas fa-arrow-down"></i></button>
+                    </span>
+                </li>`).join('')}
+            </ol>
+            <p class="text-[10px] text-slate-400 mt-2">Empty levels are skipped. Income / Expense / Project stays on top.</p>`;
+    },
+
+    moveLevel(level, dir) {
+        const i = this.levelOrder.indexOf(level), j = i + dir;
+        if (i < 0 || j < 0 || j > 5) return;
+        [this.levelOrder[i], this.levelOrder[j]] = [this.levelOrder[j], this.levelOrder[i]];
+        this.saveLevelOrder();
+    },
+
+    saveLevelOrder() {
+        try { localStorage.setItem(ORDER_KEY, JSON.stringify(this.levelOrder)); } catch (e) { /* ignore */ }
+        this.renderLevelPanel();
+        this.applyFilter();
     },
 
     paintViewSwitch() {
@@ -44,6 +97,7 @@ export const FinanceViews = {
         this.ledgerView = view;
         try { localStorage.setItem(STORE_KEY, view); } catch (e) { /* ignore */ }
         this.paintViewSwitch();
+        document.getElementById('finLevelPanel')?.classList.add('hidden');
         this.applyFilter();
     },
 

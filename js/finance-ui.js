@@ -267,15 +267,18 @@ export const FinanceUI = {
         // (deepest sub group on top, main group last); the Income / Expense / Project root stays put.
         const groupItems = [];
         if (record.group) {
-            groupItems.push({ key: `group_${record.group.replace(/\s+/g, '_')}`, title: record.group, type: 'group', id: record.group });
+            groupItems.push({ level: 'main', key: `group_${record.group.replace(/\s+/g, '_')}`, title: record.group, type: 'group', id: record.group });
         }
         const subs = [record.subGroup1, record.subGroup2, record.subGroup3, record.subGroup4, record.subGroup5];
-        for (let sub of subs) {
+        for (let [i, sub] of subs.entries()) {
             if (sub && sub.trim() !== '' && sub !== 'Unknown') {
-                groupItems.push({ key: `sub_${sub.replace(/\s+/g, '_')}`, title: sub, type: 'sub' });
+                groupItems.push({ level: `s${i + 1}`, key: `sub_${sub.replace(/\s+/g, '_')}`, title: sub, type: 'sub' });
             }
         }
-        if (this.ledgerView === 'flipped') groupItems.reverse();
+        if (this.ledgerView === 'flipped') {
+            const rank = (g) => this.levelOrder.indexOf(g.level);
+            groupItems.sort((a, b) => rank(a) - rank(b));
+        }
         path.push(...groupItems);
 
         let currentLevel = root;
