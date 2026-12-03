@@ -2,6 +2,35 @@ const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'ye
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // ---------------------------------------------------------------------------
+// CORS allow-list
+// ALLOWED_ORIGINS is a comma-separated list. Each entry is an exact origin, or a one-level wildcard
+// such as https://*.plv.workers.dev (matches https://teaching.plv.workers.dev but not
+// https://a.b.plv.workers.dev or https://evil-plv.workers.dev). Browsers only accept a single origin
+// in the response header, so we echo back the request's origin when it matches. Not configured =
+// open ("*"), as before. ALLOWED_ORIGIN (singular) is still read for backward compatibility.
+// ---------------------------------------------------------------------------
+function allowedOrigin(request, env) {
+  const entries = String(env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || '')
+    .split(',').map((s) => s.trim()).filter(Boolean);
+  if (!entries.length) return '*';
+
+  const origin = request.headers.get('Origin');
+  if (!origin) return null; // not a browser request; no CORS header needed
+
+  for (const entry of entries) {
+    if (entry === '*') return '*';
+    if (entry === origin) return origin;
+    const wild = entry.match(/^(https?:\/\/)\*\.(.+)$/);
+    if (wild && origin.startsWith(wild[1])) {
+      const host = origin.slice(wild[1].length);
+      const suffix = '.' + wild[2];
+      if (host.endsWith(suffix) && /^[a-z0-9-]+$/i.test(host.slice(0, -suffix.length))) return origin;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Self-migrating schema
 // Pushing this Worker is the only deploy step: every table/column/index the code needs is created
 // lazily, by an ensure*() function that runs before a route first touches it. Rules:
@@ -172,8 +201,10 @@ export default {
     const env = { ...rawEnv, DB: nullSafeDb(rawEnv.DB) };
     const url = new URL(request.url);
 
+    const allowOrigin = allowedOrigin(request, env);
     const corsHeaders = {
-      "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", 
+      ...(allowOrigin ? { "Access-Control-Allow-Origin": allowOrigin } : {}),
+      "Vary": "Origin",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     };

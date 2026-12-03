@@ -1,0 +1,40 @@
+// Config for the "teachapi" API Worker (https://teachapi.plv.workers.dev).
+// Cloudflare Workers Builds runs `npx wrangler deploy` from this folder on every push to main.
+//
+// Why .jsonc and not .toml: wrangler looks for wrangler.json, then wrangler.jsonc, then wrangler.toml,
+// each across ALL parent folders. The repo root already has a wrangler.jsonc (the static site), so a
+// worker/wrangler.toml would be ignored and the build would deploy the static site instead of this API.
+// A jsonc file in this folder is the nearest one, so it wins. Do not rename it to .toml.
+//
+// Everything non-secret lives HERE and applies on every deploy; do not set these in the dashboard.
+// This repo is also served as static files by the frontend Worker, so this file is publicly
+// readable: NEVER put a secret in it.
+//
+// SECRETS (set in the dashboard: Worker > Settings > Variables and Secrets, type "Secret"):
+//   GAS_WEBHOOK_URL   Apps Script web-app URL used for Drive uploads. Anyone holding it can call the script.
+{
+  "name": "teachapi",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-03",
+
+  // Keep the https://teachapi.plv.workers.dev URL enabled.
+  "workers_dev": true,
+
+  // Do not wipe values that exist only in the dashboard (secrets are never wiped).
+  "keep_vars": true,
+
+  "observability": { "enabled": true },
+
+  "vars": {
+    // Comma-separated browser origins allowed to call the API. "https://*.plv.workers.dev" matches any
+    // single-level subdomain of plv.workers.dev (e.g. the static site https://teaching.plv.workers.dev).
+    "ALLOWED_ORIGINS": "https://teaching.plv.workers.dev,https://*.plv.workers.dev"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_id": "b12d02dd-eded-4ef4-aea9-8d9f8fe3b0ce"
+    }
+  ]
+}
