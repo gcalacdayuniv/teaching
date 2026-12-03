@@ -3,6 +3,104 @@
    ========================================= */
 html {
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Aligned digits make money columns easier to scan */
+#main-view {
+    font-variant-numeric: tabular-nums;
+}
+
+::selection {
+    background: #bfdbfe;
+    color: #0f172a;
+}
+
+/* =========================================
+   Motion
+   ========================================= */
+@keyframes viewIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes modalIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes backdropIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+@keyframes fabItemIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.96); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* Fade/slide each page in when the router reveals it */
+.app-view:not(.hidden) {
+    animation: viewIn 0.28s ease-out backwards;
+}
+
+/* Every modal/overlay: soft backdrop fade + card pop */
+.fixed.inset-0[id$="Modal"]:not(.hidden),
+#loginScreen:not(.hidden) {
+    animation: backdropIn 0.2s ease-out backwards;
+}
+
+.fixed.inset-0[id$="Modal"]:not(.hidden) > div,
+#loginScreen:not(.hidden) > div {
+    animation: modalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* FAB menu items rise in one after another */
+#fabMenu:not(.hidden) .fab-item {
+    animation: fabItemIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+#fabMenu:not(.hidden) .fab-item:nth-child(3) { animation-delay: 0.00s; }
+#fabMenu:not(.hidden) .fab-item:nth-child(2) { animation-delay: 0.05s; }
+#fabMenu:not(.hidden) .fab-item:nth-child(1) { animation-delay: 0.10s; }
+
+/* Tactile press feedback */
+button:not(:disabled):active,
+a.fab-item:active {
+    transform: scale(0.97);
+}
+
+button, a, input, select, textarea {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 0.15s;
+    transition-timing-function: ease;
+}
+
+/* Visible keyboard focus without changing mouse behavior */
+button:focus-visible,
+a:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: #60a5fa;
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 /* =========================================
@@ -18,7 +116,7 @@ html {
 .custom-scrollbar::-webkit-scrollbar-track,
 .overflow-x-auto::-webkit-scrollbar-track,
 .overflow-y-auto::-webkit-scrollbar-track {
-    background: transparent; 
+    background: transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb,
@@ -34,18 +132,31 @@ html {
     background-color: #94a3b8; /* Tailwind slate-400 */
 }
 
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
 /* =========================================
    Form Input Resets
    ========================================= */
 /* Remove default arrows from number inputs for a cleaner look */
-input[type=number]::-webkit-inner-spin-button, 
-input[type=number]::-webkit-outer-spin-button { 
-    -webkit-appearance: none; 
-    margin: 0; 
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 input[type=number] {
     -moz-appearance: textfield; /* Firefox */
+}
+
+input[type=checkbox] {
+    accent-color: #2563eb;
+    cursor: pointer;
 }
 
 /* Ensure inputs don't zoom in on iOS Safari when focused */
@@ -53,4 +164,244 @@ input[type=number] {
     input, select, textarea {
         font-size: 16px !important;
     }
+}
+
+/* =========================================
+   Native-app feel
+   ========================================= */
+html, body {
+    overscroll-behavior-y: none;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Text stays selectable where people type or copy */
+input, textarea, select, [contenteditable], td, .select-text {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+#main-view {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Status-bar safe area for installed/standalone use */
+.app-header {
+    padding-top: env(safe-area-inset-top);
+}
+
+/* ---- Bottom tab bar ---- */
+.tabbar {
+    height: calc(58px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    box-sizing: border-box;
+}
+
+.tab-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: none;
+    border: 0;
+    font-weight: 600;
+}
+
+.tab-ico {
+    width: 52px;
+    height: 28px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.tab-label {
+    font-size: 10px;
+    line-height: 1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Active tab: app.js toggles bg-blue-100 / text-blue-700 on .menu-link */
+.menu-link.tab-item.text-blue-700 {
+    background: transparent !important;
+    color: #2563eb;
+}
+.menu-link.tab-item.text-blue-700 .tab-ico {
+    background: #dbeafe;
+    transform: translateY(-1px);
+}
+.tab-item:active .tab-ico {
+    transform: scale(0.92);
+}
+.tab-item:hover { background: transparent; color: inherit; }
+
+.tab-fab-slot {
+    flex: 0 0 72px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+.tab-fab {
+    width: 56px;
+    height: 56px;
+    margin-top: -22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 4px solid #f2f4f8;
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+}
+
+/* ---- Cards: borderless, soft, like grouped lists ---- */
+#main-view .border-gray-100,
+#main-view .border-slate-100 {
+    border-color: transparent;
+}
+
+/* ---- Bottom-sheet modals on phones ---- */
+@keyframes sheetIn {
+    from { transform: translateY(100%); }
+    to   { transform: none; }
+}
+
+@media (max-width: 639px) {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal) {
+        align-items: flex-end !important;
+        padding: 0 !important;
+    }
+
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(.hidden) > div {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        border-radius: 24px 24px 0 0 !important;
+        max-height: 92dvh !important;
+        padding-bottom: env(safe-area-inset-bottom);
+        position: relative;
+        animation: sheetIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+
+    /* Grab handle */
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal) > div::before {
+        content: '';
+        display: block;
+        width: 40px;
+        height: 4px;
+        border-radius: 999px;
+        background: #cbd5e1;
+        margin: 8px auto 0;
+        flex-shrink: 0;
+    }
+
+    /* Account drawer slides a little wider on phones */
+    #accountMenu { width: 84%; border-radius: 24px 0 0 24px; }
+}
+
+/* Roomier tap targets on touch screens */
+@media (pointer: coarse) {
+    button, a.fab-item, select {
+        min-height: 40px;
+    }
+    .tab-item, .tab-fab { min-height: 0; }
+}
+
+/* =========================================
+   Data visualisation (Finance insights)
+   Colors come from the validated reference palette:
+   series-1/2 = categorical slots 1-2, tracks = lighter step of the same ramp.
+   ========================================= */
+.viz-root {
+    --viz-surface: #ffffff;
+    --viz-text: #191919;
+    --viz-text-2: #666666;
+    --viz-grid: #e7e7e7;
+    --viz-axis: #c2c2c2;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --viz-track: #cce3fd;
+    --viz-warning: #fbb315;
+    --viz-critical: #dc3c3d;
+    --viz-warning-text: #8a5a00;
+    --viz-critical-text: #b42324;
+}
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+        --viz-surface: #191919;
+        --viz-text: #efefef;
+        --viz-text-2: #9c9c9c;
+        --viz-grid: #303030;
+        --viz-axis: #474747;
+        --series-1: #338ced;
+        --series-2: #e76624;
+        --viz-track: #0e3d7e;
+        --viz-warning-text: #fbb315;
+        --viz-critical-text: #f2797a;
+    }
+}
+:root[data-theme="dark"] .viz-root {
+    --viz-surface: #191919;
+    --viz-text: #efefef;
+    --viz-text-2: #9c9c9c;
+    --viz-grid: #303030;
+    --viz-axis: #474747;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --viz-track: #0e3d7e;
+    --viz-warning-text: #fbb315;
+    --viz-critical-text: #f2797a;
+}
+
+.viz-root { color: var(--viz-text); }
+.viz-muted { color: var(--viz-text-2); }
+
+/* Ranked horizontal bars */
+.viz-row { padding: 6px 0; border-radius: 8px; outline: none; cursor: default; }
+.viz-row:hover, .viz-row:focus-visible { background: rgba(100, 116, 139, 0.07); }
+.viz-row-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; margin-bottom: 4px; }
+.viz-row-head .viz-label { color: var(--viz-text); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viz-row-head .viz-value { color: var(--viz-text-2); white-space: nowrap; }
+.viz-bar { height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+
+/* Grouped columns */
+.viz-plot { position: relative; height: 168px; margin-left: 34px; }
+.viz-grid-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--viz-grid); }
+.viz-grid-line span { position: absolute; left: -34px; top: -7px; width: 30px; text-align: right; font-size: 10px; color: var(--viz-text-2); }
+.viz-base-line { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--viz-axis); }
+.viz-cols { position: absolute; inset: 0; display: flex; }
+.viz-col { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; border-radius: 8px; outline: none; }
+.viz-col:hover, .viz-col:focus-visible { background: rgba(100, 116, 139, 0.07); }
+.viz-col i { display: block; width: 100%; max-width: 20px; border-radius: 4px 4px 0 0; min-height: 0; }
+.viz-col i.inc { background: var(--series-1); }
+.viz-col i.exp { background: var(--series-2); }
+.viz-xlabels { display: flex; margin-left: 34px; margin-top: 6px; }
+.viz-xlabels span { flex: 1; text-align: center; font-size: 10px; color: var(--viz-text-2); }
+.viz-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* Meter (budgets) */
+.viz-meter { height: 8px; background: var(--viz-track); border-radius: 999px; overflow: hidden; }
+.viz-meter > div { height: 100%; border-radius: 999px; background: var(--series-1); }
+.viz-meter > div.warn { background: var(--viz-warning); }
+.viz-meter > div.crit { background: var(--viz-critical); }
+
+/* Tooltip */
+#finVizTip {
+    position: fixed; z-index: 400; pointer-events: none; max-width: 240px;
+    background: #191919; color: #efefef; font-size: 12px; line-height: 1.4;
+    padding: 8px 10px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    white-space: pre-line;
 }

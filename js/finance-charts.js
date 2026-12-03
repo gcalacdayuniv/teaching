@@ -1,0 +1,249 @@
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const MONTHS_SHOWN = 6;
+const MAX_SPENDING_ROWS = 7;
+
+export const FinanceCharts = {
+    insightsTab: 'spending',
+    trendTableView: false,
+
+    initInsights() {
+        if (document.getElementById('finInsightsCard')) return;
+
+        document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
+            <div id="finInsightsCard" class="viz-root shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-4">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <h3 class="font-bold text-gray-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-simple text-blue-500"></i> Insights</h3>
+                    <div id="finInsightsTabs" role="tablist" class="flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
+                        <button type="button" role="tab" data-tab="spending" class="px-3 py-1.5 rounded-[10px] transition">Spending</button>
+                        <button type="button" role="tab" data-tab="trend" class="px-3 py-1.5 rounded-[10px] transition">Trend</button>
+                        <button type="button" role="tab" data-tab="budgets" class="px-3 py-1.5 rounded-[10px] transition">Budgets</button>
+                    </div>
+                </div>
+                <div id="finInsightsBody"></div>
+            </div>
+        `);
+
+        if (!document.getElementById('finVizTip')) {
+            document.body.insertAdjacentHTML('beforeend', '<div id="finVizTip" class="hidden" role="tooltip"></div>');
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('[data-tip]')) document.getElementById('finVizTip')?.classList.add('hidden');
+            });
+        }
+
+        document.getElementById('finInsightsTabs').addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-tab]');
+            if (btn) this.setInsightsTab(btn.dataset.tab);
+        });
+    },
+
+    setInsightsTab(tab) {
+        this.insightsTab = tab;
+        this.renderInsights();
+    },
+
+    // ---- helpers ---------------------------------------------------------
+    insightsMonth() {
+        // The month the user is looking at: the "from" filter, otherwise the current month (Manila)
+        const from = document.getElementById('finFilterFrom')?.value;
+        return (from || this.manilaToday()).slice(0, 7);
+    },
+
+    monthLabel(key, withYear = false) {
+        const [y, m] = key.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-US', { month: 'short', year: withYear ? 'numeric' : undefined, timeZone: 'UTC' });
+    },
+
+    rangeLabel() {
+        const from = document.getElementById('finFilterFrom')?.value;
+        const to = document.getElementById('finFilterTo')?.value;
+        if (!from && !to) return 'All time';
+        return `${from || '…'} to ${to || '…'}`;
+    },
+
+    // ---- tooltips (hover, keyboard focus and tap) -------------------------
+    bindTips(root) {
+        const tip = document.getElementById('finVizTip');
+        if (!tip) return;
+
+        const place = (x, y) => {
+            const pad = 8;
+            const w = tip.offsetWidth, h = tip.offsetHeight;
+            let left = x + 12, top = y - h - 12;
+            if (left + w > window.innerWidth - pad) left = window.innerWidth - w - pad;
+            if (left < pad) left = pad;
+            if (top < pad) top = y + 16;
+            tip.style.left = `${left}px`;
+            tip.style.top = `${top}px`;
+        };
+        const show = (el, x, y) => {
+            tip.textContent = el.dataset.tip;
+            tip.classList.remove('hidden');
+            place(x, y);
+        };
+
+        root.querySelectorAll('[data-tip]').forEach(el => {
+            el.addEventListener('pointerenter', (e) => show(el, e.clientX, e.clientY));
+            el.addEventListener('pointermove', (e) => place(e.clientX, e.clientY));
+            el.addEventListener('pointerleave', () => tip.classList.add('hidden'));
+            el.addEventListener('click', (e) => show(el, e.clientX, e.clientY));
+            el.addEventListener('focus', () => {
+                const r = el.getBoundingClientRect();
+                show(el, r.left + r.width / 2, r.top);
+            });
+            el.addEventListener('blur', () => tip.classList.add('hidden'));
+        });
+    },
+
+    // ---- main render -------------------------------------------------------
+    renderInsights() {
+        const body = document.getElementById('finInsightsBody');
+        if (!body) return;
+
+        document.querySelectorAll('#finInsightsTabs button').forEach(btn => {
+            const on = btn.dataset.tab === this.insightsTab;
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+            btn.className = `px-3 py-1.5 rounded-[10px] transition ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
+        });
+
+        const projects = this.rawData.projects || [];
+        this.insightsAllRows = this.normalizeLedger(this.rawData.transactions, this.rawData.teachingHours, projects);
+        const f = this.filtered || { transactions: [], teachingHours: [] };
+        const rangeRows = this.normalizeLedger(f.transactions, f.teachingHours, projects);
+
+        if (this.insightsTab === 'trend') this.renderTrend(body);
+        else if (this.insightsTab === 'budgets') this.renderBudgets(body);
+        else this.renderSpending(body, rangeRows);
+
+        this.bindTips(body);
+    },
+
+    // ---- spending by group: ranked horizontal bars --------------------------
+    renderSpending(body, rows) {
+        const totals = {};
+        let total = 0;
+        rows.filter(r => r.type === 'Expense').forEach(r => {
+            totals[r.group] = (totals[r.group] || 0) + r.amount;
+            total += r.amount;
+        });
+
+        let entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+        if (!entries.length) {
+            body.innerHTML = '<p class="text-center text-slate-400 text-sm italic py-6">No expenses in this date range.</p>';
+            return;
+        }
+
+        if (entries.length > MAX_SPENDING_ROWS + 1) {
+            const rest = entries.slice(MAX_SPENDING_ROWS);
+            entries = entries.slice(0, MAX_SPENDING_ROWS);
+            entries.push([`Other (${rest.length})`, rest.reduce((s, e) => s + e[1], 0)]);
+        }
+
+        const max = Math.max(...entries.map(e => e[1]));
+        const rowsHtml = entries.map(([name, amt]) => {
+            const pct = total ? (amt / total) * 100 : 0;
+            const tip = `${name}\n₱${this.formatMoney(amt)} · ${pct.toFixed(1)}% of spending`;
+            return `
+            <div class="viz-row" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(tip.replace('\n', ', '))}">
+                <div class="viz-row-head"><span class="viz-label">${esc(name)}</span><span class="viz-value">₱${this.formatMoney(amt)} · ${pct.toFixed(0)}%</span></div>
+                <div class="viz-bar" style="width:${Math.max((amt / max) * 100, 0.5)}%"></div>
+            </div>`;
+        }).join('');
+
+        body.innerHTML = `
+            <div class="flex items-baseline justify-between mb-2">
+                <p class="text-xs viz-muted">Spending by group · ${esc(this.rangeLabel())}</p>
+                <p class="text-sm font-bold">₱${this.formatMoney(total)}</p>
+            </div>
+            <div>${rowsHtml}</div>`;
+    },
+
+    // ---- income vs expense: grouped columns by month ------------------------
+    trendMonths() {
+        const toValue = document.getElementById('finFilterTo')?.value;
+        const [ey, em] = (toValue || this.manilaToday()).slice(0, 7).split('-').map(Number);
+        const months = [];
+        for (let i = MONTHS_SHOWN - 1; i >= 0; i--) {
+            const d = new Date(Date.UTC(ey, em - 1 - i, 1));
+            months.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+        }
+        return months;
+    },
+
+    niceMax(v) {
+        const exp = Math.pow(10, Math.floor(Math.log10(v)));
+        const f = v / exp;
+        const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+        return nice * exp;
+    },
+
+    renderTrend(body) {
+        const months = this.trendMonths();
+        const data = months.map(key => ({ key, income: 0, expense: 0 }));
+        const index = Object.fromEntries(data.map((d, i) => [d.key, i]));
+
+        this.insightsAllRows.forEach(r => {
+            const i = index[String(r.date).slice(0, 7)];
+            if (i === undefined) return;
+            if (r.type === 'Income') data[i].income += r.amount;
+            else data[i].expense += r.amount;
+        });
+
+        const dataMax = Math.max(...data.map(d => Math.max(d.income, d.expense)), 0);
+        // Round the axis top to a clean value (1, 2, 2.5, 5 x 10^n) so tick labels read naturally
+        const max = dataMax > 0 ? this.niceMax(dataMax) : 0;
+        if (max === 0) {
+            body.innerHTML = '<p class="text-center text-slate-400 text-sm italic py-6">No income or expenses in the last 6 months.</p>';
+            return;
+        }
+
+        const legend = `
+            <div class="flex items-center gap-4 text-xs viz-muted">
+                <span><i class="viz-swatch" style="background:var(--series-1)"></i>Income</span>
+                <span><i class="viz-swatch" style="background:var(--series-2)"></i>Expense</span>
+            </div>`;
+
+        const toggle = `<button type="button" id="finTrendTableBtn" class="text-xs font-semibold text-blue-600 hover:text-blue-800">${this.trendTableView ? 'Show chart' : 'Show table'}</button>`;
+
+        let content;
+        if (this.trendTableView) {
+            content = `
+            <div class="overflow-x-auto mt-3">
+                <table class="w-full text-xs text-left">
+                    <thead class="viz-muted"><tr><th class="py-1.5 pr-2 font-semibold">Month</th><th class="py-1.5 px-2 font-semibold text-right">Income</th><th class="py-1.5 px-2 font-semibold text-right">Expense</th><th class="py-1.5 pl-2 font-semibold text-right">Net</th></tr></thead>
+                    <tbody>${data.map(d => `
+                        <tr class="border-t border-slate-100">
+                            <td class="py-1.5 pr-2">${esc(this.monthLabel(d.key, true))}</td>
+                            <td class="py-1.5 px-2 text-right">₱${this.formatMoney(d.income)}</td>
+                            <td class="py-1.5 px-2 text-right">₱${this.formatMoney(d.expense)}</td>
+                            <td class="py-1.5 pl-2 text-right font-semibold">${d.income - d.expense < 0 ? '-' : ''}₱${this.formatMoney(Math.abs(d.income - d.expense))}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+        } else {
+            const grid = [1, 0.5].map(f => `<div class="viz-grid-line" style="bottom:${f * 100}%"><span>${this.compactMoney(max * f)}</span></div>`).join('');
+            const cols = data.map(d => {
+                const net = d.income - d.expense;
+                const tip = `${this.monthLabel(d.key, true)}\nIncome ₱${this.formatMoney(d.income)}\nExpense ₱${this.formatMoney(d.expense)}\nNet ${net < 0 ? '-' : ''}₱${this.formatMoney(Math.abs(net))}`;
+                const h = (v) => v > 0 ? `${Math.max((v / max) * 100, 1.5)}%` : '0';
+                return `<div class="viz-col" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/\n/g, ', '))}"><i class="inc" style="height:${h(d.income)}"></i><i class="exp" style="height:${h(d.expense)}"></i></div>`;
+            }).join('');
+            content = `
+            <div class="viz-plot mt-4">${grid}<div class="viz-base-line"></div><div class="viz-cols">${cols}</div></div>
+            <div class="viz-xlabels">${data.map(d => `<span>${esc(this.monthLabel(d.key))}</span>`).join('')}</div>`;
+        }
+
+        body.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0"><p class="text-xs viz-muted mb-1">Income vs expense · last ${MONTHS_SHOWN} months</p>${legend}</div>
+                ${toggle}
+            </div>
+            ${content}`;
+
+        document.getElementById('finTrendTableBtn')?.addEventListener('click', () => {
+            this.trendTableView = !this.trendTableView;
+            this.renderInsights();
+        });
+    }
+};

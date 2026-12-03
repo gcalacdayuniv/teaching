@@ -15,7 +15,7 @@ export const PWA = {
             "start_url": "/",
             "display": "standalone",
             "background_color": "#f8fafc",
-            "theme_color": "#1e40af",
+            "theme_color": "#f8fafc",
             "orientation": "portrait-primary",
             "icons": [
                 {

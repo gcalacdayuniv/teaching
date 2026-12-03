@@ -45,7 +45,7 @@ function parseCSV(text) {
     return rows;
 }
 
-function normalizeDate(val) {
+function normalizeDate(val, fmt = 'mdy') {
     if (val === null || val === undefined || val === '') return '';
     let d;
     if (val instanceof Date) {
@@ -55,6 +55,21 @@ function normalizeDate(val) {
     }
     const s = String(val).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+    // Numeric dates with / - . separators are read using the selected format
+    const toISO = (y, mo, day) => {
+        const dt = new Date(Date.UTC(y, mo - 1, day));
+        if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== day) return '';
+        return `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    };
+    let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
+    if (m) return toISO(+m[1], +m[2], +m[3]);
+    m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/);
+    if (m) {
+        const year = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+        return fmt === 'dmy' ? toISO(year, +m[2], +m[1]) : toISO(year, +m[1], +m[2]);
+    }
+
     d = new Date(s);
     if (isNaN(d.getTime())) return '';
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -72,7 +87,7 @@ function parseAmount(val) {
     return negative ? -Math.abs(n) : n;
 }
 
-function loadSheetJS() {
+export function loadSheetJS() {
     if (window.XLSX) return Promise.resolve();
     return new Promise((resolve, reject) => {
         const s = document.createElement('script');
@@ -85,6 +100,7 @@ function loadSheetJS() {
 
 export const FinanceImport = {
     importRows: [],
+    importMatrix: null,
 
     initImport() {
         this.injectImportUI();
@@ -93,6 +109,7 @@ export const FinanceImport = {
         document.getElementById('finImportCloseBtn')?.addEventListener('click', () => this.closeImportModal());
         document.getElementById('finImportCancelBtn')?.addEventListener('click', () => this.closeImportModal());
         document.getElementById('finImportFile')?.addEventListener('change', (e) => this.handleImportFile(e));
+        document.getElementById('finImportDateFormat')?.addEventListener('change', () => this.reparseImport());
         document.getElementById('finImportConfirmBtn')?.addEventListener('click', () => this.submitImport());
         document.getElementById('finImportTemplateBtn')?.addEventListener('click', () => this.downloadImportTemplate());
     },
@@ -112,22 +129,34 @@ export const FinanceImport = {
         document.getElementById('main-view').insertAdjacentHTML('beforeend', `
             <div id="financeImportModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
                 <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-                    <div class="bg-green-700 p-3 flex justify-between items-center shrink-0">
-                        <h2 class="text-white font-bold text-base"><i class="fas fa-file-import mr-2"></i>Import Transactions</h2>
-                        <button type="button" id="finImportCloseBtn" class="text-green-200 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+                    <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center shrink-0">
+                        <h2 class="text-slate-800 font-bold text-base"><i class="fas fa-file-import mr-2 text-emerald-600"></i>Import Transactions</h2>
+                        <button type="button" id="finImportCloseBtn" class="text-slate-400 hover:text-slate-700"><i class="fas fa-times text-lg"></i></button>
                     </div>
                     <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50 space-y-3">
-                        <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
-                            <input type="file" id="finImportFile" accept=".csv,.xlsx,.xls" class="flex-1 text-xs border rounded-lg p-2 bg-white">
-                            <button type="button" id="finImportTemplateBtn" class="px-3 py-2 text-xs font-bold text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition"><i class="fas fa-download mr-1"></i>Template</button>
+                        <label for="finImportFile" class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/40 rounded-2xl py-6 px-3 cursor-pointer transition text-center bg-white">
+                            <i class="fas fa-cloud-arrow-up text-2xl text-slate-400"></i>
+                            <span id="finImportFileName" class="text-sm font-semibold text-slate-700 break-all">Choose a CSV or Excel file</span>
+                            <span class="text-[11px] text-slate-400">.csv, .xlsx, .xls</span>
+                        </label>
+                        <input type="file" id="finImportFile" accept=".csv,.xlsx,.xls" class="hidden">
+                        <div class="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+                            <div class="flex items-center gap-2">
+                                <label for="finImportDateFormat" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Date format</label>
+                                <select id="finImportDateFormat" class="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="mdy" selected>MM/DD/YYYY</option>
+                                    <option value="dmy">DD/MM/YYYY</option>
+                                </select>
+                            </div>
+                            <button type="button" id="finImportTemplateBtn" class="px-3 py-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl hover:bg-emerald-100 transition"><i class="fas fa-download mr-1"></i>Download Template</button>
                         </div>
-                        <p class="text-[10px] text-gray-500">Columns: Date, Type, Amount, Main Group, Sub Group 1-5, Description, Project. Required: Date, Amount, Main Group.</p>
-                        <div id="finImportSummary" class="text-xs font-bold text-gray-700"></div>
-                        <div id="finImportPreview" class="overflow-x-auto bg-white border rounded-lg hidden"></div>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">Columns: Date, Type, Amount, Main Group, Sub Group 1-5, Description, Project. Required: Date, Amount, Main Group. <span class="text-slate-400">YYYY-MM-DD and Excel date cells are always read correctly.</span></p>
+                        <div id="finImportSummary" class="text-xs font-bold text-slate-700"></div>
+                        <div id="finImportPreview" class="overflow-x-auto bg-white border border-slate-100 rounded-xl hidden"></div>
                     </div>
-                    <div class="p-3 border-t flex gap-3 bg-white shrink-0">
-                        <button type="button" id="finImportCancelBtn" class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-xl font-semibold hover:bg-gray-300 transition">Cancel</button>
-                        <button type="button" id="finImportConfirmBtn" disabled class="flex-1 px-4 py-2 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed">Import</button>
+                    <div class="p-3 border-t border-slate-100 flex gap-3 bg-white shrink-0">
+                        <button type="button" id="finImportCancelBtn" class="flex-1 px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-semibold hover:bg-slate-200 transition">Cancel</button>
+                        <button type="button" id="finImportConfirmBtn" disabled class="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl font-semibold hover:from-emerald-700 hover:to-emerald-800 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">Import</button>
                     </div>
                 </div>
             </div>
@@ -136,7 +165,9 @@ export const FinanceImport = {
 
     openImportModal() {
         this.importRows = [];
+        this.importMatrix = null;
         document.getElementById('finImportFile').value = '';
+        document.getElementById('finImportFileName').textContent = 'Choose a CSV or Excel file';
         document.getElementById('finImportSummary').innerHTML = '';
         const prev = document.getElementById('finImportPreview');
         prev.innerHTML = '';
@@ -171,6 +202,7 @@ export const FinanceImport = {
         if (!file) return;
 
         const summary = document.getElementById('finImportSummary');
+        document.getElementById('finImportFileName').textContent = file.name;
         summary.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Reading file...';
 
         try {
@@ -188,13 +220,25 @@ export const FinanceImport = {
                 throw new Error('Unsupported file type. Use .csv, .xlsx or .xls.');
             }
 
+            this.importMatrix = matrix;
             this.importRows = this.buildImportRows(matrix);
             this.renderImportPreview();
         } catch (err) {
+            this.importMatrix = null;
             this.importRows = [];
             summary.innerHTML = `<span class="text-red-600">${esc(err.message || 'Failed to read file.')}</span>`;
             document.getElementById('finImportPreview').classList.add('hidden');
             document.getElementById('finImportConfirmBtn').disabled = true;
+        }
+    },
+
+    reparseImport() {
+        if (!this.importMatrix) return;
+        try {
+            this.importRows = this.buildImportRows(this.importMatrix);
+            this.renderImportPreview();
+        } catch (err) {
+            document.getElementById('finImportSummary').innerHTML = `<span class="text-red-600">${esc(err.message)}</span>`;
         }
     },
 
@@ -221,7 +265,7 @@ export const FinanceImport = {
 
         return nonEmpty.slice(1).map((row, i) => {
             const errors = [];
-            const date = normalizeDate(get(row, 'date'));
+            const date = normalizeDate(get(row, 'date'), document.getElementById('finImportDateFormat')?.value || 'mdy');
             if (!date) errors.push('Invalid date');
 
             let amount = parseAmount(get(row, 'amount'));

@@ -3,6 +3,60 @@ export const FinanceUtils = {
         return parseFloat(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
 
+    // Flattens ledger transactions plus paid teaching earnings into one uniform list of rows.
+    // Mirrors how renderCards() totals things, so charts, budgets and exports always agree
+    // with the numbers shown on the Finance screen.
+    normalizeLedger(transactions, teachingHours, projects) {
+        const projName = new Map((projects || []).map(p => [p.Project_ID, p.Name]));
+        const rows = [];
+
+        const earnings = {};
+        (teachingHours || []).forEach(th => {
+            const date = this.getGMT8Date(th.Date_Paid || th.Date);
+            const uni = th.University || 'Unknown';
+            const col = th.College || th.Department || 'Unknown';
+            const subj = th.Subject_Code || th.Subject || 'Unknown';
+            const key = `${date}_${uni}_${col}_${subj}`;
+            if (!earnings[key]) earnings[key] = { date, uni, col, subj, amount: 0 };
+            earnings[key].amount += parseFloat(th.Total_Earnings || 0);
+        });
+
+        Object.values(earnings).forEach(a => {
+            rows.push({
+                date: a.date, type: 'Income', group: 'Teaching',
+                sub: [a.uni, a.col, a.subj, '', ''],
+                description: `${a.uni} - ${a.subj}`, amount: a.amount, project: ''
+            });
+        });
+
+        (transactions || []).forEach(t => {
+            rows.push({
+                date: this.getGMT8Date(t.Date),
+                type: t.Type === 'Income' ? 'Income' : 'Expense',
+                group: t.Main_Group || projName.get(t.Project_ID) || 'Uncategorized',
+                sub: [t.Sub_Group_1 || '', t.Sub_Group_2 || '', t.Sub_Group_3 || '', t.Sub_Group_4 || '', t.Sub_Group_5 || ''],
+                description: t.Description || '',
+                amount: parseFloat(t.Amount) || 0,
+                project: projName.get(t.Project_ID) || ''
+            });
+        });
+
+        rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        return rows;
+    },
+
+    // Compact money for chart axes: 1,200 -> 1.2k, 3,400,000 -> 3.4M
+    compactMoney(n) {
+        const v = Math.abs(n);
+        if (v >= 1e6) return `${+(n / 1e6).toFixed(1)}M`;
+        if (v >= 1e3) return `${+(n / 1e3).toFixed(1)}k`;
+        return `${Math.round(n)}`;
+    },
+
+    manilaToday() {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    },
+
     compressImage(file) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();

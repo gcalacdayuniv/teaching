@@ -3,6 +3,10 @@ import { FinanceUtils } from './finance-utils.js';
 import { FinanceUI } from './finance-ui.js';
 import { FinanceForm } from './finance-form.js';
 import { FinanceImport } from './finance-import.js';
+import { FinanceRecurring } from './finance-recurring.js';
+import { FinanceExport } from './finance-export.js';
+import { FinanceCharts } from './finance-charts.js';
+import { FinanceBudgets } from './finance-budgets.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -19,6 +23,10 @@ export const FinanceManager = {
     ...FinanceUI,
     ...FinanceForm,
     ...FinanceImport,
+    ...FinanceRecurring,
+    ...FinanceExport,
+    ...FinanceCharts,
+    ...FinanceBudgets,
 
     init() {
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
@@ -28,6 +36,9 @@ export const FinanceManager = {
         document.getElementById('finNextMonthBtn')?.addEventListener('click', () => this.shiftMonth(1));
 
         this.initImport();
+        this.initRecurring();
+        this.initExport();
+        this.initInsights();
     },
 
     shiftMonth(offset) {
@@ -224,7 +235,11 @@ export const FinanceManager = {
         const filteredTx = currentTx.filter(t => dateFilter(t.Date));
         const filteredTh = currentTh.filter(th => dateFilter(th.Date_Paid || th.Date));
 
+        // Keep the filtered view so insights and exports always match what the ledger shows
+        this.filtered = { transactions: filteredTx, teachingHours: filteredTh };
+
         this.renderCards(filteredTx, filteredTh, this.rawData.projects || []);
+        this.renderInsights();
     }
 };
 
