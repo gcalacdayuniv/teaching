@@ -347,11 +347,25 @@ export function injectComponents() {
             </div>
         </div>
 
-        <div id="resourcePanel" class="app-view hidden max-w-5xl mx-auto space-y-3 pb-24">
-            <div class="bg-white p-3 rounded-xl border flex flex-col shadow-sm">
-                <div id="resourceTabs" class="flex gap-4 border-b overflow-x-auto scrollbar-hide"></div>
+        <div id="resourcePanel" class="app-view hidden max-w-3xl mx-auto pb-24">
+            <div class="sticky top-0 z-10 -mx-1 px-1 pt-1 pb-2 bg-[#f2f4f8]/95 backdrop-blur">
+                <div class="relative">
+                    <i class="fas fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+                    <input id="resSearch" type="search" inputmode="search" autocomplete="off" placeholder="Search links, categories or sites" aria-label="Search links" class="w-full h-11 pl-10 pr-10 rounded-2xl bg-white border border-slate-200 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 shadow-sm">
+                    <button type="button" id="resSearchClear" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 text-slate-400 hover:text-slate-700" aria-label="Clear search"><i class="fas fa-times-circle"></i></button>
+                </div>
+                <div class="flex items-center justify-between mt-2 px-1">
+                    <p id="resSummary" class="text-xs font-medium text-slate-500" aria-live="polite"></p>
+                    <button type="button" id="resToggleAll" class="text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-expand text-[10px]"></i><span>Expand all</span></button>
+                </div>
             </div>
-            <div id="resourceGrid" class="flex flex-col gap-2"></div>
+            <div id="resourceGrid" class="flex flex-col gap-2.5"></div>
+            <div id="resMenu" role="menu" class="hidden fixed z-[60] w-44 bg-white rounded-xl shadow-xl border border-slate-100 py-1">
+                <button type="button" data-act="edit" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fas fa-pen w-4 text-center text-slate-400"></i>Edit</button>
+                <button type="button" data-act="copy" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fas fa-link w-4 text-center text-slate-400"></i>Copy link</button>
+                <button type="button" data-act="dup" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fas fa-copy w-4 text-center text-slate-400"></i>Duplicate</button>
+                <button type="button" data-act="del" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 border-t border-slate-100"><i class="fas fa-trash w-4 text-center text-red-400"></i>Delete</button>
+            </div>
         </div>
     `;
 

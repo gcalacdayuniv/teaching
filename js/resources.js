@@ -1,7 +1,6 @@
 import { CONFIG, API } from './globals.js';
 
 let resourcesData = [];
-let activeCategory = 'All';
 
 export const initResources = () => {
     const cancelBtn = document.getElementById('cancelResourceBtn');
@@ -40,129 +39,218 @@ export const initResources = () => {
         deleteForm.dataset.bound = true;
     }
 
-    if (!window.resourceDropdownsBound) {
-        document.addEventListener('click', () => closeAllDropdowns());
-        window.resourceDropdownsBound = true;
-    }
-
     window.openResourceModal = openAddModal;
 
     fetchResources();
 };
 
-async function fetchResources() {
-    const grid = document.getElementById('resourceGrid');
-    const tabs = document.getElementById('resourceTabs');
-    
-    grid.innerHTML = '<div class="w-full text-center py-10 text-blue-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading resources...</div>';
-    tabs.innerHTML = '';
-    
-    try {
-        resourcesData = await API.get(CONFIG.ENDPOINTS.GET_DATA, { path: 'resources' });
-        
-        renderTabs();
-        renderGrid();
-        updateDatalist();
-    } catch(e) { 
-        grid.innerHTML = '<div class="w-full text-center py-10 text-red-500">Failed to load resources. Please try again.</div>'; 
-    }
+// ---------------------------------------------------------------------------------------------
+// Presentation: one collapsible card per category, a search box on top, a single "more" menu.
+// ---------------------------------------------------------------------------------------------
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const TILES = [
+    'bg-blue-50 text-blue-600', 'bg-violet-50 text-violet-600', 'bg-emerald-50 text-emerald-600',
+    'bg-amber-50 text-amber-600', 'bg-rose-50 text-rose-600', 'bg-cyan-50 text-cyan-600', 'bg-indigo-50 text-indigo-600'
+];
+const tileFor = (name) => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return TILES[h % TILES.length]; };
+
+// What kind of link is it? Drives the row icon and the small caption under the title
+function describeLink(url) {
+    let u;
+    try { u = new URL(url); } catch (e) { return { icon: 'fas fa-link', tone: 'bg-slate-100 text-slate-500', kind: 'Link', host: '' }; }
+    const host = u.hostname.replace(/^www\./, '');
+    const path = u.pathname;
+    if (host === 'docs.google.com' && path.startsWith('/document')) return { icon: 'fas fa-file-lines', tone: 'bg-blue-50 text-blue-600', kind: 'Google Doc', host };
+    if (host === 'docs.google.com' && path.startsWith('/spreadsheets')) return { icon: 'fas fa-table', tone: 'bg-emerald-50 text-emerald-600', kind: 'Google Sheet', host };
+    if (host === 'docs.google.com' && path.startsWith('/presentation')) return { icon: 'fas fa-display', tone: 'bg-amber-50 text-amber-600', kind: 'Google Slides', host };
+    if (host === 'docs.google.com' && path.startsWith('/forms')) return { icon: 'fas fa-list-check', tone: 'bg-violet-50 text-violet-600', kind: 'Google Form', host };
+    if (host === 'drive.google.com') return { icon: 'fas fa-folder-open', tone: 'bg-sky-50 text-sky-600', kind: 'Google Drive', host };
+    if (/(^|\.)youtube\.com$|^youtu\.be$/.test(host)) return { icon: 'fab fa-youtube', tone: 'bg-red-50 text-red-600', kind: 'Video', host };
+    if (/\.pdf($|\?)/i.test(path)) return { icon: 'fas fa-file-pdf', tone: 'bg-rose-50 text-rose-600', kind: 'PDF', host };
+    return { icon: 'fas fa-link', tone: 'bg-slate-100 text-slate-500', kind: 'Link', host };
 }
 
-function renderTabs() {
-    const tabsContainer = document.getElementById('resourceTabs');
-    const uniqueCategories = [...new Set(resourcesData.map(r => r.Category))].filter(Boolean).sort();
-    const categories = ['All', ...uniqueCategories];
-    
-    if (!categories.includes(activeCategory)) activeCategory = 'All';
+const safeHref = (url) => /^https?:\/\//i.test(String(url || '').trim()) ? esc(String(url).trim()) : '#';
 
-    tabsContainer.innerHTML = categories.map(cat => `
-        <button class="tab-btn px-4 py-2 text-sm font-bold border-b-2 outline-none whitespace-nowrap transition-colors ${cat === activeCategory ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}" data-category="${cat}">
-            ${cat}
-        </button>
-    `).join('');
+function highlight(text, q) {
+    const t = String(text ?? '');
+    if (!q) return esc(t);
+    const i = t.toLowerCase().indexOf(q);
+    if (i < 0) return esc(t);
+    return esc(t.slice(0, i)) + '<mark class="bg-yellow-200/80 text-inherit rounded px-0.5">' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+}
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            activeCategory = e.target.dataset.category;
-            renderTabs();
-            renderGrid();
-        });
+let query = '';
+const openCats = new Set();   // categories left open (all start collapsed)
+let uiBound = false;
+
+function bindResourceUi() {
+    if (uiBound) return;
+    uiBound = true;
+    const panel = document.getElementById('resourcePanel');
+    const search = document.getElementById('resSearch');
+    search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); renderGrid(); });
+    document.getElementById('resSearchClear').addEventListener('click', () => { search.value = ''; query = ''; renderGrid(); search.focus(); });
+    document.getElementById('resToggleAll').addEventListener('click', () => {
+        const cats = groupByCategory().map(g => g.name);
+        if (cats.every(c => openCats.has(c))) openCats.clear(); else cats.forEach(c => openCats.add(c));
+        renderGrid();
     });
+
+    panel.addEventListener('click', (e) => {
+        const head = e.target.closest('.res-head');
+        if (head) {
+            const c = head.dataset.cat;
+            if (openCats.has(c)) openCats.delete(c); else openCats.add(c);
+            renderGrid();
+            return;
+        }
+        const more = e.target.closest('.res-more');
+        if (more) { e.stopPropagation(); openMenu(more, more.dataset.id); }
+    });
+
+    const menu = document.getElementById('resMenu');
+    menu.addEventListener('click', async (e) => {
+        const it = e.target.closest('button[data-act]');
+        if (!it) return;
+        const id = menu.dataset.id, act = it.dataset.act;
+        closeMenu();
+        if (act === 'edit') openEditModal(id);
+        else if (act === 'dup') openDuplicateModal(id);
+        else if (act === 'del') confirmDeleteResource(id);
+        else if (act === 'copy') {
+            const r = resourcesData.find(x => x.Resource_ID === id);
+            try { await navigator.clipboard.writeText(r?.URL || ''); toast('Link copied'); } catch (err) { toast('Could not copy'); }
+        }
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('#resMenu')) closeMenu(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+    document.getElementById('main-view')?.addEventListener('scroll', closeMenu, { passive: true });
+}
+
+function toast(msg) {
+    let t = document.getElementById('resToast');
+    if (!t) {
+        document.body.insertAdjacentHTML('beforeend', '<div id="resToast" class="fixed left-1/2 -translate-x-1/2 bottom-28 z-[60] bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-lg transition-opacity opacity-0 pointer-events-none"></div>');
+        t = document.getElementById('resToast');
+    }
+    t.textContent = msg; t.style.opacity = '1';
+    clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, 1600);
+}
+
+function openMenu(btn, id) {
+    const menu = document.getElementById('resMenu');
+    menu.dataset.id = id;
+    menu.classList.remove('hidden');
+    const r = btn.getBoundingClientRect();
+    const mh = menu.offsetHeight, mw = menu.offsetWidth;
+    const top = (r.bottom + 6 + mh > innerHeight - 80) ? Math.max(8, r.top - mh - 6) : r.bottom + 6;
+    menu.style.top = top + 'px';
+    menu.style.left = Math.min(Math.max(8, r.right - mw), innerWidth - mw - 8) + 'px';
+}
+function closeMenu() { document.getElementById('resMenu')?.classList.add('hidden'); }
+
+function groupByCategory() {
+    const map = new Map();
+    for (const r of resourcesData) {
+        const name = r.Category || 'Uncategorized';
+        if (!map.has(name)) map.set(name, []);
+        map.get(name).push(r);
+    }
+    return [...map.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base' }))
+        .map(([name, items]) => ({ name, items: items.sort((a, b) => String(a.Title).localeCompare(String(b.Title), undefined, { sensitivity: 'base' })) }));
+}
+
+const matches = (r, q) => !q || [r.Title, r.Category, describeLink(r.URL).host, describeLink(r.URL).kind].some(v => String(v || '').toLowerCase().includes(q));
+
+function renderRow(r, q) {
+    const d = describeLink(r.URL);
+    return `<div class="flex items-center">
+        <a href="${safeHref(r.URL)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 flex items-center gap-3 pl-3.5 pr-2 py-2.5 hover:bg-slate-50 active:bg-slate-100 transition">
+            <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${d.tone}"><i class="${d.icon} text-sm"></i></span>
+            <span class="min-w-0">
+                <span class="block text-sm font-semibold text-slate-800 truncate">${highlight(r.Title, q)}</span>
+                <span class="block text-[11px] text-slate-400 truncate">${esc(d.kind)}${d.host ? ' · ' + highlight(d.host, q) : ''}</span>
+            </span>
+        </a>
+        <button type="button" class="res-more w-11 h-11 shrink-0 flex items-center justify-center text-slate-400 hover:text-slate-700" data-id="${esc(r.Resource_ID)}" aria-label="More actions for ${esc(r.Title)}" aria-haspopup="menu"><i class="fas fa-ellipsis-vertical"></i></button>
+    </div>`;
 }
 
 function renderGrid() {
     const grid = document.getElementById('resourceGrid');
-    const filtered = activeCategory === 'All' ? resourcesData : resourcesData.filter(r => r.Category === activeCategory);
-    
-    grid.innerHTML = filtered.length ? filtered.map(r => `
-        <div class="bg-white border p-3 rounded-xl shadow-sm hover:shadow-md transition flex items-center justify-between gap-3">
-            <div class="flex-1 min-w-0">
-                <div class="mb-1">
-                    <span class="text-[9px] font-bold uppercase text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">${r.Category}</span>
-                </div>
-                <h3 class="font-bold text-gray-800 text-sm truncate">${r.Title}</h3>
-            </div>
-            <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-                <a href="${r.URL}" target="_blank" class="w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-600 rounded hover:bg-blue-600 hover:text-white transition" title="Open Link"><i class="fas fa-external-link-alt text-xs"></i></a>
-                
-                <button class="edit-btn hidden sm:flex w-8 h-8 items-center justify-center text-gray-400 hover:text-blue-600 transition bg-gray-50 hover:bg-blue-50 rounded" data-id="${r.Resource_ID}" title="Edit"><i class="fas fa-edit text-xs"></i></button>
-                <button class="dup-btn hidden sm:flex w-8 h-8 items-center justify-center text-gray-400 hover:text-green-600 transition bg-gray-50 hover:bg-green-50 rounded" data-id="${r.Resource_ID}" title="Duplicate"><i class="fas fa-copy text-xs"></i></button>
-                <button class="del-btn hidden sm:flex w-8 h-8 items-center justify-center text-gray-400 hover:text-red-500 transition bg-gray-50 hover:bg-red-50 rounded" data-id="${r.Resource_ID}" title="Delete"><i class="fas fa-trash text-xs"></i></button>
+    const q = query;
+    const groups = groupByCategory()
+        .map(g => ({ ...g, shown: g.items.filter(r => matches(r, q) || String(g.name).toLowerCase().includes(q)) }))
+        .filter(g => g.shown.length);
 
-                <div class="relative sm:hidden">
-                    <button class="more-btn w-8 h-8 flex items-center justify-center text-gray-400 hover:text-blue-600 transition bg-gray-50 hover:bg-blue-50 rounded focus:outline-none">
-                        <i class="fas fa-ellipsis-v text-xs"></i>
-                    </button>
-                    <div class="resource-dropdown absolute right-0 mt-2 w-36 bg-white border rounded-lg shadow-xl hidden flex-col z-50 overflow-hidden">
-                        <button class="edit-btn flex items-center gap-2 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 w-full text-left" data-id="${r.Resource_ID}"><i class="fas fa-edit text-gray-400 w-4"></i> Edit</button>
-                        <button class="dup-btn flex items-center gap-2 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 w-full text-left" data-id="${r.Resource_ID}"><i class="fas fa-copy text-gray-400 w-4"></i> Duplicate</button>
-                        <button class="del-btn flex items-center gap-2 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 w-full text-left border-t" data-id="${r.Resource_ID}"><i class="fas fa-trash text-red-400 w-4"></i> Delete</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `).join('') : '<div class="w-full text-center py-10 text-gray-400 text-sm">No resources available in this category.</div>';
+    document.getElementById('resSearchClear').classList.toggle('hidden', !q);
+    const total = resourcesData.length;
+    const shownCount = groups.reduce((n, g) => n + g.shown.length, 0);
+    document.getElementById('resSummary').textContent = !total ? 'No links yet'
+        : q ? `${shownCount} of ${total} link${total === 1 ? '' : 's'}`
+        : `${total} link${total === 1 ? '' : 's'} in ${groups.length} categor${groups.length === 1 ? 'y' : 'ies'}`;
+    const allOpen = groups.length && groups.every(g => q || openCats.has(g.name));
+    const toggle = document.getElementById('resToggleAll');
+    toggle.style.display = groups.length > 1 && !q ? '' : 'none';
+    toggle.querySelector('span').textContent = allOpen ? 'Collapse all' : 'Expand all';
+    toggle.querySelector('i').className = 'fas ' + (allOpen ? 'fa-compress' : 'fa-expand') + ' text-[10px]';
 
-    document.querySelectorAll('.edit-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            closeAllDropdowns();
-            openEditModal(e.currentTarget.dataset.id);
-        });
-    });
+    if (!total) {
+        grid.innerHTML = `<div class="text-center py-14 px-6 bg-white rounded-2xl border border-dashed border-slate-200">
+            <span class="w-14 h-14 mx-auto rounded-2xl bg-blue-50 text-blue-500 flex items-center justify-center mb-3"><i class="fas fa-link text-xl"></i></span>
+            <p class="font-bold text-slate-700 text-sm">No links saved yet</p>
+            <p class="text-xs text-slate-400 mt-1">Tap the + button, then Resource link, to add your first one.</p></div>`;
+        return;
+    }
+    if (!groups.length) {
+        grid.innerHTML = `<div class="text-center py-12 px-6 bg-white rounded-2xl border border-slate-100">
+            <span class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fas fa-magnifying-glass"></i></span>
+            <p class="font-bold text-slate-700 text-sm">Nothing matches &ldquo;${esc(query)}&rdquo;</p>
+            <p class="text-xs text-slate-400 mt-1">Try a title, a category or a site name.</p></div>`;
+        return;
+    }
 
-    document.querySelectorAll('.dup-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            closeAllDropdowns();
-            openDuplicateModal(e.currentTarget.dataset.id);
-        });
-    });
-
-    document.querySelectorAll('.del-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            closeAllDropdowns();
-            confirmDeleteResource(e.currentTarget.dataset.id);
-        });
-    });
-
-    document.querySelectorAll('.more-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const dropdown = e.currentTarget.nextElementSibling;
-            const isHidden = dropdown.classList.contains('hidden');
-            closeAllDropdowns();
-            if (isHidden) dropdown.classList.remove('hidden');
-        });
-    });
+    grid.innerHTML = groups.map(g => {
+        const open = !!q || openCats.has(g.name);
+        return `<section class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <button type="button" class="res-head w-full flex items-center gap-3 px-3.5 py-3 text-left" data-cat="${esc(g.name)}" aria-expanded="${open}">
+                <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${tileFor(g.name)}"><i class="fas fa-folder"></i></span>
+                <span class="flex-1 min-w-0 font-bold text-slate-800 text-sm truncate">${highlight(g.name, q)}</span>
+                <span class="shrink-0 text-[11px] font-bold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">${g.shown.length}</span>
+                <i class="fas fa-chevron-down text-xs text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}"></i>
+            </button>
+            ${open ? `<div class="border-t border-slate-100 divide-y divide-slate-100">${g.shown.map(r => renderRow(r, q)).join('')}</div>` : ''}
+        </section>`;
+    }).join('');
 }
 
-function closeAllDropdowns() {
-    document.querySelectorAll('.resource-dropdown').forEach(d => d.classList.add('hidden'));
+async function fetchResources() {
+    const grid = document.getElementById('resourceGrid');
+    bindResourceUi();
+
+    grid.innerHTML = [1, 2, 3].map(() => '<div class="bg-white rounded-2xl border border-slate-100 p-3.5 flex items-center gap-3 animate-pulse"><span class="w-9 h-9 rounded-xl bg-slate-100"></span><span class="h-3 w-32 rounded bg-slate-100"></span></div>').join('');
+
+    try {
+        resourcesData = await API.get(CONFIG.ENDPOINTS.GET_DATA, { path: 'resources' });
+        if (!Array.isArray(resourcesData)) resourcesData = [];
+        renderGrid();
+        updateDatalist();
+    } catch (e) {
+        grid.innerHTML = `<div class="text-center py-12 px-6 bg-white rounded-2xl border border-slate-100">
+            <span class="w-12 h-12 mx-auto rounded-2xl bg-red-50 text-red-500 flex items-center justify-center mb-3"><i class="fas fa-triangle-exclamation"></i></span>
+            <p class="font-bold text-slate-700 text-sm">Couldn't load your links</p>
+            <button type="button" id="resRetry" class="mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold">Try again</button></div>`;
+        document.getElementById('resRetry')?.addEventListener('click', fetchResources);
+    }
 }
 
 function updateDatalist() {
     const datalist = document.getElementById('existingCategories');
     const categories = [...new Set(resourcesData.map(r => r.Category))].filter(Boolean).sort();
-    datalist.innerHTML = categories.map(c => `<option value="${c}">`).join('');
+    datalist.innerHTML = categories.map(c => `<option value="${esc(c)}">`).join('');
 }
 
 function openAddModal() {
