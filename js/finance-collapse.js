@@ -35,15 +35,16 @@ export const FinanceCollapse = {
             };
             t.addEventListener('click', () => set(b.style.display === 'none'));
             set(this._pref(name), false);
+            (this._setters = this._setters || {})[name] = set;
             return set;
         };
         wire('finDateChip', 'finDateRow', 'dates', 'finDateChevron', 'flex');
 
-        // Search: an icon next to the group-order button reveals the search box
+        // Search: an icon at the far right of the view row (after the group-order button) reveals the search box
         const levelBtn = document.getElementById('finLevelBtn');
         const wrap = document.getElementById('finSearchWrap');
         if (levelBtn && wrap && !document.getElementById('finSearchToggle')) {
-            levelBtn.insertAdjacentHTML('beforebegin', `<button type="button" id="finSearchToggle" title="Search and filters" aria-label="Search and filters" aria-expanded="false" class="relative w-8 h-8 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-lg shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass"></i><span id="finSearchDot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-blue-600 ring-2 ring-white"></span></button>`);
+            levelBtn.insertAdjacentHTML('afterend', `<button type="button" id="finSearchToggle" title="Search and filters" aria-label="Search and filters" aria-expanded="false" class="relative w-8 h-8 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-lg shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass"></i><span id="finSearchDot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-blue-600 ring-2 ring-white"></span></button>`);
             this._setSearchOpen = (open) => {
                 wrap.style.display = open ? '' : 'none';
                 document.getElementById('finSearchToggle').setAttribute('aria-expanded', String(open));
@@ -55,8 +56,14 @@ export const FinanceCollapse = {
         this.syncCollapse();
     },
 
+    // Re-apply remembered open/closed sections (after preferences arrive from the account)
+    applyCollapsePrefs() {
+        this._setters?.dates?.(this._pref('dates'), false);
+    },
+
     // Called after every filter change: date chip text and the "filters are on" dot
     syncCollapse() {
+        this.saveDateRange?.();
         const chip = document.getElementById('finDateChipText');
         if (chip) chip.textContent = this.dateRangeLabel(document.getElementById('finFilterFrom')?.value, document.getElementById('finFilterTo')?.value);
 

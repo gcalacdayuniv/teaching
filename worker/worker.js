@@ -121,6 +121,14 @@ const ensureBudgetsSchema = once(async (env) => {
   ]);
 });
 
+const ensureSettingsSchema = once(async (env) => {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS User_Settings (
+    User_ID TEXT PRIMARY KEY,
+    Settings TEXT NOT NULL,
+    Updated_At TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+});
+
 // action -> the ensure*() that must have run before that route touches its tables
 const SCHEMA_GUARDS = {
   get_finance_ledger: ensureRecurringSchema,
@@ -129,6 +137,8 @@ const SCHEMA_GUARDS = {
   delete_recurring: ensureRecurringSchema,
   post_recurring_now: ensureRecurringSchema,
   skip_recurring: ensureRecurringSchema,
+  get_settings: ensureSettingsSchema,
+  save_settings: ensureSettingsSchema,
   get_budgets: ensureBudgetsSchema,
   save_budget: ensureBudgetsSchema,
   delete_budget: ensureBudgetsSchema
@@ -625,6 +635,31 @@ export default {
         }
 
         // ---------- Budgets ----------
+        if (body.action === 'get_settings') {
+          if (!userId) return new Response(JSON.stringify({ status: "error", message: "Not signed in." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          const row = await env.DB.prepare("SELECT Settings FROM User_Settings WHERE User_ID = ?").bind(userId).first();
+          let settings = {};
+          try { settings = row ? JSON.parse(row.Settings) : {}; } catch (e) { settings = {}; }
+          return new Response(JSON.stringify({ status: "success", settings }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        if (body.action === 'save_settings') {
+          // Remembers screen preferences (view, group order, date range...) per account, on any device.
+          // Only plain string values under short keys are kept, and the whole blob stays small.
+          const clean = {};
+          if (body.settings && typeof body.settings === 'object') {
+            for (const [k, v] of Object.entries(body.settings)) {
+              if (/^fin[A-Za-z0-9]{1,40}$/.test(k) && typeof v === 'string' && v.length <= 8000) clean[k] = v;
+            }
+          }
+          const json = JSON.stringify(clean);
+          if (!userId || json.length > 30000) {
+            return new Response(JSON.stringify({ status: "error", message: "Settings could not be saved." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          }
+          await env.DB.prepare("INSERT INTO User_Settings (User_ID, Settings, Updated_At) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(User_ID) DO UPDATE SET Settings = excluded.Settings, Updated_At = CURRENT_TIMESTAMP").bind(userId, json).run();
+          return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
         if (body.action === 'get_budgets') {
           try {
             const { results } = await env.DB.prepare("SELECT * FROM Budgets WHERE User_ID = ? ORDER BY Main_Group ASC").bind(userId).all();

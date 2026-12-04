@@ -138,27 +138,21 @@
 
             <div id="fabMenu" class="hidden fixed inset-0 pointer-events-auto bg-slate-900/50" style="z-index:1" onclick="if (event.target === this) window.toggleFAB()">
                 <div class="fab-stack absolute right-4 flex flex-col items-end gap-3">
-                    <p class="fab-section" style="--d:.00s">Log</p>
-                    <a href="#/log" onclick="window.toggleFAB()" class="fab-item" style="--d:.03s">
+                    <button type="button" onclick="window.toggleFAB(); window.openResourceModal();" class="fab-item" style="--d:.09s">
+                        <span class="fab-label">Resource link</span>
+                        <span class="fab-circle bg-emerald-600"><i class="fas fa-link"></i></span>
+                    </button>
+                    <a href="#/log" onclick="window.toggleFAB()" class="fab-item" style="--d:.06s">
                         <span class="fab-label">Teaching load</span>
                         <span class="fab-circle bg-violet-600"><i class="fas fa-pen-to-square"></i></span>
                     </a>
-                    <button type="button" onclick="window.toggleFAB(); window.FinanceManager?.openRecordForm();" class="fab-item" style="--d:.06s">
-                        <span class="fab-label">Transaction</span>
-                        <span class="fab-circle bg-violet-600"><i class="fas fa-wallet"></i></span>
-                    </button>
-                    <button type="button" onclick="window.toggleFAB(); window.FinanceManager?.openTemplates();" class="fab-item" style="--d:.08s">
+                    <button type="button" onclick="window.toggleFAB(); window.FinanceManager?.openTemplates();" class="fab-item" style="--d:.03s">
                         <span class="fab-label">Quick add</span>
                         <span class="fab-circle bg-violet-600"><i class="fas fa-bolt"></i></span>
                     </button>
-                    <p class="fab-section" style="--d:.09s">Add</p>
-                    <button type="button" onclick="window.toggleFAB(); window.FinanceManager?.openNewProjectModal();" class="fab-item" style="--d:.12s">
-                        <span class="fab-label">New project</span>
-                        <span class="fab-circle bg-emerald-600"><i class="fas fa-folder-plus"></i></span>
-                    </button>
-                    <button type="button" onclick="window.toggleFAB(); window.openResourceModal();" class="fab-item" style="--d:.15s">
-                        <span class="fab-label">Resource link</span>
-                        <span class="fab-circle bg-emerald-600"><i class="fas fa-link"></i></span>
+                    <button type="button" onclick="window.toggleFAB(); window.FinanceManager?.openRecordForm();" class="fab-item" style="--d:.00s">
+                        <span class="fab-label">Transaction</span>
+                        <span class="fab-circle bg-violet-600"><i class="fas fa-wallet"></i></span>
                     </button>
                 </div>
             </div>

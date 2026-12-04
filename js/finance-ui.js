@@ -20,10 +20,10 @@ export const FinanceUI = {
         const financeHtml = `
         <div id="financePanel" class="app-view hidden flex-col w-full max-w-4xl mx-auto space-y-2 pb-2">
 
-            <div id="finSummary" class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4">
+            <div id="finSummary" role="button" tabindex="0" aria-label="Open charts and reports" onclick="FinanceManager.openCharts()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" class="shrink-0 cursor-pointer active:scale-[0.99] transition rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
                 <div class="relative min-w-0">
-                    <p class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Balance</p>
+                    <p class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Balance <i class="fas fa-chart-column ml-1 text-[10px] opacity-70"></i></p>
                     <p class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight truncate" id="finNetBalance">₱0.00</p>
                 </div>
                 <div class="relative shrink-0 text-right space-y-1.5">
@@ -39,14 +39,7 @@ export const FinanceUI = {
                     <h3 class="font-bold text-gray-800 text-sm sm:text-base flex items-center gap-2">
                         <i class="fas fa-book text-blue-500"></i> Ledgers & Categories
                     </h3>
-                    <div class="flex gap-2">
-                        <button onclick="FinanceManager.openNewProjectModal()" class="group relative bg-white border border-indigo-200 hover:border-indigo-400 text-indigo-600 hover:bg-indigo-50 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm flex items-center gap-1.5">
-                            <i class="fas fa-folder-plus group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Project</span>
-                        </button>
-                        <button onclick="FinanceManager.openRecordForm()" class="group relative bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all shadow-md hover:shadow-lg flex items-center gap-1.5">
-                            <i class="fas fa-receipt group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Record</span>
-                        </button>
-                    </div>
+                    <div id="finToolbar" class="flex gap-2 items-center"></div>
                 </div>
 
                 <div class="flex items-center gap-2 mt-2">

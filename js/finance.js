@@ -15,6 +15,7 @@ import { FinanceSearch } from './finance-search.js';
 import { FinanceSwipe } from './finance-swipe.js';
 import { FinanceReports } from './finance-reports.js';
 import { FinanceCollapse } from './finance-collapse.js';
+import { FinanceSettings } from './finance-settings.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -43,8 +44,10 @@ export const FinanceManager = {
     ...FinanceSwipe,
     ...FinanceReports,
     ...FinanceCollapse,
+    ...FinanceSettings,
 
     init() {
+        this.initSettings();
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
         document.getElementById('newProjectForm')?.addEventListener('submit', this.submitNewProject.bind(this));
         
@@ -94,7 +97,8 @@ export const FinanceManager = {
             // ALWAYS FETCH LOCAL DATA FIRST
             const [ledgerRes, projRes] = await Promise.all([
                 API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_finance_ledger' }),
-                API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_projects' })
+                API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_projects' }),
+                this.ensureSettings()
             ]);
 
             if (ledgerRes.status === 'success' && projRes.status === 'success') {
@@ -107,7 +111,12 @@ export const FinanceManager = {
                 const fromInput = document.getElementById('finFilterFrom');
                 const toInput = document.getElementById('finFilterTo');
                 
-                if (!fromInput.value) {
+                // First load: use the range saved on this account, else the current month
+                const firstLoad = !this._rangeInit;
+                this._rangeInit = true;
+                if (firstLoad && this.restoreDateRange()) {
+                    // saved range applied
+                } else if (!fromInput.value) {
                     const now = new Date();
                     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
                     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);

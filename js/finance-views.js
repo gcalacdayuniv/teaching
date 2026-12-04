@@ -14,13 +14,18 @@ export const FinanceViews = {
     ledgerView: 'grouped',
     levelOrder: [...DEFAULT_ORDER],
 
-    initViews() {
+    // Read the saved view and group order (also used when preferences arrive from the account)
+    loadViewPrefs() {
         try {
             const saved = localStorage.getItem(STORE_KEY);
             if (VIEWS.some(v => v.id === saved)) this.ledgerView = saved;
             const o = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null');
             if (Array.isArray(o) && o.length === 6 && Object.keys(LEVELS).every(k => o.includes(k))) this.levelOrder = o;
         } catch (e) { /* storage unavailable: keep defaults */ }
+    },
+
+    initViews() {
+        this.loadViewPrefs();
 
         if (!document.getElementById('finViewSwitch')) {
             document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
@@ -104,28 +109,23 @@ export const FinanceViews = {
         this.applyFilter();
     },
 
-    // Declutters the Finance header: Charts + a "more" menu + the primary Record button.
+    // Declutters the Finance header: undo / redo icons and a "more" menu.
     // Project / Recurring / Import / Export move into the menu (existing handlers stay attached).
     initToolbar() {
         if (document.getElementById('finMoreBtn')) return;
-        const recordBtn = document.querySelector('#financePanel button[onclick="FinanceManager.openRecordForm()"]');
-        const bar = recordBtn?.parentElement;
+        const bar = document.getElementById('finToolbar');
         if (!bar) return;
 
         const itemCls = 'w-full text-left px-3 py-2.5 hover:bg-slate-50 flex items-center gap-3 text-sm font-semibold text-slate-700';
         const makeItem = (icon, color, label, extra = '') => `<button type="button" ${extra} class="${itemCls}"><i class="fas ${icon} w-4 text-center ${color}"></i><span>${label}</span></button>`;
 
         // Retire the old standalone buttons (their modals and listeners are untouched)
-        bar.querySelector('button[onclick="FinanceManager.openNewProjectModal()"]')?.remove();
         document.getElementById('finExportBtn')?.parentElement?.remove();
 
         bar.insertAdjacentHTML('afterbegin', `
             <div class="relative">
                 <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-8 h-8 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg shadow-sm flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
                 <div id="finMoreMenu" role="menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-30">
-                    ${makeItem('fa-chart-column', 'text-violet-600', 'Charts &amp; reports', 'data-more="charts"')}
-                    <div class="my-1 border-t border-slate-100"></div>
-                    ${makeItem('fa-folder-plus', 'text-indigo-500', 'New project', 'data-more="project"')}
                     ${makeItem('fa-rotate', 'text-amber-500', 'Recurring', 'data-more="recurring"')}
                     ${makeItem('fa-file-import', 'text-green-600', 'Import CSV / Excel', 'data-more="import"')}
                     <div class="my-1 border-t border-slate-100"></div>
@@ -135,10 +135,6 @@ export const FinanceViews = {
 
         // Old Recurring / Import buttons: hide, the menu items forward to them
         ['finRecurringBtn', 'finImportBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
-
-        // Charts now lives in the ⋮ menu (its button stays in the DOM as the trigger)
-        const charts = document.getElementById('finChartsBtn');
-        if (charts) { charts.style.display = 'none'; bar.insertAdjacentElement('afterbegin', charts); }
 
         // Undo / redo: two small icons in the card header, greyed out when there is nothing to do
         const hbtn = 'w-8 h-8 bg-white border border-slate-200 text-slate-600 rounded-lg shadow-sm flex items-center justify-center disabled:opacity-35 text-sm';
@@ -166,9 +162,7 @@ export const FinanceViews = {
             if (!it) return;
             close();
             const a = it.dataset.more;
-            if (a === 'charts') document.getElementById('finChartsBtn')?.click();
-            else if (a === 'project') this.openNewProjectModal();
-            else if (a === 'recurring') this.openRecurringModal();
+            if (a === 'recurring') this.openRecurringModal();
             else if (a === 'import') this.openImportModal();
             else this.exportLedger(a);
         });

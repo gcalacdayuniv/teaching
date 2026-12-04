@@ -10,15 +10,7 @@ export const FinanceCharts = {
     initInsights() {
         if (document.getElementById('financeChartsModal')) return;
 
-        // Header button, next to Export / Recurring
-        const recordBtn = document.querySelector('#financePanel button[onclick="FinanceManager.openRecordForm()"]');
-        if (recordBtn && !document.getElementById('finChartsBtn')) {
-            recordBtn.insertAdjacentHTML('beforebegin', `
-                <button id="finChartsBtn" type="button" title="Charts" class="group bg-white border border-violet-200 hover:border-violet-400 text-violet-600 hover:bg-violet-50 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm flex items-center gap-1.5">
-                    <i class="fas fa-chart-column group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Charts</span>
-                </button>
-            `);
-        }
+        // Charts open from the Net Balance card at the top of the Finance screen
 
         document.body.insertAdjacentHTML('beforeend', `
             <div id="financeChartsModal" class="hidden fixed inset-0 z-[120] bg-white flex flex-col viz-root" role="dialog" aria-modal="true" aria-label="Charts">
@@ -45,7 +37,6 @@ export const FinanceCharts = {
             });
         }
 
-        document.getElementById('finChartsBtn')?.addEventListener('click', () => this.openCharts());
         document.getElementById('finChartsCloseBtn').addEventListener('click', () => this.closeCharts());
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && this.chartsOpen()) this.closeCharts();
