@@ -416,17 +416,13 @@ export const FinanceUI = {
 
         const pathHtml = opts.pathText ? `<span class="block text-[10px] text-gray-400 leading-tight mt-0.5">${opts.pathText}</span>` : '';
 
-        // Imported (external) rows belong to another database, so they cannot become recurring rules
-        const repeatBtn = r.rawId && !r.isExternal ? `
-                    <button type="button" onclick="event.stopPropagation(); FinanceManager.openRecurringFromRecord('${r.rawId}')" class="text-amber-500 hover:text-amber-700 px-1 py-0.5 rounded transition-colors focus:outline-none" title="Repeat this record (make recurring)">
-                        <i class="fas fa-rotate"></i>
-                    </button>` : '';
-
+        // One tidy "more" button per row; Edit / Duplicate / Make recurring live in its menu.
+        // Imported (external) rows belong to another database, so they cannot be duplicated or made recurring.
         const actionMenu = r.rawId ? `
-                <td class="px-1 py-2 align-top pt-2.5 w-14 text-center relative z-10 whitespace-nowrap">
-                    <button type="button" onclick="event.stopPropagation(); FinanceManager.editRecord('${r.rawId}')" class="text-blue-500 hover:text-blue-700 px-1 py-0.5 rounded transition-colors focus:outline-none" title="Edit Transaction">
-                        <i class="fas fa-edit"></i>
-                    </button>${repeatBtn}
+                <td class="px-1 py-2 align-top pt-2.5 w-10 text-center relative z-10 whitespace-nowrap">
+                    <button type="button" onclick="event.stopPropagation(); FinanceManager.openRowMenu(this, '${r.rawId}', ${r.isExternal ? 'true' : 'false'})" class="text-slate-400 hover:text-slate-700 w-7 h-7 rounded-lg transition-colors focus:outline-none" title="Actions" aria-haspopup="menu">
+                        <i class="fas fa-ellipsis-vertical"></i>
+                    </button>
                 </td>` : `<td class="w-6"></td>`;
 
         const rowEvents = r.rawId ? `

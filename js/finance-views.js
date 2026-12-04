@@ -48,6 +48,34 @@ export const FinanceViews = {
         this.paintViewSwitch();
     },
 
+    // Shared per-row action menu (Edit / Duplicate / Make recurring), anchored to the tapped button
+    openRowMenu(btn, id, external) {
+        let menu = document.getElementById('finRowMenu');
+        if (!menu) {
+            document.body.insertAdjacentHTML('beforeend', '<div id="finRowMenu" role="menu" class="hidden fixed z-[95] w-48 bg-white rounded-xl shadow-xl border border-slate-100 py-1"></div>');
+            menu = document.getElementById('finRowMenu');
+            document.addEventListener('click', () => menu.classList.add('hidden'));
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.classList.add('hidden'); });
+            window.addEventListener('scroll', () => menu.classList.add('hidden'), true);
+        }
+        const item = (act, icon, color, label) => `<button type="button" data-act="${act}" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 flex items-center gap-3 text-sm font-semibold text-slate-700"><i class="fas ${icon} w-4 text-center ${color}"></i>${label}</button>`;
+        menu.innerHTML = item('edit', 'fa-pen', 'text-blue-500', 'Edit')
+            + (external ? '' : item('duplicate', 'fa-copy', 'text-emerald-600', 'Duplicate') + item('recurring', 'fa-rotate', 'text-amber-500', 'Make recurring'));
+        menu.onclick = (e) => {
+            const b = e.target.closest('button[data-act]');
+            if (!b) return;
+            menu.classList.add('hidden');
+            if (b.dataset.act === 'edit') this.editRecord(id);
+            else if (b.dataset.act === 'duplicate') this.duplicateRecord(id);
+            else this.openRecurringFromRecord(id);
+        };
+        menu.classList.remove('hidden');
+        const r = btn.getBoundingClientRect();
+        const h = menu.offsetHeight;
+        menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+        menu.style.top = (r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+    },
+
     toggleLevelPanel(force) {
         const panel = document.getElementById('finLevelPanel');
         const open = force ?? panel.classList.contains('hidden');

@@ -111,6 +111,32 @@ export const FinanceForm = {
         document.getElementById('financeRecordModal').classList.remove('hidden');
     },
 
+    // Opens Log Transaction pre-filled from an existing record, dated today, saved as a NEW record
+    duplicateRecord(id) {
+        const tx = this.rawData.transactions.find(t => (t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id) == id);
+        if (!tx) return;
+
+        const p = this.rawData.projects.find(x => x.Project_ID == tx.Project_ID);
+        this.openRecordForm(tx.Project_ID || null, p ? p.Name : null, tx.Main_Group || null);
+        document.getElementById('recordModalTitleText').innerText = 'Duplicate Transaction';
+
+        const set = (k, v) => { const el = document.getElementById(`${k}_0`); if (el) el.value = v ?? ''; };
+        set('finDate', this.manilaToday());
+        set('finType', tx.Type || 'Expense');
+        set('finAmt', tx.Amount || '');
+        set('finDesc', tx.Description || '');
+        set('finGroup', tx.Main_Group || '');
+        set('finProject', p ? p.Name : '');
+        for (let lvl = 1; lvl <= 5; lvl++) {
+            const v = tx[`Sub_Group_${lvl}`];
+            if (!v) continue;
+            if (lvl > 1) this.showNextSubgroup(0, lvl);
+            set(`finSubGroup${lvl}`, v);
+        }
+        // Fire the summary refresh for the collapsible header
+        document.getElementById('fin-entry-0')?.dispatchEvent(new Event('input'));
+    },
+
     async deleteRecord(id) {
         if (!confirm("Are you sure you want to delete this transaction?")) return;
         
