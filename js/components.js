@@ -205,6 +205,10 @@ export function injectComponents() {
                         </div>
                         <button type="submit" id="addImportDbBtn" class="bg-blue-600 text-white font-bold py-2 rounded-lg text-sm hover:bg-blue-700 transition shadow">Import Database</button>
                     </form>
+                    <button type="button" id="copyDbPromptBtn" onclick="window.copyDbConnectPrompt(this)" class="w-full -mt-3 mb-5 flex items-center justify-center gap-2 border border-dashed border-blue-300 text-blue-700 bg-blue-50/60 hover:bg-blue-50 font-bold py-2 rounded-lg text-xs transition">
+                        <i class="fas fa-wand-magic-sparkles"></i><span>Copy AI prompt to connect my database</span>
+                    </button>
+
                     
                     <h4 class="text-xs font-bold text-gray-500 mb-2 uppercase tracking-wide">Saved Databases</h4>
                     <div id="importedDbList" class="flex flex-col gap-2">

@@ -1,5 +1,6 @@
 import { CONFIG, State } from './globals.js';
 import { AuthManager } from './auth.js';
+import { copyDbConnectPrompt } from './db-connect-prompt.js';
 
 export const ProfileManager = {
     pendingAvatar: "",
@@ -14,6 +15,7 @@ export const ProfileManager = {
         window.openImportDbModal = ProfileManager.openImportDbModal;
         window.deleteImportedDb = ProfileManager.deleteImportedDb;
         window.closeProfileModals = ProfileManager.closeAllModals;
+        window.copyDbConnectPrompt = copyDbConnectPrompt;
 
         document.getElementById('detailsForm')?.addEventListener('submit', ProfileManager.saveDetails);
         document.getElementById('passwordForm')?.addEventListener('submit', ProfileManager.savePassword);
