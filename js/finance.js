@@ -11,6 +11,9 @@ import { FinanceViews } from './finance-views.js';
 import { FinanceHistory } from './finance-history.js';
 import { FinanceTemplates } from './finance-templates.js';
 import { FinanceUpcoming } from './finance-upcoming.js';
+import { FinanceSearch } from './finance-search.js';
+import { FinanceSwipe } from './finance-swipe.js';
+import { FinanceReports } from './finance-reports.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -35,6 +38,9 @@ export const FinanceManager = {
     ...FinanceHistory,
     ...FinanceTemplates,
     ...FinanceUpcoming,
+    ...FinanceSearch,
+    ...FinanceSwipe,
+    ...FinanceReports,
 
     init() {
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
@@ -48,6 +54,8 @@ export const FinanceManager = {
         this.initExport();
         this.initUpcoming();
         this.initViews();
+        this.initSearch();
+        this.initSwipe();
         this.initInsights();
         this.initToolbar();
         this.initHistory();
@@ -254,13 +262,14 @@ export const FinanceManager = {
         const currentTx = this.rawData.transactions || [];
         const currentTh = this.rawData.teachingHours || [];
 
-        const filteredTx = currentTx.filter(t => dateFilter(t.Date));
-        const filteredTh = currentTh.filter(th => dateFilter(th.Date_Paid || th.Date));
+        const filteredTx = currentTx.filter(t => dateFilter(t.Date) && this.txPassesFilters(t));
+        const filteredTh = currentTh.filter(th => dateFilter(th.Date_Paid || th.Date) && this.thPassesFilters(th));
 
         // Keep the filtered view so insights and exports always match what the ledger shows
         this.filtered = { transactions: filteredTx, teachingHours: filteredTh };
 
         this.renderCards(filteredTx, filteredTh, this.rawData.projects || []);
+        this.updateSearchSummary();
         this.renderInsights();
     }
 };

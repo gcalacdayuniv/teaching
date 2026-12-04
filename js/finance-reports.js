@@ -1,0 +1,282 @@
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function loadJsPDF() {
+    if (window.jspdf?.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+    return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = JSPDF_URL;
+        s.onload = () => window.jspdf?.jsPDF ? resolve(window.jspdf.jsPDF) : reject(new Error('PDF library failed to load.'));
+        s.onerror = () => reject(new Error('Could not load the PDF library. Check your connection.'));
+        document.head.appendChild(s);
+    });
+}
+
+// Monthly summary and year-over-year comparison over the whole ledger (not the date filter),
+// with a PDF download built from the same numbers.
+export const FinanceReports = {
+    reportMode: 'month',   // 'month' | 'year'
+    reportMonth: null,     // 'YYYY-MM'
+    reportYear: null,      // number
+
+    reportRows() {
+        return this.normalizeLedger(this.rawData.transactions, this.rawData.teachingHours, this.rawData.projects || []);
+    },
+
+    shiftKey(key, delta) {
+        const [y, m] = key.split('-').map(Number);
+        const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    },
+
+    sumRows(rows) {
+        const income = rows.filter(r => r.type === 'Income').reduce((a, r) => a + r.amount, 0);
+        const expense = rows.filter(r => r.type === 'Expense').reduce((a, r) => a + r.amount, 0);
+        return { income, expense, net: income - expense };
+    },
+
+    // Percent change cur vs prev, or null when there is nothing to compare with
+    pctChange(cur, prev) {
+        return prev > 0 ? ((cur - prev) / prev) * 100 : null;
+    },
+
+    // "▲ 12% vs Nov" — direction arrow + words, never colour alone. For spending, down is good.
+    deltaHtml(cur, prev, vs, upIsBad = true) {
+        const p = this.pctChange(cur, prev);
+        if (p === null) return `<span class="text-slate-400">no ${esc(vs)} to compare</span>`;
+        if (Math.abs(p) < 0.5) return `<span class="text-slate-500">= same as ${esc(vs)}</span>`;
+        const up = p > 0, bad = up === upIsBad;
+        return `<span class="${bad ? 'text-red-600' : 'text-green-600'} font-semibold">${up ? '▲' : '▼'} ${Math.abs(p).toFixed(0)}% vs ${esc(vs)}</span>`;
+    },
+
+    // ---- data models (also what the PDF prints) ---------------------------------------
+    buildMonthReport(key) {
+        const rows = this.reportRows();
+        const inMonth = (k) => rows.filter(r => r.date && r.date.slice(0, 7) === k);
+        const cur = inMonth(key), prevKey = this.shiftKey(key, -1), prev = inMonth(prevKey);
+        const t = this.sumRows(cur), tp = this.sumRows(prev);
+
+        const byGroup = (list) => {
+            const m = {};
+            list.filter(r => r.type === 'Expense').forEach(r => { m[r.group] = (m[r.group] || 0) + r.amount; });
+            return m;
+        };
+        const g = byGroup(cur), gp = byGroup(prev);
+        const categories = Object.entries(g).sort((a, b) => b[1] - a[1]).map(([name, amount]) => ({ name, amount, prev: gp[name] || 0, share: t.expense ? amount / t.expense * 100 : 0 }));
+
+        const [y, m] = key.split('-').map(Number);
+        const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const today = this.manilaToday();
+        const elapsed = key === today.slice(0, 7) ? Number(today.slice(8, 10)) : daysInMonth;
+        const biggest = cur.filter(r => r.type === 'Expense').sort((a, b) => b.amount - a.amount).slice(0, 5);
+
+        return {
+            key, prevKey, label: this.monthLabel(key, true), prevLabel: this.monthLabel(prevKey),
+            totals: t, prevTotals: tp, categories, biggest,
+            savingsRate: t.income > 0 ? (t.net / t.income) * 100 : null,
+            dailyAvg: elapsed ? t.expense / elapsed : 0, hasData: cur.length > 0, count: cur.length
+        };
+    },
+
+    buildYearReport(year) {
+        const rows = this.reportRows();
+        const yr = (y) => rows.filter(r => r.date && r.date.startsWith(String(y)));
+        const cur = yr(year), prev = yr(year - 1);
+        const months = MONTHS.map((name, i) => {
+            const k = `${year}-${String(i + 1).padStart(2, '0')}`, kp = `${year - 1}-${String(i + 1).padStart(2, '0')}`;
+            const c = this.sumRows(cur.filter(r => r.date.slice(0, 7) === k));
+            const p = this.sumRows(prev.filter(r => r.date.slice(0, 7) === kp));
+            return { name, ...c, prevExpense: p.expense };
+        });
+        return { year, months, totals: this.sumRows(cur), prevTotals: this.sumRows(prev), hasData: cur.length > 0, hasPrev: prev.length > 0 };
+    },
+
+    // ---- view -------------------------------------------------------------------------
+    renderReports(body) {
+        const today = this.manilaToday();
+        if (!this.reportMonth) this.reportMonth = this.insightsMonth();
+        if (!this.reportYear) this.reportYear = Number(today.slice(0, 4));
+        const isMonth = this.reportMode === 'month';
+
+        const model = isMonth ? this.buildMonthReport(this.reportMonth) : this.buildYearReport(this.reportYear);
+        this._lastReport = model;
+        const label = isMonth ? model.label : String(model.year);
+
+        const seg = (v, l) => `<button type="button" data-rmode="${v}" class="flex-1 px-3 py-1.5 rounded-[10px] transition ${this.reportMode === v ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}">${l}</button>`;
+        const head = `
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold w-44">${seg('month', 'Month')}${seg('year', 'Year')}</div>
+                <button type="button" id="finReportPdf" class="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5"><i class="fas fa-file-pdf"></i>PDF</button>
+            </div>
+            <div class="flex items-center justify-between mb-4">
+                <button type="button" data-rshift="-1" class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600" aria-label="Previous"><i class="fas fa-chevron-left"></i></button>
+                <p class="font-bold text-slate-800">${esc(label)}</p>
+                <button type="button" data-rshift="1" class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600" aria-label="Next"><i class="fas fa-chevron-right"></i></button>
+            </div>`;
+
+        body.innerHTML = head + (isMonth ? this.monthReportHtml(model) : this.yearReportHtml(model));
+
+        body.querySelectorAll('[data-rmode]').forEach(b => b.addEventListener('click', () => { this.reportMode = b.dataset.rmode; this.renderReports(body); }));
+        body.querySelectorAll('[data-rshift]').forEach(b => b.addEventListener('click', () => {
+            const d = Number(b.dataset.rshift);
+            if (this.reportMode === 'month') this.reportMonth = this.shiftKey(this.reportMonth, d); else this.reportYear += d;
+            this.renderReports(body);
+        }));
+        body.querySelector('#finReportPdf')?.addEventListener('click', (e) => this.downloadReportPdf(e.currentTarget));
+    },
+
+    kpi(label, value, sub = '') {
+        return `<div class="rounded-2xl border border-slate-100 bg-white p-3"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${label}</p><p class="text-lg font-bold text-slate-800 mt-0.5">${value}</p>${sub ? `<p class="text-[11px] mt-0.5">${sub}</p>` : ''}</div>`;
+    },
+
+    monthReportHtml(r) {
+        if (!r.hasData) {
+            return `<div class="text-center py-12 text-slate-400"><i class="fas fa-file-lines text-3xl mb-3 text-slate-300"></i><p class="font-semibold text-slate-500">No records in ${esc(r.label)}</p><p class="text-xs mt-1">Use the arrows to pick another month.</p></div>`;
+        }
+        const m = (n) => `₱${this.formatMoney(n)}`;
+        const net = r.totals.net;
+        const maxCat = r.categories.length ? r.categories[0].amount : 1;
+        const cats = r.categories.slice(0, 8).map(c => `
+            <div class="viz-row">
+                <div class="viz-row-head"><span class="viz-label">${esc(c.name)}</span><span class="viz-value">${m(c.amount)} · ${c.share.toFixed(0)}%</span></div>
+                <div class="viz-bar" style="width:${Math.max(c.amount / maxCat * 100, 0.5)}%"></div>
+                <p class="text-[11px] mt-0.5">${this.deltaHtml(c.amount, c.prev, r.prevLabel)}</p>
+            </div>`).join('');
+        const big = r.biggest.map(b => `<li class="flex items-center gap-3 py-2"><span class="w-12 shrink-0 text-[11px] text-slate-400">${esc(b.date.slice(5))}</span><span class="flex-1 min-w-0 truncate text-sm font-semibold text-slate-700">${esc(b.description || b.group)}<span class="block text-[11px] font-normal text-slate-400">${esc(b.group)}</span></span><span class="text-sm font-bold text-red-600">-${m(b.amount)}</span></li>`).join('');
+        return `
+            <div class="grid grid-cols-2 gap-2.5">
+                ${this.kpi('Income', m(r.totals.income), this.deltaHtml(r.totals.income, r.prevTotals.income, r.prevLabel, false))}
+                ${this.kpi('Expenses', m(r.totals.expense), this.deltaHtml(r.totals.expense, r.prevTotals.expense, r.prevLabel, true))}
+                ${this.kpi('Net', `<span class="${net < 0 ? 'text-red-600' : 'text-green-600'}">${net < 0 ? '-' : ''}${m(Math.abs(net))}</span>`, net < 0 ? '<span class="text-red-600 font-semibold">▼ spent more than earned</span>' : '<span class="text-green-600 font-semibold">▲ saved this month</span>')}
+                ${this.kpi('Savings rate', r.savingsRate === null ? '—' : `${r.savingsRate.toFixed(0)}%`, `<span class="text-slate-500">${m(r.dailyAvg)} / day spent</span>`)}
+            </div>
+            ${cats ? `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Spending by group</h4><div>${cats}</div>` : ''}
+            ${big ? `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1">Largest expenses</h4><ul class="divide-y divide-slate-100">${big}</ul>` : ''}`;
+    },
+
+    yearReportHtml(r) {
+        if (!r.hasData) {
+            return `<div class="text-center py-12 text-slate-400"><i class="fas fa-file-lines text-3xl mb-3 text-slate-300"></i><p class="font-semibold text-slate-500">No records in ${r.year}</p><p class="text-xs mt-1">Use the arrows to pick another year.</p></div>`;
+        }
+        const m = (n) => this.formatMoney(n);
+        const vs = String(r.year - 1);
+        const rowsHtml = r.months.map(mo => {
+            const p = this.pctChange(mo.expense, mo.prevExpense);
+            const d = p === null ? '<span class="text-slate-300">—</span>' : Math.abs(p) < 0.5 ? '<span class="text-slate-400">=</span>' : `<span class="${p > 0 ? 'text-red-600' : 'text-green-600'} font-semibold">${p > 0 ? '▲' : '▼'}${Math.abs(p).toFixed(0)}%</span>`;
+            return `<tr class="border-b border-slate-50"><td class="py-1.5 font-semibold text-slate-600">${mo.name}</td><td class="text-right text-green-700">${mo.income ? m(mo.income) : '—'}</td><td class="text-right text-red-700">${mo.expense ? m(mo.expense) : '—'}</td><td class="text-right ${mo.net < 0 ? 'text-red-600' : 'text-slate-700'}">${mo.income || mo.expense ? m(mo.net) : '—'}</td><td class="text-right pl-2 whitespace-nowrap">${d}</td></tr>`;
+        }).join('');
+        const t = r.totals;
+        return `
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                ${this.kpi('Income', `₱${this.compactMoney(t.income)}`, this.deltaHtml(t.income, r.prevTotals.income, vs, false))}
+                ${this.kpi('Expenses', `₱${this.compactMoney(t.expense)}`, this.deltaHtml(t.expense, r.prevTotals.expense, vs, true))}
+                ${this.kpi('Net', `₱${this.compactMoney(t.net)}`, this.deltaHtml(t.net, r.prevTotals.net, vs, false))}
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-xs">
+                <thead><tr class="text-[10px] uppercase tracking-wider text-slate-400 text-right"><th class="text-left py-1.5">Month</th><th>Income</th><th>Expense</th><th>Net</th><th class="pl-2">vs ${vs}</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot><tr class="font-bold border-t border-slate-200"><td class="py-2">Total</td><td class="text-right text-green-700">${m(t.income)}</td><td class="text-right text-red-700">${m(t.expense)}</td><td class="text-right ${t.net < 0 ? 'text-red-600' : ''}">${m(t.net)}</td><td></td></tr></tfoot>
+            </table></div>
+            ${r.hasPrev ? '' : `<p class="text-[11px] text-slate-400 mt-3">No ${vs} records yet, so there is nothing to compare with.</p>`}`;
+    },
+
+    // ---- PDF ---------------------------------------------------------------------------
+    async downloadReportPdf(btn) {
+        const model = this._lastReport;
+        if (!model?.hasData) { alert('There is nothing to export for this period.'); return; }
+        const orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        try {
+            const JsPDF = await loadJsPDF();
+            const spec = this.reportMode === 'month' ? this.monthPdfSpec(model) : this.yearPdfSpec(model);
+            this.drawPdf(new JsPDF({ unit: 'pt', format: 'a4' }), spec).save(spec.file);
+        } catch (err) {
+            alert(err.message || 'Could not create the PDF.');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = orig;
+        }
+    },
+
+    pdfMoney(n) {
+        return `${n < 0 ? '-' : ''}PHP ${this.formatMoney(Math.abs(n))}`;
+    },
+
+    monthPdfSpec(r) {
+        const pct = (c, p) => { const v = this.pctChange(c, p); return v === null ? '-' : `${v > 0 ? '+' : ''}${v.toFixed(0)}%`; };
+        return {
+            file: `report-${r.key}.pdf`, title: `Monthly report - ${r.label}`, subtitle: `Compared with ${r.prevLabel}`,
+            kpis: [['Income', this.pdfMoney(r.totals.income)], ['Expenses', this.pdfMoney(r.totals.expense)], ['Net', this.pdfMoney(r.totals.net)], ['Savings rate', r.savingsRate === null ? '-' : `${r.savingsRate.toFixed(0)}%`]],
+            sections: [
+                { heading: 'Spending by group', columns: ['Group', 'Amount', 'Share', `vs ${r.prevLabel}`], widths: [0.4, 0.25, 0.15, 0.2], rows: r.categories.map(c => [c.name, this.pdfMoney(c.amount), `${c.share.toFixed(0)}%`, pct(c.amount, c.prev)]) },
+                { heading: 'Largest expenses', columns: ['Date', 'Description', 'Amount'], widths: [0.2, 0.55, 0.25], rows: r.biggest.map(b => [b.date, `${b.description || b.group}`, this.pdfMoney(b.amount)]) }
+            ]
+        };
+    },
+
+    yearPdfSpec(r) {
+        const vs = r.year - 1;
+        const pct = (c, p) => { const v = this.pctChange(c, p); return v === null ? '-' : `${v > 0 ? '+' : ''}${v.toFixed(0)}%`; };
+        return {
+            file: `report-${r.year}.pdf`, title: `Yearly report - ${r.year}`, subtitle: `Compared with ${vs}`,
+            kpis: [['Income', this.pdfMoney(r.totals.income)], ['Expenses', this.pdfMoney(r.totals.expense)], ['Net', this.pdfMoney(r.totals.net)], [`Expenses vs ${vs}`, pct(r.totals.expense, r.prevTotals.expense)]],
+            sections: [{
+                heading: 'Month by month', columns: ['Month', 'Income', 'Expense', 'Net', `Exp. vs ${vs}`], widths: [0.15, 0.24, 0.24, 0.24, 0.13],
+                rows: [...r.months.map(m => [m.name, this.pdfMoney(m.income), this.pdfMoney(m.expense), this.pdfMoney(m.net), pct(m.expense, m.prevExpense)]),
+                    ['Total', this.pdfMoney(r.totals.income), this.pdfMoney(r.totals.expense), this.pdfMoney(r.totals.net), pct(r.totals.expense, r.prevTotals.expense)]]
+            }]
+        };
+    },
+
+    // Plain, dependable layout: title, KPI line, then tables with a repeating header
+    drawPdf(doc, spec) {
+        const M = 40, W = 595 - M * 2, PAGE_BOTTOM = 800;
+        let y = 52;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(15, 23, 42);
+        doc.text(spec.title, M, y); y += 18;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(100, 116, 139);
+        doc.text(`${spec.subtitle}  |  Generated ${this.manilaToday()}`, M, y); y += 22;
+
+        const bw = W / spec.kpis.length;
+        spec.kpis.forEach(([label, value], i) => {
+            const x = M + i * bw;
+            doc.setDrawColor(226, 232, 240); doc.roundedRect(x, y, bw - 8, 44, 6, 6);
+            doc.setFontSize(8); doc.setTextColor(100, 116, 139); doc.text(label.toUpperCase(), x + 8, y + 15);
+            doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.setTextColor(15, 23, 42); doc.text(String(value), x + 8, y + 33);
+            doc.setFont('helvetica', 'normal');
+        });
+        y += 66;
+
+        spec.sections.forEach(sec => {
+            if (!sec.rows.length) return;
+            const drawHead = () => {
+                doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
+                doc.setFillColor(241, 245, 249); doc.rect(M, y - 11, W, 16, 'F');
+                let x = M;
+                sec.columns.forEach((c, i) => { const w = sec.widths[i] * W; i === 0 || sec.columns[0] === 'Date' && i === 1 ? doc.text(c, x + 4, y) : doc.text(c, x + w - 4, y, { align: 'right' }); x += w; });
+                y += 16; doc.setFont('helvetica', 'normal');
+            };
+            if (y > PAGE_BOTTOM - 60) { doc.addPage(); y = 52; }
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(15, 23, 42); doc.text(sec.heading, M, y); y += 18;
+            drawHead();
+            sec.rows.forEach(row => {
+                if (y > PAGE_BOTTOM) { doc.addPage(); y = 52; drawHead(); }
+                doc.setFontSize(9); doc.setTextColor(30, 41, 59);
+                let x = M;
+                row.forEach((cell, i) => {
+                    const w = sec.widths[i] * W;
+                    const left = i === 0 || (sec.columns[0] === 'Date' && i === 1);
+                    const txt = doc.splitTextToSize(String(cell), w - 8)[0];
+                    left ? doc.text(txt, x + 4, y) : doc.text(txt, x + w - 4, y, { align: 'right' });
+                    x += w;
+                });
+                doc.setDrawColor(241, 245, 249); doc.line(M, y + 5, M + W, y + 5);
+                y += 16;
+            });
+            y += 14;
+        });
+        return doc;
+    }
+};

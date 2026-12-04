@@ -122,9 +122,8 @@ export const FinanceForm = {
         // No confirm dialog: deleting is reversible through the Undo toast
         const tx = this.findRawRecord(id);
         const btn = document.getElementById('financeDeleteBtn');
-        const origHtml = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-        btn.disabled = true;
+        const origHtml = btn?.innerHTML;
+        if (btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; btn.disabled = true; }
 
         try {
             const data = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'delete_finance_record', recordId: id });
@@ -146,8 +145,7 @@ export const FinanceForm = {
         } catch (err) {
             alert("Network error while deleting record.");
         } finally {
-            btn.innerHTML = origHtml;
-            btn.disabled = false;
+            if (btn) { btn.innerHTML = origHtml; btn.disabled = false; }
         }
     },
 

@@ -275,6 +275,16 @@ export const FinanceUI = {
     // Friendly empty state: a brand-new ledger vs. a date range with nothing in it
     buildEmptyState() {
         const total = (this.rawData.transactions || []).length + (this.rawData.teachingHours || []).length;
+        if (total > 0 && this.filtersActive?.()) {
+            return `<div class="text-center py-12 px-4">
+                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-2xl"><i class="fas fa-magnifying-glass"></i></div>
+                <p class="font-bold text-slate-700">No matches</p>
+                <p class="text-sm text-slate-400 mt-1">Nothing fits this search in the selected dates.</p>
+                <div class="mt-5 flex flex-wrap justify-center gap-2">
+                    <button type="button" onclick="FinanceManager.clearSearchFilters()" class="px-4 py-2 rounded-full text-sm font-bold bg-blue-600 text-white shadow-sm"><i class="fas fa-xmark mr-1.5"></i>Clear search &amp; filters</button>
+                    <button type="button" onclick="FinanceManager.clearFilter()" class="px-4 py-2 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-700"><i class="fas fa-calendar-xmark mr-1.5"></i>Show all dates</button>
+                </div></div>`;
+        }
         const btn = (cls, onclick, icon, label) => `<button type="button" onclick="${onclick}" class="px-4 py-2 rounded-full text-sm font-bold ${cls}"><i class="fas ${icon} mr-1.5"></i>${label}</button>`;
         if (total === 0) {
             return `<div class="text-center py-12 px-4">
@@ -477,7 +487,7 @@ export const FinanceUI = {
                 ` : '';
 
         return `
-                <tr class="border-b border-gray-50 hover:bg-blue-50/50 transition relative select-none ${r.rawId ? 'cursor-pointer' : ''}" ${rowEvents}>
+                <tr class="border-b border-gray-50 hover:bg-blue-50/50 transition relative select-none ${r.rawId ? 'cursor-pointer' : ''}" ${r.rawId ? `data-rid="${r.rawId}" data-ext="${r.isExternal ? 1 : 0}"` : ''} ${rowEvents}>
                     ${showDate ? `<td class="px-3 py-2 whitespace-nowrap text-[11px] text-gray-500 align-top pt-3 w-20">${r.date}</td>` : ''}
                     <td class="px-3 py-2 align-top pt-2.5">
                         <span class="font-semibold text-gray-700 block text-sm leading-tight">${r.desc}</span>

@@ -22,14 +22,15 @@ export const FinanceCharts = {
 
         document.body.insertAdjacentHTML('beforeend', `
             <div id="financeChartsModal" class="hidden fixed inset-0 z-[120] bg-white flex flex-col viz-root" role="dialog" aria-modal="true" aria-label="Charts">
-                <div class="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-slate-100" style="padding-top:max(0.75rem, env(safe-area-inset-top))">
-                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-column text-violet-500"></i> Charts</h2>
-                    <div id="finInsightsTabs" role="tablist" class="flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
-                        <button type="button" role="tab" data-tab="spending" class="px-3 py-1.5 rounded-[10px] transition">Spending</button>
-                        <button type="button" role="tab" data-tab="trend" class="px-3 py-1.5 rounded-[10px] transition">Trend</button>
-                        <button type="button" role="tab" data-tab="budgets" class="px-3 py-1.5 rounded-[10px] transition">Budgets</button>
-                    </div>
+                <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 sm:px-6 py-3 border-b border-slate-100" style="padding-top:max(0.75rem, env(safe-area-inset-top))">
+                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-column text-violet-500"></i> Charts &amp; reports</h2>
                     <button type="button" id="finChartsCloseBtn" class="text-slate-400 hover:text-slate-700 w-9 h-9 flex items-center justify-center" aria-label="Close charts"><i class="fas fa-times text-lg"></i></button>
+                    <div id="finInsightsTabs" role="tablist" class="order-3 w-full flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
+                        <button type="button" role="tab" data-tab="spending" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Spending</button>
+                        <button type="button" role="tab" data-tab="trend" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Trend</button>
+                        <button type="button" role="tab" data-tab="budgets" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Budgets</button>
+                        <button type="button" role="tab" data-tab="reports" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Reports</button>
+                    </div>
                 </div>
                 <div class="flex-1 overflow-y-auto custom-scrollbar px-3 sm:px-6 py-4" style="padding-bottom:max(1rem, env(safe-area-inset-bottom))">
                     <div id="finInsightsBody" class="max-w-3xl mx-auto"></div>
@@ -140,7 +141,7 @@ export const FinanceCharts = {
         document.querySelectorAll('#finInsightsTabs button').forEach(btn => {
             const on = btn.dataset.tab === this.insightsTab;
             btn.setAttribute('aria-selected', on ? 'true' : 'false');
-            btn.className = `px-3 py-1.5 rounded-[10px] transition ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
+            btn.className = `flex-1 px-2 py-1.5 rounded-[10px] transition ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
         });
 
         const projects = this.rawData.projects || [];
@@ -150,6 +151,7 @@ export const FinanceCharts = {
 
         if (this.insightsTab === 'trend') this.renderTrend(body);
         else if (this.insightsTab === 'budgets') this.renderBudgets(body);
+        else if (this.insightsTab === 'reports') this.renderReports(body);
         else this.renderSpending(body, rangeRows);
 
         this.bindTips(body);

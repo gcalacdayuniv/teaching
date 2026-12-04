@@ -464,3 +464,6 @@ body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !i
 }
 .prof-field:disabled { color: #334155; -webkit-text-fill-color: #334155; opacity: 1; }
 .prof-field:not(:disabled) { background: #fff; border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
+
+/* Record rows: vertical scroll stays native, horizontal drag is the swipe gesture */
+tr[data-rid] { touch-action: pan-y; }
