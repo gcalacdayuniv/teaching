@@ -123,6 +123,9 @@ export const FinanceViews = {
             <div class="relative">
                 <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-9 h-9 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl shadow-sm flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
                 <div id="finMoreMenu" role="menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-30">
+                    ${makeItem('fa-rotate-left', 'text-slate-500', 'Undo', 'data-more="undo" disabled')}
+                    ${makeItem('fa-rotate-right', 'text-slate-500', 'Redo', 'data-more="redo" disabled')}
+                    <div class="my-1 border-t border-slate-100"></div>
                     ${makeItem('fa-folder-plus', 'text-indigo-500', 'New project', 'data-more="project"')}
                     ${makeItem('fa-rotate', 'text-amber-500', 'Recurring', 'data-more="recurring"')}
                     ${makeItem('fa-file-import', 'text-green-600', 'Import CSV / Excel', 'data-more="import"')}
@@ -155,6 +158,7 @@ export const FinanceViews = {
             e.stopPropagation();
             const open = menu.classList.toggle('hidden') === false;
             btn.setAttribute('aria-expanded', String(open));
+            if (open) this.refreshHistoryMenu?.();
         });
         document.addEventListener('click', close);
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
@@ -163,7 +167,9 @@ export const FinanceViews = {
             if (!it) return;
             close();
             const a = it.dataset.more;
-            if (a === 'project') this.openNewProjectModal();
+            if (a === 'undo') this.undoLast();
+            else if (a === 'redo') this.redoLast();
+            else if (a === 'project') this.openNewProjectModal();
             else if (a === 'recurring') this.openRecurringModal();
             else if (a === 'import') this.openImportModal();
             else this.exportLedger(a);

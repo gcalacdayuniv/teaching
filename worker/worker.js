@@ -485,6 +485,7 @@ export default {
             WHERE Transaction_ID = ? AND User_ID = ?
           `);
 
+          const createdIds = [];
           const batchList = body.records.map(record => {
             if (record.id) {
                 return updateStmt.bind(
@@ -495,6 +496,7 @@ export default {
                 );
             } else {
                 const transId = crypto.randomUUID();
+                createdIds.push(transId);
                 return insertStmt.bind(
                   transId, userId, record.date, record.type, record.group, 
                   record.subGroup1 || null, record.subGroup2 || null, record.subGroup3 || null, record.subGroup4 || null, record.subGroup5 || null, 
@@ -504,7 +506,7 @@ export default {
           });
 
           await env.DB.batch(batchList);
-          return new Response(JSON.stringify({ status: "success", count: batchList.length }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          return new Response(JSON.stringify({ status: "success", count: batchList.length, createdIds }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         if (body.action === 'delete_finance_record') {

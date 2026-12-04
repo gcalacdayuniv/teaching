@@ -8,6 +8,9 @@ import { FinanceExport } from './finance-export.js';
 import { FinanceCharts } from './finance-charts.js';
 import { FinanceBudgets } from './finance-budgets.js';
 import { FinanceViews } from './finance-views.js';
+import { FinanceHistory } from './finance-history.js';
+import { FinanceTemplates } from './finance-templates.js';
+import { FinanceUpcoming } from './finance-upcoming.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -29,6 +32,9 @@ export const FinanceManager = {
     ...FinanceCharts,
     ...FinanceBudgets,
     ...FinanceViews,
+    ...FinanceHistory,
+    ...FinanceTemplates,
+    ...FinanceUpcoming,
 
     init() {
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
@@ -40,9 +46,13 @@ export const FinanceManager = {
         this.initImport();
         this.initRecurring();
         this.initExport();
+        this.initUpcoming();
         this.initViews();
         this.initInsights();
         this.initToolbar();
+        this.initHistory();
+        this.initTemplates();
+        this.renderSkeleton();
         document.getElementById('financeSubmitBtn')?.addEventListener('click', () => this.expandInvalidEntries(), true);
     },
 
@@ -97,12 +107,16 @@ export const FinanceManager = {
 
                 // Render local data instantly
                 this.applyFilter();
+                this.loadUpcoming();
 
                 // Fire the external fetch in the background
                 this.loadExternalDatabases();
+            } else {
+                this.renderLoadError();
             }
         } catch (err) {
             console.error("Failed to load finance data:", err);
+            this.renderLoadError();
         }
     },
 

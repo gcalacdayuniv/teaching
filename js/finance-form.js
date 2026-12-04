@@ -113,33 +113,14 @@ export const FinanceForm = {
 
     // Opens Log Transaction pre-filled from an existing record, dated today, saved as a NEW record
     duplicateRecord(id) {
-        const tx = this.rawData.transactions.find(t => (t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id) == id);
+        const tx = this.findRawRecord(id);
         if (!tx) return;
-
-        const p = this.rawData.projects.find(x => x.Project_ID == tx.Project_ID);
-        this.openRecordForm(tx.Project_ID || null, p ? p.Name : null, tx.Main_Group || null);
-        document.getElementById('recordModalTitleText').innerText = 'Duplicate Transaction';
-
-        const set = (k, v) => { const el = document.getElementById(`${k}_0`); if (el) el.value = v ?? ''; };
-        set('finDate', this.manilaToday());
-        set('finType', tx.Type || 'Expense');
-        set('finAmt', tx.Amount || '');
-        set('finDesc', tx.Description || '');
-        set('finGroup', tx.Main_Group || '');
-        set('finProject', p ? p.Name : '');
-        for (let lvl = 1; lvl <= 5; lvl++) {
-            const v = tx[`Sub_Group_${lvl}`];
-            if (!v) continue;
-            if (lvl > 1) this.showNextSubgroup(0, lvl);
-            set(`finSubGroup${lvl}`, v);
-        }
-        // Fire the summary refresh for the collapsible header
-        document.getElementById('fin-entry-0')?.dispatchEvent(new Event('input'));
+        this.openRecordFromTemplate(this.templateFromRecord(tx), 'Duplicate Transaction');
     },
 
     async deleteRecord(id) {
-        if (!confirm("Are you sure you want to delete this transaction?")) return;
-        
+        // No confirm dialog: deleting is reversible through the Undo toast
+        const tx = this.findRawRecord(id);
         const btn = document.getElementById('financeDeleteBtn');
         const origHtml = btn.innerHTML;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
@@ -149,6 +130,15 @@ export const FinanceForm = {
             const data = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'delete_finance_record', recordId: id });
             if (data.status === 'success') {
                 this.closeRecordForm();
+                if (tx) {
+                    const payload = this.recordToPayload(tx);
+                    let currentId = id;
+                    this.pushHistory({
+                        label: `delete "${(tx.Description || tx.Main_Group || 'record').slice(0, 24)}"`,
+                        undo: async () => { currentId = (await this.saveRecordsApi([payload]))[0]; },
+                        redo: async () => { await this.deleteRecordApi(currentId); }
+                    }, 'Transaction deleted');
+                }
                 this.refreshLedger();
             } else {
                 alert("Error deleting record: " + data.message);
@@ -479,11 +469,35 @@ export const FinanceForm = {
             return;
         }
 
+        // Remember what each edited record looked like before this save, for undo
+        const edits = records.filter(r => r.id).map(r => {
+            const before = this.findRawRecord(r.id);
+            return before ? { id: r.id, oldP: this.recordToPayload(before), newP: { ...r } } : null;
+        }).filter(Boolean);
+        const addedPayloads = records.filter(r => !r.id).map(r => ({ ...r, id: null }));
+
         try {
             const data = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'add_finance_records', records });
 
             if (data.status === 'success') {
                 this.closeRecordForm();
+                let addedIds = data.createdIds || [];
+                if (addedIds.length === addedPayloads.length) {
+                    const n = records.length;
+                    const first = records[0];
+                    const what = n === 1 ? `${first.id ? 'edit' : 'add'} "${(first.description || '').slice(0, 24)}"` : `${n} records`;
+                    this.pushHistory({
+                        label: what,
+                        undo: async () => {
+                            for (const id of addedIds) await this.deleteRecordApi(id);
+                            if (edits.length) await this.saveRecordsApi(edits.map(e => ({ ...e.oldP, id: e.id })));
+                        },
+                        redo: async () => {
+                            if (addedPayloads.length) addedIds = await this.saveRecordsApi(addedPayloads);
+                            if (edits.length) await this.saveRecordsApi(edits.map(e => e.newP));
+                        }
+                    }, n === 1 ? (first.id ? 'Transaction updated' : 'Transaction saved') : `${n} records saved`);
+                }
                 this.refreshLedger();
             } else {
                 alert("Error saving records: " + data.message);

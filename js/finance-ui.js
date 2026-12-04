@@ -250,7 +250,50 @@ export const FinanceUI = {
             });
         }
 
-        document.getElementById('financeGroupsContainer').innerHTML = html || `<p class="text-center text-gray-400 text-sm italic mt-8">No records match this date range.</p>`;
+        document.getElementById('financeGroupsContainer').innerHTML = html || this.buildEmptyState();
+    },
+
+    // Shimmering placeholder cards while the first load is in flight
+    renderSkeleton() {
+        const card = `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-center gap-3 animate-pulse" aria-hidden="true">
+            <div class="w-10 h-10 rounded-full bg-slate-200"></div>
+            <div class="flex-1 space-y-2"><div class="h-3.5 w-2/5 rounded bg-slate-200"></div><div class="h-2.5 w-1/4 rounded bg-slate-100"></div></div>
+            <div class="h-4 w-20 rounded bg-slate-200"></div></div>`;
+        const c = document.getElementById('financeGroupsContainer');
+        if (c) c.innerHTML = `<div role="status" aria-label="Loading records" class="space-y-3">${card.repeat(4)}</div>`;
+    },
+
+    renderLoadError() {
+        const c = document.getElementById('financeGroupsContainer');
+        if (c) c.innerHTML = `<div class="text-center py-12 px-4">
+            <div class="w-14 h-14 mx-auto mb-3 rounded-full bg-red-50 text-red-500 flex items-center justify-center text-xl"><i class="fas fa-triangle-exclamation"></i></div>
+            <p class="font-bold text-slate-700">Couldn't load your ledger</p>
+            <p class="text-sm text-slate-400 mt-1">Check your connection and try again.</p>
+            <button type="button" onclick="FinanceManager.renderSkeleton(); FinanceManager.refreshLedger()" class="mt-4 px-5 py-2 rounded-full bg-blue-600 text-white text-sm font-bold"><i class="fas fa-rotate-right mr-1.5"></i>Retry</button></div>`;
+    },
+
+    // Friendly empty state: a brand-new ledger vs. a date range with nothing in it
+    buildEmptyState() {
+        const total = (this.rawData.transactions || []).length + (this.rawData.teachingHours || []).length;
+        const btn = (cls, onclick, icon, label) => `<button type="button" onclick="${onclick}" class="px-4 py-2 rounded-full text-sm font-bold ${cls}"><i class="fas ${icon} mr-1.5"></i>${label}</button>`;
+        if (total === 0) {
+            return `<div class="text-center py-12 px-4">
+                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center text-2xl"><i class="fas fa-wallet"></i></div>
+                <p class="font-bold text-slate-700 text-lg">Start your ledger</p>
+                <p class="text-sm text-slate-400 mt-1">Log your first income or expense, or bring in a spreadsheet.</p>
+                <div class="mt-5 flex flex-wrap justify-center gap-2">
+                    ${btn('bg-blue-600 text-white shadow-sm', 'FinanceManager.openRecordForm()', 'fa-plus', 'Log transaction')}
+                    ${btn('bg-white border border-slate-200 text-slate-700', "document.getElementById('finMoreBtn')?.click()", 'fa-file-import', 'Import file')}
+                </div></div>`;
+        }
+        return `<div class="text-center py-12 px-4">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-2xl"><i class="fas fa-magnifying-glass"></i></div>
+            <p class="font-bold text-slate-700">Nothing in this date range</p>
+            <p class="text-sm text-slate-400 mt-1">Pick other dates, or add a record for this period.</p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+                ${btn('bg-white border border-slate-200 text-slate-700', 'FinanceManager.clearFilter()', 'fa-calendar-xmark', 'Show all dates')}
+                ${btn('bg-blue-600 text-white shadow-sm', 'FinanceManager.openRecordForm()', 'fa-plus', 'Log transaction')}
+            </div></div>`;
     },
 
     insertIntoTree(root, record, projects) {
