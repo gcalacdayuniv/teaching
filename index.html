@@ -62,10 +62,16 @@
                     </span>
                     <h1 class="text-base font-bold tracking-tight truncate" id="appTitle">My Finances</h1>
                 </div>
-                <button onclick="window.toggleAccountMenu()" class="flex items-center gap-2 hover:bg-slate-100 pl-3 pr-1.5 py-1 rounded-full transition focus:outline-none min-w-0 shrink-0">
-                    <span id="navUserName" class="nav-user-name font-medium text-sm text-slate-600 truncate">User</span>
-                    <img id="navAvatar" src="" class="w-8 h-8 rounded-full ring-2 ring-white shadow-sm object-cover bg-white shrink-0">
-                </button>
+                <div class="flex items-center gap-1 min-w-0 shrink-0">
+                    <button type="button" id="finBellBtn" aria-label="Notifications" aria-expanded="false" class="relative w-9 h-9 rounded-full text-slate-500 hover:bg-slate-100 flex items-center justify-center focus:outline-none shrink-0">
+                        <i class="fas fa-bell text-base"></i>
+                        <span id="finBellBadge" class="hidden absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold items-center justify-center ring-2 ring-white"></span>
+                    </button>
+                    <button onclick="window.toggleAccountMenu()" class="flex items-center gap-2 hover:bg-slate-100 pl-3 pr-1.5 py-1 rounded-full transition focus:outline-none min-w-0 shrink-0">
+                        <span id="navUserName" class="nav-user-name font-medium text-sm text-slate-600 truncate">User</span>
+                        <img id="navAvatar" src="" class="w-8 h-8 rounded-full ring-2 ring-white shadow-sm object-cover bg-white shrink-0">
+                    </button>
+                </div>
             </div>
         </header>
 

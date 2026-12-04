@@ -27,39 +27,50 @@ const addDays = (iso, n) => {
 export const FinanceUpcoming = {
     upcomingRules: null,
 
+    // The bell in the header holds recurring entries that wait for a decision (Post / Skip)
+    // plus what is coming in the next WINDOW_DAYS days.
     initUpcoming() {
-        if (document.getElementById('finUpcoming')) return;
-        document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
-            <section id="finUpcoming" class="hidden shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <button type="button" id="finUpcomingHead" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left" aria-expanded="true">
-                    <span class="flex items-center gap-2 min-w-0"><i class="fas fa-calendar-check text-amber-500"></i><span class="font-bold text-sm text-slate-800">Upcoming</span><span id="finUpcomingSub" class="text-[11px] text-slate-400 truncate"></span></span>
-                    <i id="finUpcomingChevron" class="fas fa-chevron-down text-[10px] text-slate-400 transition-transform"></i>
-                </button>
-                <div id="finUpcomingBody" class="px-3 pb-3"></div>
-            </section>`);
-        document.getElementById('finUpcomingBody').addEventListener('click', (e) => {
-            const b = e.target.closest('button[data-post-now]');
-            if (b) return this.postRecurringNow(b.dataset.postNow, b);
+        if (document.getElementById('finBellPanel')) return;
+        document.body.insertAdjacentHTML('beforeend', `
+            <div id="finBellPanel" role="dialog" aria-label="Notifications" class="hidden fixed z-[60] right-2 left-2 sm:left-auto sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden flex-col">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0">
+                    <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2"><i class="fas fa-bell text-amber-500"></i>Notifications</h3>
+                    <button type="button" id="finBellClose" class="text-slate-400 hover:text-slate-700 w-7 h-7" aria-label="Close"><i class="fas fa-times"></i></button>
+                </div>
+                <div id="finBellBody" class="overflow-y-auto px-4 py-2 custom-scrollbar"></div>
+            </div>`);
+        const panel = document.getElementById('finBellPanel');
+        document.getElementById('finBellBtn')?.addEventListener('click', (e) => { e.stopPropagation(); this.toggleBell(); });
+        document.getElementById('finBellClose').addEventListener('click', () => this.toggleBell(false));
+        document.addEventListener('click', (e) => { if (!panel.classList.contains('hidden') && !e.target.closest('#finBellPanel, #finBellBtn')) this.toggleBell(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.toggleBell(false); });
+        panel.addEventListener('click', (e) => {
+            const p = e.target.closest('button[data-post-now]');
+            if (p) return this.postRecurringNow(p.dataset.postNow, p);
             const k = e.target.closest('button[data-skip]');
             if (k) this.skipRecurring(k.dataset.skip, k);
         });
-        document.getElementById('finUpcomingHead').addEventListener('click', () => this.setUpcomingOpen(document.getElementById('finUpcomingBody').classList.contains('hidden')));
-        this.setUpcomingOpen(this.upcomingOpenPref(), false);
+        this.renderUpcoming();
+        this.loadUpcoming();
     },
 
-    upcomingOpenPref() {
-        try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch (e) { return true; }
+    toggleBell(force) {
+        const panel = document.getElementById('finBellPanel');
+        const btn = document.getElementById('finBellBtn');
+        if (!panel) return;
+        const open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+        if (open) {
+            const hb = document.querySelector('.app-header')?.getBoundingClientRect().bottom || 56;
+            panel.style.top = (hb + 6) + 'px';
+            panel.style.maxHeight = `calc(100vh - ${hb + 6}px - 76px)`;
+            this.renderUpcoming();
+        }
+        panel.classList.toggle('hidden', !open);
+        panel.classList.toggle('flex', open);
+        btn?.setAttribute('aria-expanded', String(open));
     },
 
-    setUpcomingOpen(open, save = true) {
-        document.getElementById('finUpcomingBody')?.classList.toggle('hidden', !open);
-        document.getElementById('finUpcomingHead')?.setAttribute('aria-expanded', String(open));
-        const c = document.getElementById('finUpcomingChevron');
-        if (c) c.style.transform = open ? '' : 'rotate(-90deg)';
-        if (save) { try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch (e) { /* ignore */ } }
-    },
-
-    // Pay a bill early: books the next occurrence today and moves the rule on to the following date
+    // Pay a bill early or on time: books the next occurrence and moves the rule to its next date
     async postRecurringNow(id, btn) {
         if (btn) { btn.disabled = true; btn.textContent = 'Posting…'; }
         try {
@@ -68,7 +79,7 @@ export const FinanceUpcoming = {
             await this.refreshLedger();
             this.showToast('Posted. The rule moves to its next date.', null);
         } catch (err) {
-            if (btn) { btn.disabled = false; btn.textContent = 'Post now'; }
+            if (btn) { btn.disabled = false; btn.textContent = 'Post'; }
             alert(err.message || 'Could not post it.');
         }
     },
@@ -96,7 +107,8 @@ export const FinanceUpcoming = {
         this.renderUpcoming();
     },
 
-    // Occurrences in the next WINDOW_DAYS days (today included) for every active rule
+    // Occurrences up to WINDOW_DAYS ahead for every active rule. The pending one (the rule's next
+    // occurrence) stays listed after its date passes, until it is posted or skipped.
     computeUpcoming(rules, today) {
         const horizon = addDays(today, WINDOW_DAYS);
         const out = [];
@@ -107,7 +119,6 @@ export const FinanceUpcoming = {
                 const date = recurringDate(r.Start_Date, r.Frequency, k);
                 if (r.End_Date && date > r.End_Date) break;
                 if (date > horizon) break;
-                // The pending occurrence stays listed after its date passes until it is posted or skipped
                 if (date >= today || k === first) out.push({ date, rule: r, pending: k === first });
             }
         }
@@ -115,43 +126,51 @@ export const FinanceUpcoming = {
     },
 
     dueLabel(date, today) {
-        if (date < today) return 'Due ' + new Date(Date.UTC(...date.split('-').map((v, i) => i === 1 ? v - 1 : +v))).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        const [y, m, d] = date.split('-').map(Number);
+        const short = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        if (date < today) return 'Due ' + short;
         if (date === today) return 'Today';
         if (date === addDays(today, 1)) return 'Tomorrow';
-        const [y, m, d] = date.split('-').map(Number);
         return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
     },
 
-    renderUpcoming() {
-        const card = document.getElementById('finUpcoming');
-        const body = document.getElementById('finUpcomingBody');
-        if (!card || !body || !this.upcomingRules) return;
-        card.classList.toggle('hidden', this.upcomingRules.length === 0);
-        if (!this.upcomingRules.length) return;
-
-        const today = this.manilaToday();
-        const items = this.computeUpcoming(this.upcomingRules, today);
-        const out = items.filter(i => i.rule.Type !== 'Income').reduce((a, i) => a + Number(i.rule.Amount), 0);
-        const overdue = items.filter(i => i.date <= today && i.pending).length;
-        if (overdue) this.setUpcomingOpen(true, false);
-        document.getElementById('finUpcomingSub').textContent = overdue ? `${overdue} to confirm` : items.length ? `next ${WINDOW_DAYS} days · ${items.length} due · -₱${this.formatMoney(out)}` : `next ${WINDOW_DAYS} days`;
-
-        if (!items.length) {
-            body.innerHTML = `<p class="text-xs text-slate-400 py-1"><i class="fas fa-circle-check text-green-500 mr-1"></i>Nothing due in the next ${WINDOW_DAYS} days.</p>`;
-            return;
-        }
-        body.innerHTML = `<ul class="divide-y divide-slate-100">${items.map(({ date, rule: r, pending }) => {
-            const income = r.Type === 'Income';
-            const path = [r.Main_Group, r.Sub_Group_1, r.Sub_Group_2].filter(Boolean).join(' › ');
-            return `<li class="flex items-center gap-3 py-2">
-                <span class="w-20 shrink-0 text-[11px] font-bold ${date === today ? 'text-amber-600' : 'text-slate-500'}">${esc(this.dueLabel(date, today))}</span>
+    upcomingRow({ date, rule: r, pending }, today) {
+        const income = r.Type === 'Income';
+        const path = [r.Main_Group, r.Sub_Group_1, r.Sub_Group_2].filter(Boolean).join(' › ');
+        return `<li class="py-2.5">
+            <div class="flex items-center gap-3">
+                <span class="w-[72px] shrink-0 text-[11px] font-bold ${date <= today ? 'text-amber-600' : 'text-slate-500'}">${esc(this.dueLabel(date, today))}</span>
                 <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(r.Description || path)}</span><span class="block text-[11px] text-slate-400 truncate">${esc(path)}</span></span>
                 <span class="shrink-0 text-sm font-bold ${income ? 'text-green-600' : 'text-red-600'}">${income ? '+' : '-'}₱${this.formatMoney(Number(r.Amount))}</span>
-                ${pending ? `<span class="shrink-0 flex gap-1">
-                    <button type="button" data-post-now="${esc(r.Recurring_ID)}" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-blue-600 text-white hover:bg-blue-700" title="Record it${date > today ? ' today instead of waiting' : ''}">${date > today ? 'Post now' : 'Post'}</button>
-                    <button type="button" data-skip="${esc(r.Recurring_ID)}" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" title="Skip this one, nothing is recorded">Skip</button>
-                </span>` : ''}
-            </li>`;
-        }).join('')}</ul>`;
+            </div>
+            ${pending ? `<div class="flex justify-end gap-2 mt-2">
+                <button type="button" data-skip="${esc(r.Recurring_ID)}" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" title="Skip this one, nothing is recorded">Skip</button>
+                <button type="button" data-post-now="${esc(r.Recurring_ID)}" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700" title="Record it${date > today ? ' today instead of waiting' : ''}">${date > today ? 'Post now' : 'Post'}</button>
+            </div>` : ''}
+        </li>`;
+    },
+
+    renderUpcoming() {
+        const today = this.manilaToday();
+        const items = this.upcomingRules ? this.computeUpcoming(this.upcomingRules, today) : [];
+        const due = items.filter(i => i.date <= today && i.pending);
+        const soon = items.filter(i => !(i.date <= today && i.pending));
+
+        const badge = document.getElementById('finBellBadge');
+        if (badge) {
+            badge.textContent = due.length > 9 ? '9+' : due.length;
+            badge.classList.toggle('hidden', !due.length);
+            badge.classList.toggle('flex', !!due.length);
+        }
+
+        const body = document.getElementById('finBellBody');
+        if (!body) return;
+        if (!items.length) {
+            body.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center"><i class="fas fa-circle-check text-green-500 mr-1.5"></i>You're all caught up.</p>`;
+            return;
+        }
+        const section = (title, list) => list.length
+            ? `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">${title}</p><ul class="divide-y divide-slate-100">${list.map(i => this.upcomingRow(i, today)).join('')}</ul>` : '';
+        body.innerHTML = section(`To confirm · ${due.length}`, due) + section(`Coming up · next ${WINDOW_DAYS} days`, soon);
     }
 };

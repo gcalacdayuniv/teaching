@@ -14,6 +14,7 @@ import { FinanceUpcoming } from './finance-upcoming.js';
 import { FinanceSearch } from './finance-search.js';
 import { FinanceSwipe } from './finance-swipe.js';
 import { FinanceReports } from './finance-reports.js';
+import { FinanceCollapse } from './finance-collapse.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -41,6 +42,7 @@ export const FinanceManager = {
     ...FinanceSearch,
     ...FinanceSwipe,
     ...FinanceReports,
+    ...FinanceCollapse,
 
     init() {
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
@@ -60,6 +62,7 @@ export const FinanceManager = {
         this.initToolbar();
         this.initHistory();
         this.initTemplates();
+        this.initCollapse();
         this.renderSkeleton();
         document.getElementById('financeSubmitBtn')?.addEventListener('click', () => this.expandInvalidEntries(), true);
     },
@@ -270,6 +273,7 @@ export const FinanceManager = {
 
         this.renderCards(filteredTx, filteredTh, this.rawData.projects || []);
         this.updateSearchSummary();
+        this.syncCollapse();
         this.renderInsights();
     }
 };
