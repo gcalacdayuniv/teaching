@@ -18,7 +18,7 @@ export const FinanceUI = {
         const mainView = document.getElementById('main-view');
 
         const financeHtml = `
-        <div id="financePanel" class="app-view hidden flex-col w-full h-full overflow-y-auto custom-scrollbar max-w-4xl mx-auto space-y-4 pb-24">
+        <div id="financePanel" class="app-view hidden flex-col w-full max-w-4xl mx-auto space-y-4 pb-2">
 
             <div class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white p-5 shadow-md relative overflow-hidden">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>

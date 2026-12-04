@@ -9,8 +9,8 @@ export const PWA = {
 
     injectManifest() {
         const manifestData = {
-            "name": "Financial & Teaching Portal",
-            "short_name": "Finance Portal",
+            "name": "Teaching & Finance Hub",
+            "short_name": "Teach & Finance",
             "description": "Professional financial and teaching management application.",
             "start_url": "/",
             "display": "standalone",

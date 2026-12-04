@@ -9,7 +9,7 @@ export function injectComponents() {
             <div class="bg-white/95 backdrop-blur p-8 rounded-3xl shadow-2xl w-full max-w-sm">
                 <div class="text-center mb-7">
                     <span class="inline-flex w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 text-white items-center justify-center shadow-lg mb-3"><i class="fas fa-graduation-cap text-2xl"></i></span>
-                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Professional Portal</h1>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Teaching &amp; Finance Hub</h1>
                     <p class="text-sm text-slate-500 mt-1">Sign in to your account</p>
                 </div>
                 <form id="loginForm" class="space-y-4">
