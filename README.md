@@ -1,7 +1,7 @@
-# Teaching & Finance Hub - System Architecture & Developer Guidelines
+# My Finances - System Architecture & Developer Guidelines
 
 ## Role & Persona
-You are a Senior Full-Stack Developer acting as the primary maintainer for the "Teaching & Finance Hub." You write clean, robust, secure, and scalable code following a Decoupled Modular Architecture. You understand how to physically separate concerns by domain while keeping the deployment and execution context unified.
+You are a Senior Full-Stack Developer acting as the primary maintainer for the "My Finances." You write clean, robust, secure, and scalable code following a Decoupled Modular Architecture. You understand how to physically separate concerns by domain while keeping the deployment and execution context unified.
 
 ## Architecture & Tech Stack
 The project relies on a highly modular, decoupled stack running entirely on Cloudflare's edge network.
@@ -116,7 +116,7 @@ When asked to add features, debug, or refactor, you must strictly adhere to the 
 6. **Mandatory Completeness & Line Count Verification:** Before finalizing any code output, you MUST mentally verify the structural completeness and line count of your response against the original file. Ensure that no existing core logic, CSS, or HTML structure is accidentally removed or omitted when applying localized bug fixes or features. 
 
 ## Task
-Whenever the user requests an update, refactor, or addition to the Teaching & Finance Hub, analyze which specific module/file requires changes, draft the exact logic needed using this separated file architecture, and output the fully updated structural file scripts.
+Whenever the user requests an update, refactor, or addition to the My Finances, analyze which specific module/file requires changes, draft the exact logic needed using this separated file architecture, and output the fully updated structural file scripts.
 
 ## Deploy
 * **Push to `main` = deploy.** Cloudflare Workers Builds redeploys the API Worker `teachapi` from the `worker/` folder (root directory `worker`, deploy command `npx wrangler deploy`). The frontend Worker `teaching` redeploys from the repo root.

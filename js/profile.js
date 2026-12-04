@@ -5,6 +5,7 @@ export const ProfileManager = {
     pendingAvatar: "",
 
     init: () => {
+        window.ProfileManager = ProfileManager;
         window.openUpdateDetailsModal = ProfileManager.openDetailsModal;
         window.openProfilePicModal = ProfileManager.openAvatarModal;
         window.openChangePasswordModal = ProfileManager.openPasswordModal;
@@ -23,20 +24,81 @@ export const ProfileManager = {
         
         document.getElementById('modalAvatarInput')?.addEventListener('change', ProfileManager.handleImageSelection);
 
+        document.getElementById('profileInlineForm')?.addEventListener('submit', ProfileManager.saveInlineDetails);
+        document.getElementById('profileEditBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(true));
+        document.getElementById('profileCancelBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(false));
+        document.querySelectorAll('#accountMenu [data-logout]').forEach(b => b.addEventListener('click', AuthManager.logout));
+
         ProfileManager.syncUI();
     },
 
     syncUI: () => {
-        if (State.currentUser) {
-            const mAvatar = document.getElementById('menuAvatar');
-            const mName = document.getElementById('menuName');
-            const mEmail = document.getElementById('menuEmail');
-            const mContact = document.getElementById('menuContact');
-            
-            if(mAvatar) mAvatar.src = State.currentUser.avatar || '';
-            if(mName) mName.innerText = State.currentUser.name || State.currentUser.username || 'User';
-            if(mEmail) mEmail.innerText = State.currentUser.email || 'No email provided';
-            if(mContact) mContact.innerText = State.currentUser.contact || 'No contact provided';
+        const u = State.currentUser;
+        if (!u) return;
+        const $ = (id) => document.getElementById(id);
+
+        if ($('menuAvatar')) $('menuAvatar').src = u.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || 'U')}&background=1e3a8a&color=fff`;
+        if ($('menuName')) $('menuName').innerText = u.name || u.username || 'User';
+        if ($('menuUsername')) $('menuUsername').innerText = u.username ? `@${u.username}` : '';
+
+        // Quick counts from what is already loaded (shown as "-" until the data exists)
+        const fm = window.FinanceManager?.rawData;
+        if ($('menuStatTx')) $('menuStatTx').innerText = fm?.transactions ? fm.transactions.length : '-';
+        if ($('menuStatProj')) $('menuStatProj').innerText = fm?.projects ? fm.projects.length : '-';
+        if ($('menuStatDb')) $('menuStatDb').innerText = window.FinanceManager?.externalDbCount ?? '-';
+
+        ProfileManager.fillInlineFields();
+    },
+
+    fillInlineFields: () => {
+        if (document.getElementById('profName')?.disabled === false) return; // don't overwrite an edit in progress
+        const u = State.currentUser || {};
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        set('profName', u.name); set('profUser', u.username); set('profEmail', u.email); set('profContact', u.contact);
+    },
+
+    // Inline editing in the profile overlay: Edit unlocks the fields, Save posts them, Cancel restores
+    setInlineEditing: (on) => {
+        ['profName', 'profUser', 'profEmail', 'profContact'].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = !on; });
+        document.getElementById('profileEditBtn')?.classList.toggle('hidden', on);
+        document.getElementById('profileSaveBtn')?.classList.toggle('hidden', !on);
+        document.getElementById('profileCancelBtn')?.classList.toggle('hidden', !on);
+        if (on) document.getElementById('profName')?.focus(); else ProfileManager.fillInlineFields();
+    },
+
+    saveInlineDetails: async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('profileSaveBtn');
+        const original = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        btn.disabled = true;
+
+        const payload = {
+            action: 'update_details',
+            id: State.currentUser.id,
+            name: document.getElementById('profName').value.trim(),
+            username: document.getElementById('profUser').value.trim(),
+            email: document.getElementById('profEmail').value.trim(),
+            contact: document.getElementById('profContact').value.trim()
+        };
+
+        try {
+            const res = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify(payload) });
+            const data = await res.json();
+            if (data.status === 'success') {
+                Object.assign(State.currentUser, { name: payload.name, username: payload.username, email: payload.email, contact: payload.contact });
+                localStorage.setItem('teachingPortalUser', JSON.stringify(State.currentUser));
+                if (AuthManager.updateUI) AuthManager.updateUI();
+                ProfileManager.setInlineEditing(false);
+                ProfileManager.syncUI();
+            } else {
+                alert('Error updating details: ' + (data.message || 'Unknown error'));
+            }
+        } catch (err) {
+            alert('Connection error while updating details.');
+        } finally {
+            btn.innerHTML = original;
+            btn.disabled = false;
         }
     },
 

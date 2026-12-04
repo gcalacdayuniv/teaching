@@ -126,6 +126,9 @@ export const FinanceManager = {
 
             const isSuccess = importedRes.status === 'success' || importedRes.success === true;
             
+            this.externalDbCount = isSuccess && importedRes.databases ? importedRes.databases.length : 0;
+            window.ProfileManager?.syncUI?.();
+
             if (isSuccess && importedRes.databases && importedRes.databases.length > 0) {
                 console.log(`STEP 3: Found ${importedRes.databases.length} connected APIs. Beginning external fetch loop...`);
                 let externalTransactions = [];

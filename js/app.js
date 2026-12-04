@@ -59,6 +59,7 @@ function setupUI() {
             menu.classList.add('translate-x-full');
             backdrop.classList.add('hidden');
             document.body.classList.remove('profile-open');
+            window.ProfileManager?.setInlineEditing?.(false);
         }
     };
 
@@ -73,6 +74,7 @@ function setupUI() {
         }
         if (backdrop) backdrop.classList.add('hidden');
         document.body.classList.remove('profile-open');
+        window.ProfileManager?.setInlineEditing?.(false);
         
         if (fabMenu && !fabMenu.classList.contains('hidden')) {
             fabMenu.classList.add('hidden');

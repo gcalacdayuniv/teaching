@@ -444,3 +444,23 @@ body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !i
     padding: 8px 10px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
     white-space: pre-line;
 }
+
+/* Header name: hidden in portrait, shown in full in landscape / wide screens */
+.nav-user-name { display: none; }
+@media (orientation: landscape) {
+    .nav-user-name { display: inline; max-width: none; overflow: visible; text-overflow: clip; }
+}
+
+/* Profile fields: read-only look until Edit is tapped */
+.prof-field {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.75rem;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 1rem;
+    outline: none;
+}
+.prof-field:disabled { color: #334155; -webkit-text-fill-color: #334155; opacity: 1; }
+.prof-field:not(:disabled) { background: #fff; border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
