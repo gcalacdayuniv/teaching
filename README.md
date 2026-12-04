@@ -114,6 +114,11 @@ When asked to add features, debug, or refactor, you must strictly adhere to the 
 4. **Database & Security Integrity:** All new database records MUST utilize `crypto.randomUUID()` for primary keys. The backend API must NEVER require an `api_secret` from the frontend (security is handled via strict CORS origins). D1 batch operations (`env.DB.batch`) should be used for multiple insertions or batch updates/deletions.
 5. **Always Provide Full Codes:** When providing code updates or generating missing files, output the complete, unabbreviated code. Never truncate blocks using placeholders like `// ... rest of the code here`.
 6. **Mandatory Completeness & Line Count Verification:** Before finalizing any code output, you MUST mentally verify the structural completeness and line count of your response against the original file. Ensure that no existing core logic, CSS, or HTML structure is accidentally removed or omitted when applying localized bug fixes or features. 
+7. **Bottom-bar & heading clearance check (narrow, not a full audit).** Whenever a change adds or touches a screen, sheet or full-screen window, check only these three things at phone width (390 px) before pushing, and fix any failure:
+   * **Sheets:** with the window open, the bottom bar and add button are tucked away and the lowest button of the window (Save, Cancel, Done) is reachable, i.e. `elementFromPoint` at its centre returns that button. Any new element whose id ends in `Modal` gets this automatically from the `:has` rule at the end of `styles.css`; a window that does not use that naming must hide the bar the same way.
+   * **Tabs:** scrolled to the very end, the last visible control sits above the top of the bottom bar.
+   * **Headings:** the first control or heading is not hidden under the top header.
+   Do not use this as a reason to re-read or re-test unrelated files. Check just these, report a failure with the measured numbers, and add each new window to the clearance loop in `shelltest.cjs`.
 
 ## Task
 Whenever the user requests an update, refactor, or addition to the My Finances, analyze which specific module/file requires changes, draft the exact logic needed using this separated file architecture, and output the fully updated structural file scripts.
