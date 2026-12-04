@@ -7,6 +7,7 @@ import { RecordsManager } from './records-viewer.js';
 import { ProfileManager } from './profile.js';
 import { FinanceManager } from './finance.js';
 import { PWA } from './pwa.js';
+import { Updater } from './updater.js';
 
 initApp();
 
@@ -18,6 +19,7 @@ function initApp() {
         setupUI();
 
         PWA.init();
+        Updater.init();
         AuthManager.init();
         AppRouter.init();
         LoggerManager.init();
