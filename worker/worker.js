@@ -127,6 +127,7 @@ const SCHEMA_GUARDS = {
   get_recurring: ensureRecurringSchema,
   save_recurring: ensureRecurringSchema,
   delete_recurring: ensureRecurringSchema,
+  post_recurring_now: ensureRecurringSchema,
   get_budgets: ensureBudgetsSchema,
   save_budget: ensureBudgetsSchema,
   delete_budget: ensureBudgetsSchema
@@ -577,6 +578,31 @@ export default {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
           `).bind(recurringId, userId, r.type, String(r.group).trim(), ...subs, description, amount, r.projectId || null, r.frequency, r.startDate, r.endDate || null, r.startDate, active).run();
           return new Response(JSON.stringify({ status: "success", id: recurringId }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        if (body.action === 'post_recurring_now') {
+          // Book the rule's next occurrence today (paid early). It keeps the scheduled date as its
+          // Recurring_Date, so the unique index stops it being booked again when that date arrives.
+          const r = await env.DB.prepare("SELECT * FROM Recurring_Transactions WHERE Recurring_ID = ? AND User_ID = ? AND Is_Active = 1").bind(body.id, userId).first();
+          if (!r || !r.Next_Due) {
+            return new Response(JSON.stringify({ status: "error", message: "Nothing left to post for this rule." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          }
+          const n = r.Occurrence_Count || 0;
+          const due = recurringDate(r.Start_Date, r.Frequency, n);
+          const nextN = n + 1;
+          const nextDue = recurringDate(r.Start_Date, r.Frequency, nextN);
+          const finished = r.End_Date && nextDue > r.End_Date;
+          const id = crypto.randomUUID();
+          await env.DB.batch([
+            env.DB.prepare(`INSERT OR IGNORE INTO Finance_Transactions
+              (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment, Recurring_ID, Recurring_Date)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`).bind(
+              id, userId, manilaToday(), r.Type, r.Main_Group,
+              r.Sub_Group_1 || null, r.Sub_Group_2 || null, r.Sub_Group_3 || null, r.Sub_Group_4 || null, r.Sub_Group_5 || null,
+              r.Description, r.Amount, r.Project_ID || null, r.Recurring_ID, due),
+            env.DB.prepare("UPDATE Recurring_Transactions SET Occurrence_Count = ?, Next_Due = ? WHERE Recurring_ID = ? AND User_ID = ?").bind(nextN, finished ? null : nextDue, r.Recurring_ID, userId)
+          ]);
+          return new Response(JSON.stringify({ status: "success", createdId: id, nextDue: finished ? null : nextDue }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         if (body.action === 'delete_recurring') {

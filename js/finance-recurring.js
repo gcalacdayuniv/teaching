@@ -188,6 +188,7 @@ export const FinanceRecurring = {
                 <div class="text-right shrink-0">
                     <p class="font-bold text-sm ${income ? 'text-emerald-600' : 'text-rose-600'}">${income ? '+' : '-'}₱${this.formatMoney(r.Amount)}</p>
                     <div class="flex gap-1 justify-end mt-1.5">
+                        ${active && r.Next_Due && r.Next_Due > this.manilaToday() ? `<button type="button" data-act="postnow" data-id="${esc(r.Recurring_ID)}" class="h-7 px-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 text-[11px] font-bold" title="Record the next one today">Post now</button>` : ''}
                         <button type="button" data-act="toggle" data-id="${esc(r.Recurring_ID)}" class="w-7 h-7 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 text-xs" title="${active ? 'Pause' : 'Resume'}"><i class="fas ${active ? 'fa-pause' : 'fa-play'}"></i></button>
                         <button type="button" data-act="edit" data-id="${esc(r.Recurring_ID)}" class="w-7 h-7 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 text-xs" title="Edit"><i class="fas fa-pen"></i></button>
                         <button type="button" data-act="delete" data-id="${esc(r.Recurring_ID)}" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 text-xs" title="Delete"><i class="fas fa-trash"></i></button>
@@ -334,7 +335,10 @@ export const FinanceRecurring = {
         }
 
         try {
-            if (btn.dataset.act === 'toggle') {
+            if (btn.dataset.act === 'postnow') {
+                const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'post_recurring_now', id: rule.Recurring_ID });
+                if (res.status !== 'success') throw new Error(res.message || 'Could not post it.');
+            } else if (btn.dataset.act === 'toggle') {
                 const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, {
                     action: 'save_recurring',
                     rule: this.buildRulePayload(rule, { active: !rule.Is_Active })

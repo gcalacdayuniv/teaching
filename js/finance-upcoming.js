@@ -37,6 +37,10 @@ export const FinanceUpcoming = {
                 </button>
                 <div id="finUpcomingBody" class="px-3 pb-3"></div>
             </section>`);
+        document.getElementById('finUpcomingBody').addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-post-now]');
+            if (b) this.postRecurringNow(b.dataset.postNow, b);
+        });
         document.getElementById('finUpcomingHead').addEventListener('click', () => this.setUpcomingOpen(document.getElementById('finUpcomingBody').classList.contains('hidden')));
         this.setUpcomingOpen(this.upcomingOpenPref(), false);
     },
@@ -51,6 +55,20 @@ export const FinanceUpcoming = {
         const c = document.getElementById('finUpcomingChevron');
         if (c) c.style.transform = open ? '' : 'rotate(-90deg)';
         if (save) { try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch (e) { /* ignore */ } }
+    },
+
+    // Pay a bill early: books the next occurrence today and moves the rule on to the following date
+    async postRecurringNow(id, btn) {
+        if (btn) { btn.disabled = true; btn.textContent = 'Posting…'; }
+        try {
+            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'post_recurring_now', id });
+            if (res.status !== 'success') throw new Error(res.message || 'Could not post it.');
+            await this.refreshLedger();
+            this.showToast('Posted today. The next one moves to the following date.', null);
+        } catch (err) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Post now'; }
+            alert(err.message || 'Could not post it.');
+        }
     },
 
     async loadUpcoming() {
@@ -110,6 +128,7 @@ export const FinanceUpcoming = {
                 <span class="w-20 shrink-0 text-[11px] font-bold ${date === today ? 'text-amber-600' : 'text-slate-500'}">${esc(this.dueLabel(date, today))}</span>
                 <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(r.Description || path)}</span><span class="block text-[11px] text-slate-400 truncate">${esc(path)}</span></span>
                 <span class="shrink-0 text-sm font-bold ${income ? 'text-green-600' : 'text-red-600'}">${income ? '+' : '-'}₱${this.formatMoney(Number(r.Amount))}</span>
+                ${date > today && date === r.Next_Due ? `<button type="button" data-post-now="${esc(r.Recurring_ID)}" class="shrink-0 text-[11px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100" title="Record it today instead of waiting">Post now</button>` : ''}
             </li>`;
         }).join('')}</ul>`;
     }
