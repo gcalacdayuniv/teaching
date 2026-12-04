@@ -467,3 +467,14 @@ body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !i
 
 /* Record rows: vertical scroll stays native, horizontal drag is the swipe gesture */
 tr[data-rid] { touch-action: pan-y; }
+
+/* Sheets and full-screen windows sit over the whole app: tuck the bottom bar and the add button
+   away while one is open so its footer buttons can never be covered by them. */
+#bottomNavContainer { transition: transform .25s ease, opacity .2s ease; }
+body:has(.fixed.inset-0[id$="Modal"]:not(.hidden)) #bottomNavContainer,
+body:has(#financeRecordModal:not(.hidden)) #bottomNavContainer {
+    transform: translateY(120%);
+    opacity: 0;
+    pointer-events: none !important;
+}
+body:has(.fixed.inset-0[id$="Modal"]:not(.hidden)) #bottomNavContainer * { pointer-events: none !important; }
