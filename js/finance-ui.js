@@ -18,59 +18,50 @@ export const FinanceUI = {
         const mainView = document.getElementById('main-view');
 
         const financeHtml = `
-        <div id="financePanel" class="app-view hidden flex-col w-full max-w-4xl mx-auto space-y-4 pb-2">
+        <div id="financePanel" class="app-view hidden flex-col w-full max-w-4xl mx-auto space-y-2 pb-2">
 
-            <div id="finSummary" class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-4 shadow-md relative overflow-hidden">
+            <div id="finSummary" class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
-                <button type="button" id="finSummaryToggle" aria-expanded="false" class="relative w-full flex items-center justify-between gap-3 text-left">
-                    <span class="min-w-0">
-                        <span class="block text-[11px] font-medium text-slate-300 uppercase tracking-wider">Net Balance</span>
-                        <span class="block text-2xl sm:text-3xl font-extrabold tracking-tight truncate" id="finNetBalance">₱0.00</span>
-                    </span>
-                    <i id="finSummaryChevron" class="fas fa-chevron-down text-xs text-slate-300 transition-transform shrink-0"></i>
-                </button>
-                <div id="finSummaryBody" class="hidden relative">
-                    <div class="grid grid-cols-2 gap-3 mt-3">
-                        <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
-                            <p class="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5"><i class="fas fa-arrow-down"></i> Income</p>
-                            <p class="text-base sm:text-lg font-bold mt-0.5 truncate" id="finTotalIncome">₱0.00</p>
-                        </div>
-                        <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
-                            <p class="text-[10px] font-semibold text-rose-300 uppercase tracking-wider flex items-center gap-1.5"><i class="fas fa-arrow-up"></i> Expense</p>
-                            <p class="text-base sm:text-lg font-bold mt-0.5 truncate" id="finTotalExpense">₱0.00</p>
-                        </div>
-                    </div>
+                <div class="relative min-w-0">
+                    <p class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Balance</p>
+                    <p class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight truncate" id="finNetBalance">₱0.00</p>
+                </div>
+                <div class="relative shrink-0 text-right space-y-1.5">
+                    <p class="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider leading-none"><i class="fas fa-arrow-down mr-1"></i>Income</p>
+                    <p class="text-xs font-bold leading-none" id="finTotalIncome">₱0.00</p>
+                    <p class="text-[10px] font-semibold text-rose-300 uppercase tracking-wider leading-none pt-1"><i class="fas fa-arrow-up mr-1"></i>Expense</p>
+                    <p class="text-xs font-bold leading-none" id="finTotalExpense">₱0.00</p>
                 </div>
             </div>
 
-            <div class="shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-4">
+            <div class="shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-2.5">
                 <div class="flex justify-between items-center">
-                    <h3 class="font-bold text-gray-800 text-base sm:text-lg flex items-center gap-2">
+                    <h3 class="font-bold text-gray-800 text-sm sm:text-base flex items-center gap-2">
                         <i class="fas fa-book text-blue-500"></i> Ledgers & Categories
                     </h3>
                     <div class="flex gap-2">
                         <button onclick="FinanceManager.openNewProjectModal()" class="group relative bg-white border border-indigo-200 hover:border-indigo-400 text-indigo-600 hover:bg-indigo-50 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm flex items-center gap-1.5">
                             <i class="fas fa-folder-plus group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Project</span>
                         </button>
-                        <button onclick="FinanceManager.openRecordForm()" class="group relative bg-blue-600 hover:bg-blue-700 text-white px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md hover:shadow-lg flex items-center gap-1.5">
+                        <button onclick="FinanceManager.openRecordForm()" class="group relative bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all shadow-md hover:shadow-lg flex items-center gap-1.5">
                             <i class="fas fa-receipt group-hover:scale-110 transition-transform"></i> <span class="hidden sm:inline">Record</span>
                         </button>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2 mt-3">
-                    <button id="finPrevMonthBtn" class="w-9 h-9 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Previous Month" aria-label="Previous month">
+                <div class="flex items-center gap-2 mt-2">
+                    <button id="finPrevMonthBtn" class="w-8 h-8 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Previous Month" aria-label="Previous month">
                         <i class="fas fa-chevron-left"></i>
                     </button>
-                    <button type="button" id="finDateChip" aria-expanded="false" class="flex-1 min-w-0 h-9 px-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-bold text-slate-700 flex items-center justify-center gap-2" title="Change date range">
+                    <button type="button" id="finDateChip" aria-expanded="false" class="flex-1 min-w-0 h-8 px-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-bold text-slate-700 flex items-center justify-center gap-2" title="Change date range">
                         <i class="fas fa-calendar-days text-blue-500 text-xs"></i><span id="finDateChipText" class="truncate">This month</span><i id="finDateChevron" class="fas fa-chevron-down text-[10px] text-slate-400 transition-transform"></i>
                     </button>
-                    <button id="finNextMonthBtn" class="w-9 h-9 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Next Month" aria-label="Next month">
+                    <button id="finNextMonthBtn" class="w-8 h-8 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Next Month" aria-label="Next month">
                         <i class="fas fa-chevron-right"></i>
                     </button>
                 </div>
 
-                <div id="finDateRow" class="hidden items-center gap-1 sm:gap-2 w-full pt-3">
+                <div id="finDateRow" class="hidden items-center gap-1 sm:gap-2 w-full pt-2">
                     <input type="date" id="finFilterFrom" class="border p-1.5 rounded text-xs outline-none flex-1 bg-gray-50 text-gray-700 min-w-0" onchange="FinanceManager.applyFilter()">
                     <span class="text-[10px] sm:text-xs font-bold text-gray-400 text-center">to</span>
                     <input type="date" id="finFilterTo" class="border p-1.5 rounded text-xs outline-none flex-1 bg-gray-50 text-gray-700 min-w-0" onchange="FinanceManager.applyFilter()">

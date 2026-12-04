@@ -1,5 +1,3 @@
-import { loadSheetJS } from './finance-import.js';
-
 const HEADERS = ['Date', 'Type', 'Amount', 'Main Group', 'Sub Group 1', 'Sub Group 2', 'Sub Group 3', 'Sub Group 4', 'Sub Group 5', 'Description', 'Project'];
 
 // Neutralises spreadsheet formulas in text cells (=, +, -, @ at the start) so an exported
@@ -42,7 +40,6 @@ export const FinanceExport = {
                 </button>
                 <div id="finExportMenu" class="hidden absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-30 text-sm">
                     <button type="button" data-format="csv" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-file-csv text-emerald-600 w-4"></i> CSV (.csv)</button>
-                    <button type="button" data-format="xlsx" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"><i class="fas fa-file-excel text-green-700 w-4"></i> Excel (.xlsx)</button>
                 </div>
             </div>
         `);
@@ -83,19 +80,9 @@ export const FinanceExport = {
         }
 
         try {
-            if (format === 'xlsx') {
-                await loadSheetJS();
-                const ws = window.XLSX.utils.aoa_to_sheet([HEADERS, ...matrix]);
-                ws['!cols'] = [12, 9, 12, 18, 16, 16, 16, 16, 16, 32, 18].map(wch => ({ wch }));
-                const wb = window.XLSX.utils.book_new();
-                window.XLSX.utils.book_append_sheet(wb, ws, 'Ledger');
-                const out = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-                this.downloadBlob(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), this.exportFileName('xlsx'));
-            } else {
-                const csv = [HEADERS, ...matrix].map(row => row.map(csvCell).join(',')).join('\r\n');
-                // BOM so Excel opens UTF-8 (₱, accents) correctly
-                this.downloadBlob(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' }), this.exportFileName('csv'));
-            }
+            const csv = [HEADERS, ...matrix].map(row => row.map(csvCell).join(',')).join('\r\n');
+            // BOM so Excel opens UTF-8 (₱, accents) correctly
+            this.downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }), this.exportFileName('csv'));
         } catch (err) {
             alert(err.message || 'Export failed.');
         }

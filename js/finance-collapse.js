@@ -1,7 +1,7 @@
 const KEY = 'finCollapse';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Keeps the Finance screen calm: the summary, the date range and the search each sit behind a
+// Keeps the Finance screen calm: the date range and the search each sit behind a
 // tap and remember whether they were left open.
 export const FinanceCollapse = {
     _collapse: null,
@@ -37,14 +37,13 @@ export const FinanceCollapse = {
             set(this._pref(name), false);
             return set;
         };
-        wire('finSummaryToggle', 'finSummaryBody', 'summary', 'finSummaryChevron', 'block');
         wire('finDateChip', 'finDateRow', 'dates', 'finDateChevron', 'flex');
 
         // Search: an icon next to the group-order button reveals the search box
         const levelBtn = document.getElementById('finLevelBtn');
         const wrap = document.getElementById('finSearchWrap');
         if (levelBtn && wrap && !document.getElementById('finSearchToggle')) {
-            levelBtn.insertAdjacentHTML('beforebegin', `<button type="button" id="finSearchToggle" title="Search and filters" aria-label="Search and filters" aria-expanded="false" class="relative w-9 h-9 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-xl shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass"></i><span id="finSearchDot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-blue-600 ring-2 ring-white"></span></button>`);
+            levelBtn.insertAdjacentHTML('beforebegin', `<button type="button" id="finSearchToggle" title="Search and filters" aria-label="Search and filters" aria-expanded="false" class="relative w-8 h-8 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-lg shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass"></i><span id="finSearchDot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-blue-600 ring-2 ring-white"></span></button>`);
             this._setSearchOpen = (open) => {
                 wrap.style.display = open ? '' : 'none';
                 document.getElementById('finSearchToggle').setAttribute('aria-expanded', String(open));

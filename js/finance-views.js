@@ -26,9 +26,9 @@ export const FinanceViews = {
             document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
                 <div class="shrink-0 flex items-center gap-2">
                     <div id="finViewSwitch" role="tablist" aria-label="Ledger view" class="flex-1 flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
-                        ${VIEWS.map(v => `<button type="button" role="tab" data-view="${v.id}" class="flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5"><i class="fas ${v.icon}"></i><span>${v.label}</span></button>`).join('')}
+                        ${VIEWS.map(v => `<button type="button" role="tab" data-view="${v.id}" class="flex-1 px-2 py-1 rounded-[10px] transition flex items-center justify-center gap-1.5"><i class="fas ${v.icon}"></i><span>${v.label}</span></button>`).join('')}
                     </div>
-                    <button type="button" id="finLevelBtn" title="Group order settings" aria-label="Group order settings" aria-expanded="false" class="w-9 h-9 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-xl shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-sliders"></i></button>
+                    <button type="button" id="finLevelBtn" title="Group order settings" aria-label="Group order settings" aria-expanded="false" class="w-8 h-8 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-lg shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-sliders"></i></button>
                 </div>
                 <div id="finLevelPanel" class="hidden shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3"></div>
             `);
@@ -88,7 +88,7 @@ export const FinanceViews = {
         document.querySelectorAll('#finViewSwitch button').forEach(btn => {
             const on = btn.dataset.view === this.ledgerView;
             btn.setAttribute('aria-selected', on ? 'true' : 'false');
-            btn.className = `flex-1 px-2 py-1.5 rounded-[10px] transition flex items-center justify-center gap-1.5 ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
+            btn.className = `flex-1 px-2 py-1 rounded-[10px] transition flex items-center justify-center gap-1.5 ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
         });
         // Group order only applies to the grouped view
         const gear = document.getElementById('finLevelBtn');
@@ -121,35 +121,34 @@ export const FinanceViews = {
 
         bar.insertAdjacentHTML('afterbegin', `
             <div class="relative">
-                <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-9 h-9 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-xl shadow-sm flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
+                <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-8 h-8 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg shadow-sm flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
                 <div id="finMoreMenu" role="menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-30">
-                    ${makeItem('fa-rotate-left', 'text-slate-500', 'Undo', 'data-more="undo" disabled')}
-                    ${makeItem('fa-rotate-right', 'text-slate-500', 'Redo', 'data-more="redo" disabled')}
+                    ${makeItem('fa-chart-column', 'text-violet-600', 'Charts &amp; reports', 'data-more="charts"')}
                     <div class="my-1 border-t border-slate-100"></div>
                     ${makeItem('fa-folder-plus', 'text-indigo-500', 'New project', 'data-more="project"')}
                     ${makeItem('fa-rotate', 'text-amber-500', 'Recurring', 'data-more="recurring"')}
                     ${makeItem('fa-file-import', 'text-green-600', 'Import CSV / Excel', 'data-more="import"')}
                     <div class="my-1 border-t border-slate-100"></div>
                     ${makeItem('fa-file-csv', 'text-emerald-600', 'Export CSV', 'data-more="csv"')}
-                    ${makeItem('fa-file-excel', 'text-green-700', 'Export Excel', 'data-more="xlsx"')}
                 </div>
             </div>`);
 
         // Old Recurring / Import buttons: hide, the menu items forward to them
         ['finRecurringBtn', 'finImportBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
 
-        // Charts becomes a compact icon button
+        // Charts now lives in the ⋮ menu (its button stays in the DOM as the trigger)
         const charts = document.getElementById('finChartsBtn');
-        if (charts) {
-            charts.className = 'w-9 h-9 bg-white border border-slate-200 hover:border-violet-300 text-violet-600 rounded-xl shadow-sm flex items-center justify-center';
-            charts.innerHTML = '<i class="fas fa-chart-column"></i>';
-            charts.setAttribute('aria-label', 'Charts');
-            bar.insertAdjacentElement('afterbegin', charts);
-        }
+        if (charts) { charts.style.display = 'none'; bar.insertAdjacentElement('afterbegin', charts); }
+
+        // Undo / redo: two small icons in the card header, greyed out when there is nothing to do
+        const hbtn = 'w-8 h-8 bg-white border border-slate-200 text-slate-600 rounded-lg shadow-sm flex items-center justify-center disabled:opacity-35 text-sm';
+        bar.insertAdjacentHTML('afterbegin', `
+            <button type="button" id="finUndoBtn" class="${hbtn}" aria-label="Undo" title="Undo" disabled><i class="fas fa-rotate-left"></i></button>
+            <button type="button" id="finRedoBtn" class="${hbtn}" aria-label="Redo" title="Redo" disabled><i class="fas fa-rotate-right"></i></button>`);
+        document.getElementById('finUndoBtn').addEventListener('click', () => this.undoLast());
+        document.getElementById('finRedoBtn').addEventListener('click', () => this.redoLast());
         bar.classList.add('items-center');
         bar.classList.remove('hidden');
-        // Keep Charts left of the menu
-        if (charts) bar.insertBefore(charts, document.getElementById('finMoreBtn').parentElement);
 
         const menu = document.getElementById('finMoreMenu');
         const btn = document.getElementById('finMoreBtn');
@@ -167,8 +166,7 @@ export const FinanceViews = {
             if (!it) return;
             close();
             const a = it.dataset.more;
-            if (a === 'undo') this.undoLast();
-            else if (a === 'redo') this.redoLast();
+            if (a === 'charts') document.getElementById('finChartsBtn')?.click();
             else if (a === 'project') this.openNewProjectModal();
             else if (a === 'recurring') this.openRecurringModal();
             else if (a === 'import') this.openImportModal();

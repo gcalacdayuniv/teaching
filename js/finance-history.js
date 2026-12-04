@@ -115,18 +115,19 @@ export const FinanceHistory = {
         t?.classList.remove('flex');
     },
 
-    // Keeps the Undo / Redo items in the ⋮ menu in step with the stacks
+    // Keeps the header Undo / Redo icons in step with the stacks (tooltip names the action)
     refreshHistoryMenu() {
         const { undo, redo } = this.historyStack;
-        const set = (act, stack, verb) => {
-            const b = document.querySelector(`#finMoreMenu button[data-more="${act}"]`);
+        const set = (id, stack, verb) => {
+            const b = document.getElementById(id);
             if (!b) return;
             const top = stack[stack.length - 1];
             b.disabled = !top;
-            b.classList.toggle('opacity-40', !top);
-            b.querySelector('span').textContent = top ? `${verb}: ${top.label}` : verb;
+            const t = top ? `${verb}: ${top.label}` : verb;
+            b.title = t;
+            b.setAttribute('aria-label', t);
         };
-        set('undo', undo, 'Undo');
-        set('redo', redo, 'Redo');
+        set('finUndoBtn', undo, 'Undo');
+        set('finRedoBtn', redo, 'Redo');
     }
 };
