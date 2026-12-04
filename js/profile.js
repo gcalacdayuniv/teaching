@@ -27,6 +27,12 @@ export const ProfileManager = {
         document.getElementById('profileInlineForm')?.addEventListener('submit', ProfileManager.saveInlineDetails);
         document.getElementById('profileEditBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(true));
         document.getElementById('profileCancelBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(false));
+        // Photo: tapping it starts editing and opens the picker; no popup
+        document.getElementById('profAvatarBtn')?.addEventListener('click', () => {
+            ProfileManager.setInlineEditing(true, false);
+            document.getElementById('profAvatarInput')?.click();
+        });
+        document.getElementById('profAvatarInput')?.addEventListener('change', ProfileManager.inlineAvatarSelected);
         document.querySelectorAll('#accountMenu [data-logout]').forEach(b => b.addEventListener('click', AuthManager.logout));
 
         ProfileManager.syncUI();
@@ -58,12 +64,43 @@ export const ProfileManager = {
     },
 
     // Inline editing in the profile overlay: Edit unlocks the fields, Save posts them, Cancel restores
-    setInlineEditing: (on) => {
+    inlineAvatarSelected: (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const MAX = 200;
+                let w = img.width, h = img.height;
+                if (w > h) { if (w > MAX) { h *= MAX / w; w = MAX; } } else if (h > MAX) { w *= MAX / h; h = MAX; }
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                ProfileManager.pendingAvatar = canvas.toDataURL('image/jpeg', 0.6);
+                document.getElementById('menuAvatar').src = ProfileManager.pendingAvatar;
+                document.getElementById('profPassRow')?.classList.remove('hidden');
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    },
+
+    setInlineEditing: (on, focus = true) => {
         ['profName', 'profUser', 'profEmail', 'profContact'].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = !on; });
         document.getElementById('profileEditBtn')?.classList.toggle('hidden', on);
         document.getElementById('profileSaveBtn')?.classList.toggle('hidden', !on);
         document.getElementById('profileCancelBtn')?.classList.toggle('hidden', !on);
-        if (on) document.getElementById('profName')?.focus(); else ProfileManager.fillInlineFields();
+        if (on) { if (focus) document.getElementById('profName')?.focus(); }
+        else {
+            ProfileManager.pendingAvatar = '';
+            const pr = document.getElementById('profPassRow'); pr?.classList.add('hidden');
+            const pw = document.getElementById('profAvatarPass'); if (pw) pw.value = '';
+            ProfileManager.fillInlineFields();
+            const u = State.currentUser;
+            if (u && document.getElementById('menuAvatar')) document.getElementById('menuAvatar').src = u.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || 'U')}&background=1e3a8a&color=fff`;
+        }
     },
 
     saveInlineDetails: async (e) => {
@@ -83,6 +120,16 @@ export const ProfileManager = {
         };
 
         try {
+            // A new photo needs the password (same rule as before); do it first so a wrong password changes nothing
+            if (ProfileManager.pendingAvatar) {
+                const pass = document.getElementById('profAvatarPass').value;
+                if (!pass) { alert('Enter your password to save the new photo.'); return; }
+                const ar = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify({ action: 'update_avatar', id: State.currentUser.id, avatar: ProfileManager.pendingAvatar, password: pass }) });
+                const ad = await ar.json();
+                if (ad.status !== 'success') { alert('Photo not saved: ' + (ad.message || 'Incorrect password')); return; }
+                State.currentUser.avatar = ad.newAvatar || ProfileManager.pendingAvatar;
+                ProfileManager.pendingAvatar = '';
+            }
             const res = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify(payload) });
             const data = await res.json();
             if (data.status === 'success') {

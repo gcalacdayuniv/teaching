@@ -79,7 +79,7 @@
                     </div>
 
                     <div class="flex flex-col items-center text-center">
-                        <button type="button" onclick="window.openProfilePicModal()" class="relative group" aria-label="Change profile picture">
+                        <button type="button" id="profAvatarBtn" class="relative group" aria-label="Change profile picture">
                             <img id="menuAvatar" src="" class="w-32 h-32 rounded-full ring-4 ring-white shadow-md object-cover bg-white">
                             <span class="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md ring-2 ring-white"><i class="fas fa-camera text-sm"></i></span>
                         </button>
@@ -108,6 +108,8 @@
                             <label class="col-span-2 sm:col-span-1 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Contact number</span><input id="profContact" inputmode="tel" disabled class="prof-field"></label>
                             <label class="col-span-2 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Email</span><input id="profEmail" type="email" disabled class="prof-field"></label>
                         </div>
+                        <input type="file" id="profAvatarInput" accept="image/*" class="hidden">
+                        <label id="profPassRow" class="hidden block mt-3"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Confirm password to save the new photo</span><input id="profAvatarPass" type="password" autocomplete="current-password" class="prof-field" style="background:#fff;border-color:#93c5fd"></label>
                     </form>
 
                     <div class="mt-5 space-y-2.5">
