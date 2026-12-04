@@ -50,12 +50,15 @@ function setupUI() {
         if (menu.classList.contains('translate-x-full')) {
             menu.classList.remove('translate-x-full');
             backdrop.classList.remove('hidden');
+            document.body.classList.add('profile-open');
+            document.getElementById('fabMenu')?.classList.add('hidden');
             if(window.ProfileManager && window.ProfileManager.syncUI) {
                 window.ProfileManager.syncUI();
             }
         } else {
             menu.classList.add('translate-x-full');
             backdrop.classList.add('hidden');
+            document.body.classList.remove('profile-open');
         }
     };
 
@@ -69,6 +72,7 @@ function setupUI() {
             accountMenu.classList.add('translate-x-full');
         }
         if (backdrop) backdrop.classList.add('hidden');
+        document.body.classList.remove('profile-open');
         
         if (fabMenu && !fabMenu.classList.contains('hidden')) {
             fabMenu.classList.add('hidden');
@@ -107,6 +111,8 @@ function setupUI() {
     // Subtle haptic tick on tab bar taps (where supported)
     document.getElementById('bottomNavContainer')?.addEventListener('click', (e) => {
         if (e.target.closest('.tab-item, .tab-fab') && navigator.vibrate) navigator.vibrate(8);
+        // Tapping a page tab while Profile is open returns to that page (even if it is the current one)
+        if (e.target.closest('.menu-link')) window.closeAllMenus();
     });
 
     window.addEventListener('hashchange', () => {
