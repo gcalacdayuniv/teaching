@@ -39,7 +39,9 @@ export const FinanceUpcoming = {
             </section>`);
         document.getElementById('finUpcomingBody').addEventListener('click', (e) => {
             const b = e.target.closest('button[data-post-now]');
-            if (b) this.postRecurringNow(b.dataset.postNow, b);
+            if (b) return this.postRecurringNow(b.dataset.postNow, b);
+            const k = e.target.closest('button[data-skip]');
+            if (k) this.skipRecurring(k.dataset.skip, k);
         });
         document.getElementById('finUpcomingHead').addEventListener('click', () => this.setUpcomingOpen(document.getElementById('finUpcomingBody').classList.contains('hidden')));
         this.setUpcomingOpen(this.upcomingOpenPref(), false);
@@ -64,10 +66,23 @@ export const FinanceUpcoming = {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'post_recurring_now', id });
             if (res.status !== 'success') throw new Error(res.message || 'Could not post it.');
             await this.refreshLedger();
-            this.showToast('Posted today. The next one moves to the following date.', null);
+            this.showToast('Posted. The rule moves to its next date.', null);
         } catch (err) {
             if (btn) { btn.disabled = false; btn.textContent = 'Post now'; }
             alert(err.message || 'Could not post it.');
+        }
+    },
+
+    async skipRecurring(id, btn) {
+        if (btn) { btn.disabled = true; btn.textContent = '…'; }
+        try {
+            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'skip_recurring', id });
+            if (res.status !== 'success') throw new Error(res.message || 'Could not skip it.');
+            await this.loadUpcoming();
+            this.showToast('Skipped. Nothing was recorded.', null);
+        } catch (err) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Skip'; }
+            alert(err.message || 'Could not skip it.');
         }
     },
 
@@ -92,13 +107,15 @@ export const FinanceUpcoming = {
                 const date = recurringDate(r.Start_Date, r.Frequency, k);
                 if (r.End_Date && date > r.End_Date) break;
                 if (date > horizon) break;
-                if (date >= today) out.push({ date, rule: r });
+                // The pending occurrence stays listed after its date passes until it is posted or skipped
+                if (date >= today || k === first) out.push({ date, rule: r, pending: k === first });
             }
         }
         return out.sort((a, b) => a.date.localeCompare(b.date));
     },
 
     dueLabel(date, today) {
+        if (date < today) return 'Due ' + new Date(Date.UTC(...date.split('-').map((v, i) => i === 1 ? v - 1 : +v))).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
         if (date === today) return 'Today';
         if (date === addDays(today, 1)) return 'Tomorrow';
         const [y, m, d] = date.split('-').map(Number);
@@ -115,20 +132,25 @@ export const FinanceUpcoming = {
         const today = this.manilaToday();
         const items = this.computeUpcoming(this.upcomingRules, today);
         const out = items.filter(i => i.rule.Type !== 'Income').reduce((a, i) => a + Number(i.rule.Amount), 0);
-        document.getElementById('finUpcomingSub').textContent = items.length ? `next ${WINDOW_DAYS} days · ${items.length} due · -₱${this.formatMoney(out)}` : `next ${WINDOW_DAYS} days`;
+        const overdue = items.filter(i => i.date <= today && i.pending).length;
+        if (overdue) this.setUpcomingOpen(true, false);
+        document.getElementById('finUpcomingSub').textContent = overdue ? `${overdue} to confirm` : items.length ? `next ${WINDOW_DAYS} days · ${items.length} due · -₱${this.formatMoney(out)}` : `next ${WINDOW_DAYS} days`;
 
         if (!items.length) {
             body.innerHTML = `<p class="text-xs text-slate-400 py-1"><i class="fas fa-circle-check text-green-500 mr-1"></i>Nothing due in the next ${WINDOW_DAYS} days.</p>`;
             return;
         }
-        body.innerHTML = `<ul class="divide-y divide-slate-100">${items.map(({ date, rule: r }) => {
+        body.innerHTML = `<ul class="divide-y divide-slate-100">${items.map(({ date, rule: r, pending }) => {
             const income = r.Type === 'Income';
             const path = [r.Main_Group, r.Sub_Group_1, r.Sub_Group_2].filter(Boolean).join(' › ');
             return `<li class="flex items-center gap-3 py-2">
                 <span class="w-20 shrink-0 text-[11px] font-bold ${date === today ? 'text-amber-600' : 'text-slate-500'}">${esc(this.dueLabel(date, today))}</span>
                 <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(r.Description || path)}</span><span class="block text-[11px] text-slate-400 truncate">${esc(path)}</span></span>
                 <span class="shrink-0 text-sm font-bold ${income ? 'text-green-600' : 'text-red-600'}">${income ? '+' : '-'}₱${this.formatMoney(Number(r.Amount))}</span>
-                ${date > today && date === r.Next_Due ? `<button type="button" data-post-now="${esc(r.Recurring_ID)}" class="shrink-0 text-[11px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100" title="Record it today instead of waiting">Post now</button>` : ''}
+                ${pending ? `<span class="shrink-0 flex gap-1">
+                    <button type="button" data-post-now="${esc(r.Recurring_ID)}" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-blue-600 text-white hover:bg-blue-700" title="Record it${date > today ? ' today instead of waiting' : ''}">${date > today ? 'Post now' : 'Post'}</button>
+                    <button type="button" data-skip="${esc(r.Recurring_ID)}" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" title="Skip this one, nothing is recorded">Skip</button>
+                </span>` : ''}
             </li>`;
         }).join('')}</ul>`;
     }

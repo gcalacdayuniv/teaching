@@ -128,6 +128,7 @@ const SCHEMA_GUARDS = {
   save_recurring: ensureRecurringSchema,
   delete_recurring: ensureRecurringSchema,
   post_recurring_now: ensureRecurringSchema,
+  skip_recurring: ensureRecurringSchema,
   get_budgets: ensureBudgetsSchema,
   save_budget: ensureBudgetsSchema,
   delete_budget: ensureBudgetsSchema
@@ -458,9 +459,8 @@ export default {
         }
 
         if (body.action === 'get_finance_ledger') {
-          // Book any recurring rules that have come due. Never block the ledger if the
-          // recurring tables have not been migrated yet.
-          try { await processRecurring(env, userId); } catch (e) { }
+          // Recurring rules are never booked automatically: each due date waits for the user to
+          // confirm it (post_recurring_now) or skip it (skip_recurring).
 
           let transactions = [];
           try {
@@ -581,7 +581,7 @@ export default {
         }
 
         if (body.action === 'post_recurring_now') {
-          // Book the rule's next occurrence today (paid early). It keeps the scheduled date as its
+          // Confirm the rule's next occurrence: booked on its due date, or today when posted early. It keeps the scheduled date as its
           // Recurring_Date, so the unique index stops it being booked again when that date arrives.
           const r = await env.DB.prepare("SELECT * FROM Recurring_Transactions WHERE Recurring_ID = ? AND User_ID = ? AND Is_Active = 1").bind(body.id, userId).first();
           if (!r || !r.Next_Due) {
@@ -597,12 +597,25 @@ export default {
             env.DB.prepare(`INSERT OR IGNORE INTO Finance_Transactions
               (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment, Recurring_ID, Recurring_Date)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`).bind(
-              id, userId, manilaToday(), r.Type, r.Main_Group,
+              id, userId, due < manilaToday() ? due : manilaToday(), r.Type, r.Main_Group,
               r.Sub_Group_1 || null, r.Sub_Group_2 || null, r.Sub_Group_3 || null, r.Sub_Group_4 || null, r.Sub_Group_5 || null,
               r.Description, r.Amount, r.Project_ID || null, r.Recurring_ID, due),
             env.DB.prepare("UPDATE Recurring_Transactions SET Occurrence_Count = ?, Next_Due = ? WHERE Recurring_ID = ? AND User_ID = ?").bind(nextN, finished ? null : nextDue, r.Recurring_ID, userId)
           ]);
           return new Response(JSON.stringify({ status: "success", createdId: id, nextDue: finished ? null : nextDue }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        if (body.action === 'skip_recurring') {
+          // Skip the next occurrence (e.g. this month's bill): nothing is booked, the rule moves on.
+          const r = await env.DB.prepare("SELECT * FROM Recurring_Transactions WHERE Recurring_ID = ? AND User_ID = ? AND Is_Active = 1").bind(body.id, userId).first();
+          if (!r || !r.Next_Due) {
+            return new Response(JSON.stringify({ status: "error", message: "Nothing left to skip for this rule." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+          }
+          const nextN = (r.Occurrence_Count || 0) + 1;
+          const nextDue = recurringDate(r.Start_Date, r.Frequency, nextN);
+          const finished = r.End_Date && nextDue > r.End_Date;
+          await env.DB.prepare("UPDATE Recurring_Transactions SET Occurrence_Count = ?, Next_Due = ? WHERE Recurring_ID = ? AND User_ID = ?").bind(nextN, finished ? null : nextDue, r.Recurring_ID, userId).run();
+          return new Response(JSON.stringify({ status: "success", nextDue: finished ? null : nextDue }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         if (body.action === 'delete_recurring') {
