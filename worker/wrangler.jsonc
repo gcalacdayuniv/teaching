@@ -25,6 +25,9 @@
 
   "observability": { "enabled": true },
 
+  // Push reminders for recurring bills and loans: 00:00 and 09:00 UTC = 08:00 and 17:00 Asia/Manila.
+  "triggers": { "crons": ["0 0,9 * * *"] },
+
   "vars": {
     // Comma-separated browser origins allowed to call the API. "https://*.plv.workers.dev" matches any
     // single-level subdomain of plv.workers.dev (e.g. the static site https://teaching.plv.workers.dev).

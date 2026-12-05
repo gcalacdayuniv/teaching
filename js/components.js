@@ -414,6 +414,14 @@ export function injectComponents() {
                     <li><button onclick="window.openChangePasswordModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-key w-5 text-center text-gray-500"></i> Change Password</button></li>
                 </ul>
             </nav>
+            <div class="px-4 py-2.5 border-t border-gray-100">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-gray-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-gray-500"></i> Notifications</span>
+                    <button type="button" id="pushToggleBtn" aria-pressed="false" class="shrink-0 text-xs font-bold px-3 py-1 rounded-full bg-gray-200 text-gray-600">Off</button>
+                </div>
+                <p id="pushHint" class="text-[11px] text-gray-400 mt-1 pl-8"></p>
+                <button type="button" id="pushTestBtn" style="display:none" class="text-[11px] font-bold text-blue-600 mt-1 pl-8">Send test notification</button>
+            </div>
             <div class="px-4 py-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
                 <p class="text-[11px] text-gray-400 min-w-0 truncate">Version <span id="appVersionText" class="font-semibold text-gray-500"></span></p>
                 <button type="button" id="appCheckUpdateBtn" class="shrink-0 text-xs font-bold text-blue-600 py-1 px-2">Check for updates</button>
