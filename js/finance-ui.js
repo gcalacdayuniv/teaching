@@ -77,13 +77,13 @@ export const FinanceUI = {
                     </h2>
                     <button type="button" onclick="FinanceManager.closeRecordForm()" class="text-slate-400 hover:text-slate-700 shrink-0 mr-1"><i class="fas fa-times text-lg"></i></button>
                 </div>
-                <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50">
-                    <form id="financeRecordForm" class="space-y-4">
-                        <div id="financeEntriesContainer" class="space-y-3"></div>
-                        <button type="button" id="financeAddAnotherBtn" onclick="FinanceManager.addRecordEntry()" class="w-full py-2 border-2 border-dashed border-blue-300 text-blue-500 bg-blue-50/50 rounded-xl hover:border-blue-500 hover:text-blue-600 transition text-sm font-medium">
+                <div class="p-3 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50">
+                    <form id="financeRecordForm" class="space-y-2.5">
+                        <div id="financeEntriesContainer" class="space-y-2"></div>
+                        <button type="button" id="financeAddAnotherBtn" onclick="FinanceManager.addRecordEntry()" class="w-full py-1.5 border-2 border-dashed border-blue-300 text-blue-500 bg-blue-50/50 rounded-xl hover:border-blue-500 hover:text-blue-600 transition text-sm font-medium">
                             <i class="fas fa-plus mr-1"></i> Add Another Item
                         </button>
-                        <div class="sticky bottom-0 -mx-4 -mb-4 px-4 py-3 bg-white/95 backdrop-blur border-t border-slate-100 flex gap-3">
+                        <div class="sticky bottom-0 -mx-3 -mb-3 px-3 py-2.5 bg-white/95 backdrop-blur border-t border-slate-100 flex gap-3">
                             <button type="button" id="financeDeleteBtn" class="hidden px-4 py-2 bg-red-100 text-red-600 rounded-xl font-semibold hover:bg-red-200 transition shadow-sm" title="Delete Transaction"><i class="fas fa-trash"></i></button>
                             <button type="button" onclick="FinanceManager.closeRecordForm()" class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-xl font-semibold hover:bg-gray-300 transition shadow-sm">Cancel</button>
                             <button type="submit" id="financeSubmitBtn" class="flex-[2] px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition shadow-sm whitespace-nowrap">Save Records</button>

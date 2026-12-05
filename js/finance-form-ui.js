@@ -67,8 +67,10 @@ export const FinanceFormUi = {
         $('finGroup').addEventListener('input', () => this.syncEntry(idx));
         $('finGroup').addEventListener('change', () => this.syncEntry(idx));
 
-        $('finSubToggle').addEventListener('click', () => { this.revealSubgroups(idx); $('finSubGroup1').focus(); });
-        $('finProjToggle').addEventListener('click', () => { this.revealProject(idx); $('finProject').focus(); });
+        $('finSubToggle').addEventListener('click', () => {
+            const next = [1, 2, 3, 4, 5].find(n => document.getElementById(`sg-row-${n}-${idx}`)?.style.display !== 'flex');
+            if (next) { this.showNextSubgroup(idx, next); $(`finSubGroup${next}`).focus(); }
+        });
         div.addEventListener('click', (e) => {
             const chip = e.target.closest('.fin-recent');
             if (chip) this.applyRecent(idx, JSON.parse(chip.dataset.path));
@@ -76,16 +78,6 @@ export const FinanceFormUi = {
 
         this.syncEntry(idx);
         this.updateSaveLabel();
-    },
-
-    revealSubgroups(idx) {
-        const c = document.getElementById(`subgroups-container-${idx}`);
-        if (c) c.style.display = 'flex';
-        document.getElementById(`finSubToggle_${idx}`)?.style.setProperty('display', 'none');
-    },
-    revealProject(idx) {
-        document.getElementById(`finProject_${idx}`)?.classList.remove('hidden');
-        document.getElementById(`finProjToggle_${idx}`)?.style.setProperty('display', 'none');
     },
 
     // Reflect the current field values in the visual helpers
@@ -113,9 +105,10 @@ export const FinanceFormUi = {
             b.className = 'fin-chip px-3 py-1.5 rounded-full text-xs font-bold border transition ' + (on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-gray-200 text-slate-600');
         });
 
-        const subs = [1, 2, 3, 4, 5].some(n => $(`finSubGroup${n}`)?.value);
-        if (subs) this.revealSubgroups(idx);
-        if ($('finProject').value) this.revealProject(idx);
+        // Rows that hold a value are always visible (edit, duplicate, templates, recents)
+        let deepest = 0;
+        for (let n = 1; n <= 5; n++) if ($(`finSubGroup${n}`)?.value) deepest = n;
+        if (deepest) this.showNextSubgroup(idx, deepest); else this.refreshSubgroupUi(idx);
 
         this.renderRecents(idx);
     },
