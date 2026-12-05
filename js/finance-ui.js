@@ -25,8 +25,9 @@ export const FinanceUI = {
             <div id="finSummary" role="button" tabindex="0" aria-label="Open charts and reports" onclick="FinanceManager.openCharts()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" class="shrink-0 cursor-pointer active:scale-[0.99] transition rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
                 <div class="relative min-w-0">
-                    <p class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Balance <i class="fas fa-chart-column ml-1 text-[10px] opacity-70"></i></p>
+                    <p class="text-xs font-medium text-slate-300 uppercase tracking-wider">Net Income <i class="fas fa-chart-column ml-1 text-[10px] opacity-70"></i></p>
                     <p class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight truncate" id="finNetBalance">₱0.00</p>
+                    <button type="button" id="finCashLine" class="mt-1.5 -ml-1 px-1 py-1 text-[11px] text-slate-300 hover:text-white flex items-center" aria-label="Open balance sheet"></button>
                 </div>
                 <div class="relative shrink-0 text-right space-y-1.5">
                     <p class="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider leading-none"><i class="fas fa-arrow-down mr-1"></i>Income</p>
@@ -213,6 +214,7 @@ export const FinanceUI = {
 
         document.getElementById('finTotalIncome').innerText = `₱${this.formatMoney(globalIncome)}`;
         document.getElementById('finTotalExpense').innerText = `₱${this.formatMoney(globalExpense)}`;
+        this._lastNet = globalIncome - globalExpense;
         document.getElementById('finNetBalance').innerText = `₱${this.formatMoney(globalIncome - globalExpense)}`;
 
         Object.keys(lists).forEach(k => {

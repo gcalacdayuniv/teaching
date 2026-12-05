@@ -129,6 +129,34 @@ const ensureTagsSchema = once(async (env) => {
   await add('Projects', 'Exclude_From_Total', 'INTEGER DEFAULT 0');
 });
 
+// Balance sheet: loans the user owes ('Loan') and credit the user gave out ('Receivable'), each with payments.
+const ensureBalanceSchema = once(async (env) => {
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS Balance_Items (
+      Item_ID TEXT PRIMARY KEY,
+      User_ID TEXT NOT NULL,
+      Kind TEXT NOT NULL,
+      Party TEXT NOT NULL,
+      Principal REAL NOT NULL,
+      Start_Date TEXT NOT NULL,
+      Due_Date TEXT,
+      Note TEXT,
+      Created_At TEXT DEFAULT CURRENT_TIMESTAMP
+    )`),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_balance_items_user ON Balance_Items(User_ID)"),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS Balance_Payments (
+      Payment_ID TEXT PRIMARY KEY,
+      Item_ID TEXT NOT NULL,
+      User_ID TEXT NOT NULL,
+      Date TEXT NOT NULL,
+      Amount REAL NOT NULL,
+      Note TEXT,
+      Created_At TEXT DEFAULT CURRENT_TIMESTAMP
+    )`),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_balance_pay_item ON Balance_Payments(Item_ID)")
+  ]);
+});
+
 const ensureBudgetsSchema = once(async (env) => {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS Budgets (
@@ -174,6 +202,11 @@ const SCHEMA_GUARDS = {
   get_settings: ensureSettingsSchema,
   save_settings: ensureSettingsSchema,
   get_budgets: ensureBudgetsSchema,
+  get_balance: ensureBalanceSchema,
+  save_balance_item: ensureBalanceSchema,
+  delete_balance_item: ensureBalanceSchema,
+  add_balance_payment: ensureBalanceSchema,
+  delete_balance_payment: ensureBalanceSchema,
   save_budget: ensureBudgetsSchema,
   delete_budget: ensureBudgetsSchema
 };
@@ -738,6 +771,68 @@ export default {
         if (body.action === 'delete_budget') {
           await env.DB.prepare("DELETE FROM Budgets WHERE Budget_ID = ? AND User_ID = ?").bind(body.id, userId).run();
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        // ---------- Balance sheet (loans owed, credit given) ----------
+        const balErr = (message) => new Response(JSON.stringify({ status: "error", message }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        const balOk = (o = {}) => new Response(JSON.stringify({ status: "success", ...o }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+        if (body.action === 'get_balance') {
+          const { results: items } = await env.DB.prepare("SELECT * FROM Balance_Items WHERE User_ID = ? ORDER BY Start_Date DESC").bind(userId).all();
+          const { results: payments } = await env.DB.prepare("SELECT * FROM Balance_Payments WHERE User_ID = ? ORDER BY Date DESC, Created_At DESC").bind(userId).all();
+          return balOk({ items, payments });
+        }
+
+        if (body.action === 'save_balance_item') {
+          const i = body.item || {};
+          const party = String(i.party || '').trim();
+          const principal = Number(i.principal);
+          if (i.kind !== 'Loan' && i.kind !== 'Receivable') return balErr('Choose loan or credit given.');
+          if (!party) return balErr('Name of the person or lender is required.');
+          if (!Number.isFinite(principal) || principal <= 0) return balErr('Amount must be greater than zero.');
+          if (!ISO.test(i.startDate || '')) return balErr('Date is required.');
+          if (i.dueDate && (!ISO.test(i.dueDate) || i.dueDate < i.startDate)) return balErr('Due date cannot be before the start date.');
+          const note = String(i.note || '').trim().slice(0, 300) || null;
+          if (i.id) {
+            const paid = await env.DB.prepare("SELECT COALESCE(SUM(Amount),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(i.id, userId).first();
+            if (principal < (paid?.t || 0)) return balErr('Amount cannot be less than what is already paid.');
+            await env.DB.prepare("UPDATE Balance_Items SET Kind = ?, Party = ?, Principal = ?, Start_Date = ?, Due_Date = ?, Note = ? WHERE Item_ID = ? AND User_ID = ?")
+              .bind(i.kind, party, principal, i.startDate, i.dueDate || null, note, i.id, userId).run();
+            return balOk({ id: i.id });
+          }
+          const id = crypto.randomUUID();
+          await env.DB.prepare("INSERT INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(id, userId, i.kind, party, principal, i.startDate, i.dueDate || null, note).run();
+          return balOk({ id });
+        }
+
+        if (body.action === 'delete_balance_item') {
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(body.id, userId),
+            env.DB.prepare("DELETE FROM Balance_Items WHERE Item_ID = ? AND User_ID = ?").bind(body.id, userId)
+          ]);
+          return balOk();
+        }
+
+        if (body.action === 'add_balance_payment') {
+          const amount = Number(body.amount);
+          const item = await env.DB.prepare("SELECT * FROM Balance_Items WHERE Item_ID = ? AND User_ID = ?").bind(body.itemId, userId).first();
+          if (!item) return balErr('That entry no longer exists.');
+          if (!Number.isFinite(amount) || amount <= 0) return balErr('Amount must be greater than zero.');
+          if (!ISO.test(body.date || '')) return balErr('Date is required.');
+          const paid = await env.DB.prepare("SELECT COALESCE(SUM(Amount),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(body.itemId, userId).first();
+          const remaining = Math.round((item.Principal - (paid?.t || 0)) * 100) / 100;
+          if (amount > remaining + 0.005) return balErr(`Only ${remaining.toFixed(2)} is left to settle.`);
+          const id = crypto.randomUUID();
+          await env.DB.prepare("INSERT INTO Balance_Payments (Payment_ID, Item_ID, User_ID, Date, Amount, Note) VALUES (?, ?, ?, ?, ?, ?)")
+            .bind(id, body.itemId, userId, body.date, amount, String(body.note || '').trim().slice(0, 200) || null).run();
+          return balOk({ id });
+        }
+
+        if (body.action === 'delete_balance_payment') {
+          await env.DB.prepare("DELETE FROM Balance_Payments WHERE Payment_ID = ? AND User_ID = ?").bind(body.id, userId).run();
+          return balOk();
         }
 
         return new Response(JSON.stringify({ status: "error", message: "Unknown action" }), { headers: { "content-type": "application/json", ...corsHeaders } });

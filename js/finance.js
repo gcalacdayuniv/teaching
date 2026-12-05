@@ -4,6 +4,7 @@ import { FinanceUI } from './finance-ui.js';
 import { FinanceForm } from './finance-form.js';
 import { FinanceImport } from './finance-import.js';
 import { FinanceRecurring } from './finance-recurring.js';
+import { FinanceBalance } from './finance-balance.js';
 import { FinanceExport } from './finance-export.js';
 import { FinanceCharts } from './finance-charts.js';
 import { FinanceBudgets } from './finance-budgets.js';
@@ -34,6 +35,7 @@ export const FinanceManager = {
     ...FinanceForm,
     ...FinanceImport,
     ...FinanceRecurring,
+    ...FinanceBalance,
     ...FinanceExport,
     ...FinanceCharts,
     ...FinanceBudgets,
@@ -60,6 +62,7 @@ export const FinanceManager = {
         this.initRecurring();
         this.initExport();
         this.initUpcoming();
+        this.initBalance();
         this.initViews();
         this.initSearch();
         this.initSwipe();
@@ -280,10 +283,12 @@ export const FinanceManager = {
         const filteredTx = currentTx.filter(t => dateFilter(t.Date) && this.txPassesFilters(t));
         const filteredTh = currentTh.filter(th => dateFilter(th.Date_Paid || th.Date) && this.thPassesFilters(th));
 
+        this._dateFilter = dateFilter;
         // Keep the filtered view so insights and exports always match what the ledger shows
         this.filtered = { transactions: filteredTx, teachingHours: filteredTh };
 
         this.renderCards(filteredTx, filteredTh, this.rawData.projects || []);
+        this.updateCashLine();
         this.updateSearchSummary();
         this.syncCollapse();
         this.renderInsights();

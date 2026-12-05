@@ -126,6 +126,7 @@ export const FinanceViews = {
             <div class="relative">
                 <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-8 h-8 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg shadow-sm flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
                 <div id="finMoreMenu" role="menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-30">
+                    ${makeItem('fa-scale-balanced', 'text-blue-500', 'Balance sheet', 'data-more="balance"')}
                     ${makeItem('fa-rotate', 'text-amber-500', 'Recurring', 'data-more="recurring"')}
                     ${makeItem('fa-file-import', 'text-green-600', 'Import CSV / Excel', 'data-more="import"')}
                     <div class="my-1 border-t border-slate-100"></div>
@@ -162,7 +163,8 @@ export const FinanceViews = {
             if (!it) return;
             close();
             const a = it.dataset.more;
-            if (a === 'recurring') this.openRecurringModal();
+            if (a === 'balance') this.openBalance();
+            else if (a === 'recurring') this.openRecurringModal();
             else if (a === 'import') this.openImportModal();
             else this.exportLedger(a);
         });
