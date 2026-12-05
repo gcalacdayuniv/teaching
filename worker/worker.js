@@ -129,6 +129,14 @@ const ensureSettingsSchema = once(async (env) => {
   )`).run();
 });
 
+const ensureResourcesSchema = once(async (env) => {
+  try {
+    await env.DB.prepare("ALTER TABLE Resource_Links ADD COLUMN Is_Archived INTEGER DEFAULT 0").run();
+  } catch (e) {
+    if (!/duplicate column/i.test(String(e && e.message))) throw e;
+  }
+});
+
 // action -> the ensure*() that must have run before that route touches its tables
 const SCHEMA_GUARDS = {
   get_finance_ledger: ensureRecurringSchema,
@@ -137,6 +145,7 @@ const SCHEMA_GUARDS = {
   delete_recurring: ensureRecurringSchema,
   post_recurring_now: ensureRecurringSchema,
   skip_recurring: ensureRecurringSchema,
+  archive_resource: ensureResourcesSchema,
   get_settings: ensureSettingsSchema,
   save_settings: ensureSettingsSchema,
   get_budgets: ensureBudgetsSchema,
@@ -238,6 +247,7 @@ export default {
         }
 
         if (path === 'resources') {
+          try { await ensureResourcesSchema(env); } catch (e) { console.error('Resource schema setup failed', e); }
           const { results: res } = await env.DB.prepare("SELECT * FROM Resource_Links WHERE (Is_Deleted IS NULL OR Is_Deleted = 0) AND User_ID = ? ORDER BY Category, Title").bind(userId).all();
           results = res;
         } else {
@@ -434,6 +444,13 @@ export default {
         if (body.action === 'edit_resource') {
           await env.DB.prepare("UPDATE Resource_Links SET Category = ?, Title = ?, URL = ? WHERE Resource_ID = ? AND User_ID = ?")
             .bind(body.category, body.title, body.url, body.resourceId, userId).run();
+          return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        if (body.action === 'archive_resource') {
+          // Hide (or bring back) a link without deleting it
+          await env.DB.prepare("UPDATE Resource_Links SET Is_Archived = ? WHERE Resource_ID = ? AND User_ID = ?")
+            .bind(body.archived ? 1 : 0, body.resourceId, userId).run();
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 

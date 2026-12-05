@@ -78,6 +78,20 @@ export function injectComponents() {
             </div>
         </div>
 
+        <div id="resArchiveModal" class="fixed inset-0 z-[300] bg-slate-50 hidden flex-col" role="dialog" aria-modal="true" aria-label="Archived links">
+            <div class="shrink-0 bg-white border-b border-slate-100 px-4 pb-3" style="padding-top:max(0.75rem, env(safe-area-inset-top))">
+                <div class="flex items-center justify-between">
+                    <div><h2 class="font-bold text-slate-800 text-base flex items-center gap-2"><i class="fas fa-box-archive text-slate-400"></i>Archived links</h2><p id="resArchiveTitleCount" class="text-xs text-slate-400 mt-0.5"></p></div>
+                    <button type="button" id="resArchiveClose" class="w-9 h-9 text-slate-400 hover:text-slate-700" aria-label="Close archive"><i class="fas fa-times text-lg"></i></button>
+                </div>
+                <div class="relative mt-3">
+                    <i class="fas fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+                    <input id="resArchiveSearch" type="search" autocomplete="off" placeholder="Search archived links" aria-label="Search archived links" class="w-full h-10 pl-10 pr-3 rounded-xl bg-slate-100 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 border border-transparent focus:border-blue-300">
+                </div>
+            </div>
+            <ul id="resArchiveList" class="flex-1 overflow-y-auto divide-y divide-slate-100 bg-white" style="padding-bottom:max(1rem, env(safe-area-inset-bottom))"></ul>
+        </div>
+
         <div id="resourceModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden z-[300] items-center justify-center p-4">
             <div class="bg-white rounded-xl p-5 sm:p-6 w-full max-w-sm shadow-2xl">
                 <h2 id="resourceModalTitle" class="text-lg font-bold mb-4 text-gray-800">Add Link</h2>
@@ -356,7 +370,10 @@ export function injectComponents() {
                 </div>
                 <div class="flex items-center justify-between mt-2 px-1">
                     <p id="resSummary" class="text-xs font-medium text-slate-500" aria-live="polite"></p>
-                    <button type="button" id="resToggleAll" class="text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-expand text-[10px]"></i><span>Expand all</span></button>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="resArchiveBtn" style="display:none" class="text-xs font-bold text-slate-500 flex items-center gap-1.5 py-1" title="Archived links"><i class="fas fa-box-archive text-[10px]"></i><span>Archive</span><span id="resArchiveCount" class="bg-slate-200 text-slate-600 rounded-full px-1.5 text-[10px] leading-4"></span></button>
+                        <button type="button" id="resToggleAll" class="text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-expand text-[10px]"></i><span>Expand all</span></button>
+                    </div>
                 </div>
             </div>
             <div id="resourceGrid" class="flex flex-col gap-2.5"></div>
@@ -364,6 +381,7 @@ export function injectComponents() {
                 <button type="button" data-act="edit" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fas fa-pen w-4 text-center text-slate-400"></i>Edit</button>
                 <button type="button" data-act="copy" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fas fa-link w-4 text-center text-slate-400"></i>Copy link</button>
                 <button type="button" data-act="dup" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fas fa-copy w-4 text-center text-slate-400"></i>Duplicate</button>
+                <button type="button" data-act="arc" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fas fa-box-archive w-4 text-center text-slate-400"></i>Archive</button>
                 <button type="button" data-act="del" role="menuitem" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 border-t border-slate-100"><i class="fas fa-trash w-4 text-center text-red-400"></i>Delete</button>
             </div>
         </div>

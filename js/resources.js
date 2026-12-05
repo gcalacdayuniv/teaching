@@ -110,6 +110,16 @@ function bindResourceUi() {
         if (more) { e.stopPropagation(); openMenu(more, more.dataset.id); }
     });
 
+    document.getElementById('resArchiveBtn').addEventListener('click', openArchive);
+    const arc = document.getElementById('resArchiveModal');
+    document.getElementById('resArchiveClose').addEventListener('click', closeArchive);
+    document.getElementById('resArchiveSearch').addEventListener('input', renderArchive);
+    arc.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-restore]');
+        if (b) setArchived(b.dataset.restore, false, b);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !arc.classList.contains('hidden')) closeArchive(); });
+
     const menu = document.getElementById('resMenu');
     menu.addEventListener('click', async (e) => {
         const it = e.target.closest('button[data-act]');
@@ -118,6 +128,7 @@ function bindResourceUi() {
         closeMenu();
         if (act === 'edit') openEditModal(id);
         else if (act === 'dup') openDuplicateModal(id);
+        else if (act === 'arc') setArchived(id, true);
         else if (act === 'del') confirmDeleteResource(id);
         else if (act === 'copy') {
             const r = resourcesData.find(x => x.Resource_ID === id);
@@ -129,14 +140,70 @@ function bindResourceUi() {
     document.getElementById('main-view')?.addEventListener('scroll', closeMenu, { passive: true });
 }
 
-function toast(msg) {
+function toast(msg, undo) {
     let t = document.getElementById('resToast');
     if (!t) {
-        document.body.insertAdjacentHTML('beforeend', '<div id="resToast" class="fixed left-1/2 -translate-x-1/2 bottom-28 z-[60] bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-lg transition-opacity opacity-0 pointer-events-none"></div>');
+        document.body.insertAdjacentHTML('beforeend', '<div id="resToast" class="fixed left-1/2 -translate-x-1/2 bottom-28 z-[310] bg-slate-900 text-white text-xs font-semibold pl-3.5 pr-2 py-2 rounded-full shadow-lg transition-opacity opacity-0 pointer-events-none flex items-center gap-2 whitespace-nowrap"></div>');
         t = document.getElementById('resToast');
     }
-    t.textContent = msg; t.style.opacity = '1';
-    clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, 1600);
+    t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button type="button" class="px-2 py-0.5 rounded-full bg-white/15 font-bold">Undo</button>' : '');
+    t.style.opacity = '1'; t.style.pointerEvents = undo ? 'auto' : 'none';
+    t.querySelector('button')?.addEventListener('click', () => { t.style.opacity = '0'; t.style.pointerEvents = 'none'; undo(); });
+    clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; t.style.pointerEvents = 'none'; }, undo ? 4500 : 1600);
+}
+
+async function setArchived(id, archived, btn) {
+    const r = resourcesData.find(x => x.Resource_ID === id);
+    if (!r) return;
+    if (btn) { btn.disabled = true; }
+    const before = r.Is_Archived;
+    r.Is_Archived = archived ? 1 : 0;
+    renderGrid(); renderArchive();
+    try {
+        const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'archive_resource', resourceId: id, archived });
+        if (res.status !== 'success') throw new Error(res.message || 'failed');
+        toast(archived ? 'Archived' : 'Restored', archived ? () => setArchived(id, false) : null);
+    } catch (e) {
+        r.Is_Archived = before;
+        renderGrid(); renderArchive();
+        toast('Could not update. Check your connection.');
+    }
+}
+
+// Archive: a plain, full-screen list of hidden links
+function openArchive() {
+    const m = document.getElementById('resArchiveModal');
+    document.getElementById('resArchiveSearch').value = '';
+    renderArchive();
+    m.classList.remove('hidden'); m.classList.add('flex');
+}
+function closeArchive() {
+    const m = document.getElementById('resArchiveModal');
+    m.classList.add('hidden'); m.classList.remove('flex');
+}
+function renderArchive() {
+    const list = document.getElementById('resArchiveList');
+    if (!list) return;
+    const q = document.getElementById('resArchiveSearch').value.trim().toLowerCase();
+    const all = archivedResources();
+    const items = all.filter(r => matches(r, q) || String(r.Category || '').toLowerCase().includes(q));
+    document.getElementById('resArchiveTitleCount').textContent = all.length ? `${all.length} hidden link${all.length === 1 ? '' : 's'}` : '';
+    if (!all.length) {
+        list.innerHTML = '<div class="text-center py-16 px-6 text-slate-400 text-sm"><i class="fas fa-box-archive text-3xl mb-3 block"></i>Nothing is archived.</div>';
+        if (!document.getElementById('resArchiveModal').classList.contains('hidden')) closeArchive();
+        return;
+    }
+    list.innerHTML = items.length ? items.map(r => {
+        const d = describeLink(r.URL);
+        return `<li class="flex items-center">
+            <a href="${safeHref(r.URL)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 flex items-center gap-3 px-4 py-3">
+                <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${d.tone}"><i class="${d.icon} text-sm"></i></span>
+                <span class="min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${highlight(r.Title, q)}</span>
+                <span class="block text-[11px] text-slate-400 truncate">${highlight(r.Category || 'Uncategorized', q)} · ${esc(d.kind)}</span></span>
+            </a>
+            <button type="button" data-restore="${esc(r.Resource_ID)}" class="shrink-0 mr-3 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold hover:bg-blue-100 disabled:opacity-50"><i class="fas fa-box-open mr-1"></i>Restore</button>
+        </li>`;
+    }).join('') : `<li class="text-center py-12 text-sm text-slate-400">Nothing matches &ldquo;${esc(q)}&rdquo;</li>`;
 }
 
 function openMenu(btn, id) {
@@ -151,9 +218,13 @@ function openMenu(btn, id) {
 }
 function closeMenu() { document.getElementById('resMenu')?.classList.add('hidden'); }
 
+const isArchived = (r) => Number(r.Is_Archived) === 1;
+const activeResources = () => resourcesData.filter(r => !isArchived(r));
+const archivedResources = () => resourcesData.filter(isArchived).sort((a, b) => String(a.Title).localeCompare(String(b.Title), undefined, { sensitivity: 'base' }));
+
 function groupByCategory() {
     const map = new Map();
-    for (const r of resourcesData) {
+    for (const r of activeResources()) {
         const name = r.Category || 'Uncategorized';
         if (!map.has(name)) map.set(name, []);
         map.get(name).push(r);
@@ -187,7 +258,11 @@ function renderGrid() {
         .filter(g => g.shown.length);
 
     document.getElementById('resSearchClear').classList.toggle('hidden', !q);
-    const total = resourcesData.length;
+    const arcN = archivedResources().length;
+    const arcBtn = document.getElementById('resArchiveBtn');
+    arcBtn.style.display = arcN ? '' : 'none';
+    document.getElementById('resArchiveCount').textContent = arcN;
+    const total = activeResources().length;
     const shownCount = groups.reduce((n, g) => n + g.shown.length, 0);
     document.getElementById('resSummary').textContent = !total ? 'No links yet'
         : q ? `${shownCount} of ${total} link${total === 1 ? '' : 's'}`
@@ -201,8 +276,8 @@ function renderGrid() {
     if (!total) {
         grid.innerHTML = `<div class="text-center py-14 px-6 bg-white rounded-2xl border border-dashed border-slate-200">
             <span class="w-14 h-14 mx-auto rounded-2xl bg-blue-50 text-blue-500 flex items-center justify-center mb-3"><i class="fas fa-link text-xl"></i></span>
-            <p class="font-bold text-slate-700 text-sm">No links saved yet</p>
-            <p class="text-xs text-slate-400 mt-1">Tap the + button, then Resource link, to add your first one.</p></div>`;
+            <p class="font-bold text-slate-700 text-sm">${arcN ? 'All your links are archived' : 'No links saved yet'}</p>
+            <p class="text-xs text-slate-400 mt-1">${arcN ? 'Open the archive to bring any back.' : 'Tap the + button, then Resource link, to add your first one.'}</p></div>`;
         return;
     }
     if (!groups.length) {
