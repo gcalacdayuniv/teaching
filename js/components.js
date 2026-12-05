@@ -271,25 +271,31 @@ export function injectComponents() {
             </div>
         </div>
 
-        <div id="logPanel" class="app-view hidden max-w-3xl mx-auto bg-white rounded-xl shadow-sm border p-4 sm:p-6 pb-24">
-            <div class="flex justify-between items-center mb-6 border-b pb-3">
-                <h2 class="text-xl sm:text-2xl font-bold text-gray-800"><i class="fas fa-calendar-plus text-blue-600 mr-2"></i>Batch Session Generator</h2>
+        <div id="logPanel" class="app-view hidden max-w-xl mx-auto pb-28">
+            <div class="mb-4 px-1">
+                <h2 class="text-xl sm:text-2xl font-bold text-slate-800"><i class="fas fa-calendar-plus text-blue-600 mr-2"></i>Teaching load</h2>
+                <p class="text-xs text-slate-500 mt-1">Add each subject once. We create a session for every week from the first to the last class.</p>
             </div>
-            
-            <form id="logForm" class="space-y-6">
-                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
-                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Common Institution Data</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div><label class="block text-xs font-semibold text-gray-700">University</label><input type="text" id="commonUniversity" list="uniList" required class="w-full border p-2 rounded-lg mt-1 outline-none"></div>
-                        <div><label class="block text-xs font-semibold text-gray-700">Department / College</label><input type="text" id="commonCollege" list="colList" required class="w-full border p-2 rounded-lg mt-1 outline-none"></div>
+
+            <form id="logForm" class="space-y-3">
+                <div class="rounded-2xl bg-white border border-slate-100 shadow-sm p-3.5">
+                    <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">School</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input type="text" id="commonUniversity" list="uniList" required autocomplete="off" aria-label="University" placeholder="University" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-[15px] bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                        <input type="text" id="commonCollege" list="colList" required autocomplete="off" aria-label="Department or college" placeholder="Department / College" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-[15px] bg-white outline-none focus:ring-2 focus:ring-blue-500">
                     </div>
+                    <p class="text-[10px] text-slate-400 mt-1.5">Remembered for next time.</p>
                 </div>
-                <div id="schedule-container" class="space-y-4"></div>
-                <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t">
-                    <button type="button" id="addScheduleBtn" class="flex-1 bg-gray-100 text-gray-700 font-bold p-3 rounded-lg hover:bg-gray-200 transition border"><i class="fas fa-plus mr-2"></i> Add Another Subject</button>
-                    <button type="submit" id="logSubmitBtn" class="flex-1 bg-blue-600 text-white font-bold p-3 rounded-lg hover:bg-blue-700 transition shadow"><i class="fas fa-save mr-2"></i> Generate & Save All</button>
+
+                <div id="schedule-container" class="space-y-3"></div>
+
+                <button type="button" id="addScheduleBtn" class="w-full py-3 rounded-2xl border-2 border-dashed border-slate-200 text-slate-500 font-bold text-sm hover:border-blue-300 hover:text-blue-600 transition"><i class="fas fa-plus mr-2"></i>Add another subject</button>
+
+                <div class="rounded-2xl bg-white border border-slate-100 shadow-sm p-3.5">
+                    <p id="logTotals" class="text-[13px] text-slate-500 text-center" aria-live="polite"></p>
+                    <button type="submit" id="logSubmitBtn" class="mt-3 w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition shadow disabled:opacity-50 disabled:cursor-not-allowed"><i class="fas fa-save mr-2"></i>Save</button>
+                    <p id="logStatusMsg" class="hidden" role="status"></p>
                 </div>
-                <p id="logStatusMsg" class="text-center text-sm hidden mt-3"></p>
             </form>
         </div>
 
