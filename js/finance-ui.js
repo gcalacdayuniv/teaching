@@ -142,7 +142,7 @@ export const FinanceUI = {
             lists.Projects.add(p.Name);
             root[`proj_${p.Project_ID}`] = {
                 key: `proj_${p.Project_ID}`, title: p.Name, type: 'project', id: p.Project_ID, fullId: `proj_${p.Project_ID}`,
-                income: 0, expense: 0, latestDate: null, records: [], children: {}
+                income: 0, expense: 0, exIncome: 0, exExpense: 0, latestDate: null, records: [], children: {}
             };
         });
 
