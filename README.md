@@ -15,8 +15,8 @@ The client-side is a static Single-Page Application (SPA) using Vanilla JavaScri
 * **`js/router.js`:** Hash-based client-side router (AppRouter). Manages view toggling.
 * **`js/auth.js`:** Handles login, session management (`localStorage` using key `professionalPortalUser`), and UI user data injection.
 * **`js/profile.js`:** Handles user profile updates (Name, Username, Email, Contact Number), secure password changes, HTML5 Canvas Base64 image compression for avatar uploads, and managing external database API imports for the financial dashboard.
-* **`js/hours-logger.js`:** Features a Batch Session Generator. Auto-calculates End Time based on Start Time + Hours. Loops through dates (every 7 days) up to an End Date and submits an array of records to the backend.
-* **`js/records-viewer.js`:** Handles data fetching, default current month date range filtering with previous/next month navigation toggles, summary card calculations, the data table, batch-selection (Select All) checkboxes, batch payment utility (Mark Paid), batch editing via modal, and batch deletion.
+* **`js/hours-logger.js`:** The Teaching load screen: one card per subject, weekly session generation from first to last class, auto end time, live sessions / hours / pay totals, skippable dates, duplicate-session check against saved records, remembered school and per-subject rates. Submits the array through `add_hours_batch`.
+* **`js/records-viewer.js`:** The Teaching dashboard (Records tab): month stepper with custom range, summary tiles, All / Unpaid / Paid tabs, search, sessions grouped by week or subject with status chips, and the selection bar that drives the mark-paid, edit, duplicate and delete windows.
 * **`js/finance.js`:** The main orchestrator for the Finance Tracker module. It aggregates utilities, UI rendering, and form interactions, whilst managing global state and filter criteria.
 * **`js/finance-utils.js`:** Houses pure utility functions for the Finance module, including currency formatting and HTML5 Canvas Base64 receipt compression.
 * **`js/finance-ui.js`:** Handles all DOM layout injections, interactive modals, and the dynamic rendering of the 6-level deep collapsible financial tree.
@@ -84,19 +84,56 @@ CREATE INDEX IF NOT EXISTS idx_budgets_user ON Budgets(User_ID);
 ```
 If you run it by hand, the two `ALTER TABLE` lines fail with "duplicate column" when run twice; that is safe to ignore. When adding future schema changes, add a new `ensure…Schema = once(...)` and list it in `SCHEMA_GUARDS` (idempotent statements only).
 
+## Feature Index
+Every shipped feature, where it lives in the app and in the code. **Update this list in the same commit that ships or changes a feature** (Development Directive 9), so nothing is lost.
+
+**Finance**
+| Feature | Where in the app | Code |
+|---|---|---|
+| Net Income card, Cash line, Income / Expense | top of Finance; tap the card for Charts | `finance-ui.js`, `finance-balance.js` |
+| Ledger tree (6 levels) and By day view, collapsible cards, per-account remembered settings | Finance | `finance-ui.js`, `finance-views.js`, `finance-collapse.js`, `finance-settings.js` |
+| Log transaction (income / expense switch, amount maths, date chips, recents, sub-groups, tags, not counted) | FAB > Transaction | `finance-form.js`, `finance-form-ui.js` |
+| Tags: Fixed / Regular / Occasional / One-time, Need / Want / Savings; "Don't count in net balance" for a record or a whole project | Log form; project card button | `finance-form.js`, `finance-ui.js`, `finance-utils.js` |
+| Tag cleanup (bulk tag untagged records) | ⋮ > Tag cleanup; Reports button | `finance-tagup.js` |
+| Quick add (pinned and recent records) | FAB > Quick add | `finance-templates.js` |
+| Swipe actions, undo / redo, search and filters | Finance rows; ledger card | `finance-swipe.js`, `finance-history.js`, `finance-search.js` |
+| Recurring rules with Post / Skip confirmation, Post now | ⋮ > Recurring; bell | `finance-recurring.js`, `finance-upcoming.js` |
+| Notification bell (recurring to confirm, loans and credit due) | header | `finance-upcoming.js` |
+| Budgets per Main Group | Charts | `finance-budgets.js` |
+| Charts, Reports (month and year, cost structure, baseline, what changed, PDF) | tap Net Income card | `finance-charts.js`, `finance-reports.js` |
+| Balance sheet: loans you owe and credit you gave, payments, overdue | line under Net Income; ⋮ > Balance sheet | `finance-balance.js` |
+| Import CSV / Excel (with tags and defaults), Export CSV | ⋮ > Import / Export | `finance-import.js`, `finance-export.js` |
+| Connected databases (live API rows, default tags) and the Copy AI prompt | Profile > Import Databases | `profile.js`, `db-connect-prompt.js` |
+
+**Teaching**
+| Feature | Where in the app | Code |
+|---|---|---|
+| Teaching load generator (weekly sessions, live totals, skip dates, duplicate check, remembered school and rates) | FAB > Teaching load | `hours-logger.js` |
+| Teaching dashboard: month stepper, tiles, status tabs, grouped sessions, search, selection bar (mark paid, edit, duplicate, delete) | Records tab | `records-viewer.js` |
+| Paid history summary | Records tiles | `records-viewer.js`, `payment-ledger.js` |
+
+**Resources and app**
+| Feature | Where in the app | Code |
+|---|---|---|
+| Resource links: collapsible categories, search, archive | Resources tab; FAB > Resource link | `resources.js` |
+| Auto-update (version stamp, banner, "Update ready" pill, Profile > Check for updates) | automatic; Profile menu footer | `version.js`, `updater.js` |
+| Bottom bar tucks away while sheets are open | automatic | `styles.css` |
+| Installable app (PWA) | browser install | `pwa.js`, `sw.js` |
+| Profile, avatar, password | Profile | `profile.js`, `auth.js` |
+
 ## Known Gaps & Roadmap
 Features not yet in the portal. Update the status when an item ships. Work top-down within each group.
 
 | Priority | Feature | Area | Status |
 |---|---|---|---|
 | 1 | Recurring transactions (rent, subscriptions, salary) | Finance | Done |
-| 2 | Finance export (CSV / Excel of the filtered ledger) | Finance | Done |
+| 2 | Finance export (CSV of the filtered ledger) | Finance | Done |
 | 3 | Charts (spending by group, income vs expense trend) | Finance | Done |
 | 4 | Monthly budgets per Main Group with progress bars | Finance | Done |
-| 5 | Search and filters (text, group, project, amount range) | Finance | Planned |
+| 5 | Search and filters (text, tags, project, type) | Finance | Done |
 | 6 | Duplicate detection on CSV/Excel import | Finance | Planned |
-| 7 | Earnings summary per month / university | Teaching | Planned |
-| 8 | Unpaid-record reminders (days outstanding) | Teaching | Planned |
+| 7 | Earnings summary per month / university | Teaching | Partly (month tiles on the dashboard; no per-university view) |
+| 8 | Unpaid-record reminders (days outstanding) | Teaching | Partly (age shown on the dashboard; not in the bell yet) |
 | 9 | PDF statement / invoice per school and period | Teaching | Planned |
 | 10 | Calendar view of sessions | Teaching | Planned |
 | 11 | Offline logging with background sync | App | Planned |
@@ -104,6 +141,11 @@ Features not yet in the portal. Update the status when an item ships. Work top-d
 | 13 | PIN / biometric lock | App | Planned |
 | 14 | Receipt capture from camera | App | Planned |
 | 15 | Full data backup and restore | App | Planned |
+| 16 | Loan interest and a link from loan payments to the ledger | Finance | Planned |
+| 17 | 3-month forecast from recurring rules and loan due dates | Finance | Planned |
+| 18 | Chart filters by tag (Needs only, Wants only) and fixed-bill variance flag | Finance | Planned |
+| 19 | Unpaid teaching sessions in the bell | Teaching | Planned |
+| 20 | Real API sign-in checks (the Worker still trusts the client user id) | Security | Planned |
 
 ## Development Directives
 When asked to add features, debug, or refactor, you must strictly adhere to the following rules:
@@ -120,6 +162,9 @@ When asked to add features, debug, or refactor, you must strictly adhere to the 
    * **Headings:** the first control or heading is not hidden under the top header.
    Do not use this as a reason to re-read or re-test unrelated files. Check just these, report a failure with the measured numbers, and add each new window to the clearance loop in `shelltest.cjs`.
 8. **Bump the version on every deploy.** Before each push to `main` that changes anything under the frontend, set a new value in `js/version.js` (`YYYY-MM-DD.n`). Open copies of the site check that file when they regain focus, come back online, and every 5 minutes; when it differs from the version they loaded, they reload themselves (they wait while a sheet or window is open, so typing is never lost, and never reload twice in a minute for the same version). Forgetting the bump means open copies will not refresh.
+
+9. **Keep the Feature Index current.** In the same commit that ships, changes or removes a feature, update the *Feature Index* table (what, where in the app, which file) and the *Roadmap* status, and add a changelog bullet under Deploy with the rollback branch. Before reporting a batch as done, confirm the three places agree.
+10. **Verify the deploy.** After a push, confirm the Cloudflare checks for the commit succeeded (`gh api repos/gcalacdayuniv/teaching/commits/<sha>/check-runs`), and tell the user the version stamp to expect (Profile menu footer shows it, with *Check for updates*).
 
 ## Task
 Whenever the user requests an update, refactor, or addition to the My Finances, analyze which specific module/file requires changes, draft the exact logic needed using this separated file architecture, and output the fully updated structural file scripts.
@@ -154,3 +199,4 @@ Whenever the user requests an update, refactor, or addition to the My Finances, 
 * **Tags on import.** CSV/Excel import reads optional columns *Regularity*, *Need/Want* and *Not Counted* (Yes/No); the import window has *Defaults for blank cells* (a value in the file always wins). Export CSV and the template include the same three columns, so a file round-trips. Connected databases: the other API may send `regularity`, `necessity` and `exclude` per record; each database has default tags (set when adding it, editable from the tag icon in Profile > Import Databases; columns `Default_Regularity`, `Default_Necessity`, `Default_Exclude` on `Imported_Databases`, added automatically; action `update_imported_db_defaults`) used when a record arrives without them. The worker keeps only valid tag values. The Copy AI prompt describes the optional fields. Rollback: `backup/main-before-import-tags`.
 * **Teaching load screen redesign.** `js/hours-logger.js` + the `#logPanel` in `components.js`: one card per subject (hours quick chips, rate remembered per subject, first/last class, auto end time), a live line per subject ("Every Tuesday · 4 sessions · 12 hrs · ₱4,800"), review-dates chips (tap to skip a holiday), sessions already saved for the same subject, date and start time are skipped automatically (tap to include), duplicate-for-another-day, school remembered, inline errors (no alerts), a totals line and "Save N sessions". Date maths is local (no UTC shift). Worker unchanged (`add_hours_batch`). Rollback: `backup/main-before-teaching-load-ui`.
 * **Teaching dashboard (Records) redesign.** `#viewPanel` in `components.js` + `js/records-viewer.js`: month stepper chip (tap for a custom range or "Show all time"), summary tiles (rendered hrs + sessions, paid + last paid date, unpaid + age of the oldest outstanding session, red past 30 days), All / Unpaid / Paid segmented tabs, search by subject or school, sessions as cards grouped by week or by subject (toggle remembered) with subtotals, per-row status ("Unpaid · 12d", "Upcoming", "Paid Dec 6"), and a selection bar (count, total, Mark paid, Edit, Duplicate, Delete) that appears only when rows are picked. The existing modals (payment, edit, duplicate, summary) are unchanged and still read the checked rows. Rollback: `backup/main-before-teaching-dashboard`.
+* **Updater hardening, version display, Feature Index.** `js/updater.js` now ignores windows hidden by style, shows an *Update ready · tap to refresh* pill when a window keeps an update waiting, clears cached copies and reloads on a fresh URL; Profile menu footer shows the running version with *Check for updates*. README gained the *Feature Index*, new roadmap rows and Directives 9 and 10. Rollback: `backup/main-before-updater-hardening`.

@@ -8,6 +8,7 @@ import { ProfileManager } from './profile.js';
 import { FinanceManager } from './finance.js';
 import { PWA } from './pwa.js';
 import { Updater } from './updater.js';
+import { APP_VERSION } from './version.js';
 
 initApp();
 
@@ -20,6 +21,14 @@ function initApp() {
 
         PWA.init();
         Updater.init();
+        const verText = document.getElementById('appVersionText'), verBtn = document.getElementById('appCheckUpdateBtn');
+        if (verText) verText.textContent = APP_VERSION;
+        verBtn?.addEventListener('click', async () => {
+            verBtn.textContent = 'Checking…';
+            const r = await Updater.manualCheck();
+            verBtn.textContent = { latest: "You're up to date", updating: 'Updating…', offline: 'You are offline', error: 'Could not check' }[r.state] || 'Check for updates';
+            setTimeout(() => { verBtn.textContent = 'Check for updates'; }, 4000);
+        });
         AuthManager.init();
         AppRouter.init();
         LoggerManager.init();
