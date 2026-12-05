@@ -29,7 +29,10 @@ HTTP 200 with JSON in exactly this shape:
           "type": "Expense",
           "description": "Coffee beans",
           "amount": 450.5,
-          "project_name": "Cafe"
+          "project_name": "Cafe",
+          "regularity": "Regular",
+          "necessity": "Need",
+          "exclude": false
         }
       ]
     }
@@ -42,6 +45,10 @@ Fields (all required unless noted):
 - description: text
 - amount: a positive number (not a string, no currency symbol, no commas). The sign comes from "type".
 - project_name: optional text. It becomes a sub-group label in the app.
+- regularity: optional. One of "Fixed" (same amount every period), "Regular" (recurs, amount varies), "Occasional" or "One-time". Leave it out or empty if my data has nothing like it; the app then uses the default I set for this database.
+- necessity: optional, expenses only. One of "Need", "Want" or "Savings". Same rule: omit or empty is fine.
+- exclude: optional true/false. true means the record must NOT count toward my net balance. Omit or null to use the database default.
+If my data has a column that clearly maps to one of these three, map it; otherwise leave them out. Never guess.
 On a failure return {"success": false, "message": "reason"}. An empty list is fine: "transactions": [].
 
 CORS REQUIREMENTS (the most common reason this fails)

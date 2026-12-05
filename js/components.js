@@ -217,6 +217,14 @@ export function injectComponents() {
                             <label class="text-xs font-bold text-gray-500 mb-1 block">API URL</label>
                             <input type="url" id="importDbUrl" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-500" placeholder="https://api.example.com/data">
                         </div>
+                        <div class="rounded-lg border border-gray-100 bg-gray-50 p-2.5 space-y-2">
+                            <p class="text-[11px] font-bold text-gray-500">Defaults for records that arrive without tags</p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="importDbReg" aria-label="Default regularity" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white"><option value="">Regularity: none</option><option>Fixed</option><option>Regular</option><option>Occasional</option><option>One-time</option></select>
+                                <select id="importDbNec" aria-label="Default need or want" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white"><option value="">Need/Want: none</option><option>Need</option><option>Want</option><option>Savings</option></select>
+                            </div>
+                            <label class="flex items-center gap-2 text-xs font-semibold text-gray-600"><input type="checkbox" id="importDbExcl" class="w-4 h-4"> Don't count in net balance</label>
+                        </div>
                         <button type="submit" id="addImportDbBtn" class="bg-blue-600 text-white font-bold py-2 rounded-lg text-sm hover:bg-blue-700 transition shadow">Import Database</button>
                     </form>
                     <button type="button" id="copyDbPromptBtn" onclick="window.copyDbConnectPrompt(this)" class="w-full -mt-3 mb-5 flex items-center justify-center gap-2 border border-dashed border-blue-300 text-blue-700 bg-blue-50/60 hover:bg-blue-50 font-bold py-2 rounded-lg text-xs transition">

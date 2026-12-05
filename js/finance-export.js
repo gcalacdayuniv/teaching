@@ -1,4 +1,4 @@
-const HEADERS = ['Date', 'Type', 'Amount', 'Main Group', 'Sub Group 1', 'Sub Group 2', 'Sub Group 3', 'Sub Group 4', 'Sub Group 5', 'Description', 'Project'];
+const HEADERS = ['Date', 'Type', 'Amount', 'Main Group', 'Sub Group 1', 'Sub Group 2', 'Sub Group 3', 'Sub Group 4', 'Sub Group 5', 'Description', 'Project', 'Regularity', 'Need/Want', 'Not Counted'];
 
 // Neutralises spreadsheet formulas in text cells (=, +, -, @ at the start) so an exported
 // description can never execute when the file is opened in Excel or Sheets.
@@ -52,7 +52,8 @@ export const FinanceExport = {
         return rows.map(r => [
             r.date, r.type, Number(r.amount.toFixed(2)), safeText(r.group),
             safeText(r.sub[0]), safeText(r.sub[1]), safeText(r.sub[2]), safeText(r.sub[3]), safeText(r.sub[4]),
-            safeText(r.description), safeText(r.project)
+            safeText(r.description), safeText(r.project),
+            safeText(r.regularity), safeText(r.necessity), r.excluded ? 'Yes' : ''
         ]);
     },
 

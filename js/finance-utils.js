@@ -1,4 +1,25 @@
+const squash = (v) => String(v ?? '').toLowerCase().replace(/[^a-z]/g, '');
+
 export const FinanceUtils = {
+    // Tag readers shared by file import, connected databases and the form. Blank or unknown -> ''.
+    normRegularity(v) {
+        const k = squash(v);
+        return { fixed: 'Fixed', regular: 'Regular', occasional: 'Occasional', onetime: 'One-time', once: 'One-time' }[k] || '';
+    },
+    normNecessity(v) {
+        const k = squash(v);
+        return { need: 'Need', needs: 'Need', want: 'Want', wants: 'Want', savings: 'Savings', saving: 'Savings' }[k] || '';
+    },
+    // yes / true / 1 / "not counted" -> true, no / false / 0 -> false, anything else -> null (use the default)
+    parseFlag(v) {
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'number') return v === 1 ? true : v === 0 ? false : null;
+        const k = squash(v) || String(v ?? '').trim();
+        if (['yes', 'y', 'true', 'excluded', 'exclude', 'notcounted', 'dontcount', '1'].includes(k)) return true;
+        if (['no', 'n', 'false', 'counted', 'include', '0'].includes(k)) return false;
+        return null;
+    },
+
     formatMoney(amount) {
         return parseFloat(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },

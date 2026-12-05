@@ -13,7 +13,10 @@ const HEADER_ALIASES = {
     sub4: ['subgroup4', 'sub4'],
     sub5: ['subgroup5', 'sub5'],
     desc: ['description', 'desc', 'details', 'particulars', 'notes'],
-    project: ['project', 'projectname', 'event']
+    project: ['project', 'projectname', 'event'],
+    regularity: ['regularity', 'regular', 'recurrence'],
+    necessity: ['necessity', 'needwant', 'needorwant', 'needswants', 'need'],
+    excluded: ['notcounted', 'excludefromtotal', 'exclude', 'excluded', 'dontcount']
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -110,6 +113,7 @@ export const FinanceImport = {
         document.getElementById('finImportCancelBtn')?.addEventListener('click', () => this.closeImportModal());
         document.getElementById('finImportFile')?.addEventListener('change', (e) => this.handleImportFile(e));
         document.getElementById('finImportDateFormat')?.addEventListener('change', () => this.reparseImport());
+        ['finImportDefReg', 'finImportDefNec', 'finImportDefExcl'].forEach(id => document.getElementById(id)?.addEventListener('change', () => this.reparseImport()));
         document.getElementById('finImportConfirmBtn')?.addEventListener('click', () => this.submitImport());
         document.getElementById('finImportTemplateBtn')?.addEventListener('click', () => this.downloadImportTemplate());
     },
@@ -150,7 +154,15 @@ export const FinanceImport = {
                             </div>
                             <button type="button" id="finImportTemplateBtn" class="px-3 py-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl hover:bg-emerald-100 transition"><i class="fas fa-download mr-1"></i>Download Template</button>
                         </div>
-                        <p class="text-[11px] text-slate-500 leading-relaxed">Columns: Date, Type, Amount, Main Group, Sub Group 1-5, Description, Project. Required: Date, Amount, Main Group. <span class="text-slate-400">YYYY-MM-DD and Excel date cells are always read correctly.</span></p>
+                        <div class="rounded-xl bg-white border border-slate-100 p-2.5 space-y-2">
+                            <p class="text-[11px] font-bold text-slate-600">Defaults for blank cells <span class="font-normal text-slate-400">(a value in the file always wins)</span></p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="finImportDefReg" aria-label="Default regularity" class="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500"><option value="">Regularity: none</option><option>Fixed</option><option>Regular</option><option>Occasional</option><option>One-time</option></select>
+                                <select id="finImportDefNec" aria-label="Default need or want" class="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500"><option value="">Need/Want: none</option><option>Need</option><option>Want</option><option>Savings</option></select>
+                            </div>
+                            <label class="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" id="finImportDefExcl" class="w-4 h-4"> Don't count in net balance</label>
+                        </div>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">Columns: Date, Type, Amount, Main Group, Sub Group 1-5, Description, Project, plus optional Regularity (Fixed, Regular, Occasional, One-time), Need/Want (Need, Want, Savings) and Not Counted (Yes/No). Required: Date, Amount, Main Group. <span class="text-slate-400">YYYY-MM-DD and Excel date cells are always read correctly.</span></p>
                         <div id="finImportSummary" class="text-xs font-bold text-slate-700"></div>
                         <div id="finImportPreview" class="overflow-x-auto bg-white border border-slate-100 rounded-xl hidden"></div>
                     </div>
@@ -182,10 +194,10 @@ export const FinanceImport = {
 
     downloadImportTemplate() {
         const csv = [
-            'Date,Type,Amount,Main Group,Sub Group 1,Sub Group 2,Sub Group 3,Sub Group 4,Sub Group 5,Description,Project',
-            '2026-12-01,Expense,250.50,Food,Groceries,,,,,Weekly groceries,',
-            '2026-12-02,Income,1500,Salary,,,,,,December pay,',
-            '2026-12-03,Expense,3200,Travel,Flights,,,,,Manila to Siargao,Siargao Trip'
+            'Date,Type,Amount,Main Group,Sub Group 1,Sub Group 2,Sub Group 3,Sub Group 4,Sub Group 5,Description,Project,Regularity,Need/Want,Not Counted',
+            '2026-12-01,Expense,250.50,Food,Groceries,,,,,Weekly groceries,,Regular,Need,',
+            '2026-12-02,Income,1500,Salary,,,,,,December pay,,Fixed,,',
+            '2026-12-03,Expense,3200,Travel,Flights,,,,,Manila to Siargao,Siargao Trip,One-time,Want,Yes'
         ].join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a');
@@ -296,10 +308,24 @@ export const FinanceImport = {
                     subGroup4: text(get(row, 'sub4')),
                     subGroup5: text(get(row, 'sub5')),
                     description: text(get(row, 'desc')) || group,
-                    project: text(get(row, 'project'))
+                    project: text(get(row, 'project')),
+                    ...this.resolveImportTags(type, get(row, 'regularity'), get(row, 'necessity'), get(row, 'excluded'))
                 }
             };
         });
+    },
+
+    // Tags from the file win; blank or unrecognised cells fall back to the defaults chosen in the window
+    resolveImportTags(type, reg, nec, excl) {
+        const dReg = document.getElementById('finImportDefReg')?.value || '';
+        const dNec = document.getElementById('finImportDefNec')?.value || '';
+        const dEx = !!document.getElementById('finImportDefExcl')?.checked;
+        const flag = this.parseFlag(excl);
+        return {
+            regularity: this.normRegularity(reg) || dReg,
+            necessity: type === 'Expense' ? (this.normNecessity(nec) || dNec) : '',
+            excluded: flag === null ? dEx : flag
+        };
     },
 
     renderImportPreview() {
@@ -322,7 +348,7 @@ export const FinanceImport = {
                 <td class="px-2 py-1.5 ${d.type === 'Income' ? 'text-green-600' : 'text-red-600'} font-bold">${esc(d.type)}</td>
                 <td class="px-2 py-1.5 text-right font-bold whitespace-nowrap">${esc(d.amount)}</td>
                 <td class="px-2 py-1.5">${esc(path)}${d.project ? `<div class="text-[9px] text-indigo-600">${esc(d.project)}</div>` : ''}</td>
-                <td class="px-2 py-1.5">${bad ? `<span class="text-red-600 font-bold">${esc(r.errors.join(', '))}</span>` : esc(d.description)}</td>
+                <td class="px-2 py-1.5">${bad ? `<span class="text-red-600 font-bold">${esc(r.errors.join(', '))}</span>` : esc(d.description)}${(d.regularity || d.necessity || d.excluded) ? `<div class="text-[9px] text-violet-600">${esc([d.regularity, d.necessity, d.excluded ? 'Not counted' : ''].filter(Boolean).join(' · '))}</div>` : ''}</td>
             </tr>`;
         }).join('');
 
@@ -377,7 +403,8 @@ export const FinanceImport = {
                     subGroup4: d.subGroup4, subGroup5: d.subGroup5,
                     description: d.description, amount: d.amount,
                     projectId: proj ? proj.Project_ID : null,
-                    attachment: null
+                    attachment: null,
+                    regularity: d.regularity || null, necessity: d.necessity || null, excluded: !!d.excluded
                 };
             });
 

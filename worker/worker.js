@@ -157,6 +157,21 @@ const ensureBalanceSchema = once(async (env) => {
   ]);
 });
 
+// Connected databases can carry default tags (applied to rows that arrive without their own).
+const ensureImportedDbSchema = once(async (env) => {
+  for (const [col, type] of [['Default_Regularity', 'TEXT'], ['Default_Necessity', 'TEXT'], ['Default_Exclude', 'INTEGER DEFAULT 0']]) {
+    try {
+      await env.DB.prepare(`ALTER TABLE Imported_Databases ADD COLUMN ${col} ${type}`).run();
+    } catch (e) {
+      if (!/duplicate column|no such table/i.test(String(e && e.message))) throw e;
+    }
+  }
+});
+
+const REGULARITY_VALUES = ['Fixed', 'Regular', 'Occasional', 'One-time'];
+const NECESSITY_VALUES = ['Need', 'Want', 'Savings'];
+const pickTag = (v, list) => list.find((x) => x.toLowerCase() === String(v || '').trim().toLowerCase()) || null;
+
 const ensureBudgetsSchema = once(async (env) => {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS Budgets (
@@ -207,6 +222,9 @@ const SCHEMA_GUARDS = {
   delete_balance_item: ensureBalanceSchema,
   add_balance_payment: ensureBalanceSchema,
   delete_balance_payment: ensureBalanceSchema,
+  add_imported_db: ensureImportedDbSchema,
+  get_imported_dbs: ensureImportedDbSchema,
+  update_imported_db_defaults: ensureImportedDbSchema,
   save_budget: ensureBudgetsSchema,
   delete_budget: ensureBudgetsSchema
 };
@@ -388,9 +406,15 @@ export default {
 
         if (body.action === 'add_imported_db') {
           const dbId = crypto.randomUUID();
-          await env.DB.prepare("INSERT INTO Imported_Databases (ID, User_ID, Project_Name, API_URL) VALUES (?, ?, ?, ?)")
-            .bind(dbId, body.userId || body.id, body.projectName, body.apiUrl).run();
+          await env.DB.prepare("INSERT INTO Imported_Databases (ID, User_ID, Project_Name, API_URL, Default_Regularity, Default_Necessity, Default_Exclude) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .bind(dbId, body.userId || body.id, body.projectName, body.apiUrl, pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0).run();
           return new Response(JSON.stringify({ status: "success", dbId }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        if (body.action === 'update_imported_db_defaults') {
+          await env.DB.prepare("UPDATE Imported_Databases SET Default_Regularity = ?, Default_Necessity = ?, Default_Exclude = ? WHERE ID = ? AND User_ID = ?")
+            .bind(pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0, body.dbId, body.userId).run();
+          return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         if (body.action === 'remove_imported_db') {
@@ -584,7 +608,7 @@ export default {
                   record.date, record.type, record.group, 
                   record.subGroup1 || null, record.subGroup2 || null, record.subGroup3 || null, record.subGroup4 || null, record.subGroup5 || null, 
                   record.description, record.amount, record.projectId || null, record.attachment || null,
-                  record.regularity || null, record.necessity || null, record.excluded ? 1 : 0,
+                  pickTag(record.regularity, REGULARITY_VALUES), pickTag(record.necessity, NECESSITY_VALUES), record.excluded ? 1 : 0,
                   record.id, userId
                 );
             } else {
@@ -594,7 +618,7 @@ export default {
                   transId, userId, record.date, record.type, record.group, 
                   record.subGroup1 || null, record.subGroup2 || null, record.subGroup3 || null, record.subGroup4 || null, record.subGroup5 || null, 
                   record.description, record.amount, record.projectId || null, record.attachment || null,
-                  record.regularity || null, record.necessity || null, record.excluded ? 1 : 0
+                  pickTag(record.regularity, REGULARITY_VALUES), pickTag(record.necessity, NECESSITY_VALUES), record.excluded ? 1 : 0
                 );
             }
           });

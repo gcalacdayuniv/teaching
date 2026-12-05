@@ -201,6 +201,8 @@ export const FinanceManager = {
                         console.log(`STEP 5 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Data received ->`, extData);
 
                         if (extData.success && extData.data && extData.data.transactions) {
+                            // Tags sent by the other API win; blank ones take this database's defaults
+                            const dReg = this.normRegularity(db.Default_Regularity), dNec = this.normNecessity(db.Default_Necessity), dEx = Number(db.Default_Exclude) === 1;
                             const mapped = extData.data.transactions.map(t => ({
                                 Transaction_ID: t.id,
                                 Date: t.date,
@@ -214,6 +216,9 @@ export const FinanceManager = {
                                 Description: t.description,
                                 Amount: Number(t.amount),
                                 Project_ID: hasProjectName ? db.ID : null, // Null integrates it as an ordinary income/expense
+                                Regularity: this.normRegularity(t.regularity) || dReg,
+                                Necessity: t.type === 'Income' ? '' : (this.normNecessity(t.necessity) || dNec),
+                                Exclude_From_Total: (() => { const f = this.parseFlag(t.exclude ?? t.not_counted); return (f === null ? dEx : f) ? 1 : 0; })(),
                                 isExternal: true              
                             }));
                             externalTransactions.push(...mapped);
