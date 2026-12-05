@@ -5,6 +5,7 @@ import { FinanceForm } from './finance-form.js';
 import { FinanceImport } from './finance-import.js';
 import { FinanceRecurring } from './finance-recurring.js';
 import { FinanceBalance } from './finance-balance.js';
+import { FinanceTagUp } from './finance-tagup.js';
 import { FinanceExport } from './finance-export.js';
 import { FinanceCharts } from './finance-charts.js';
 import { FinanceBudgets } from './finance-budgets.js';
@@ -36,6 +37,7 @@ export const FinanceManager = {
     ...FinanceImport,
     ...FinanceRecurring,
     ...FinanceBalance,
+    ...FinanceTagUp,
     ...FinanceExport,
     ...FinanceCharts,
     ...FinanceBudgets,

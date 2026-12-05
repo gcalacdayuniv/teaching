@@ -45,6 +45,7 @@ export const FinanceUpcoming = {
         document.addEventListener('click', (e) => { if (!panel.classList.contains('hidden') && !e.target.closest('#finBellPanel, #finBellBtn')) this.toggleBell(false); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.toggleBell(false); });
         panel.addEventListener('click', (e) => {
+            if (e.target.closest('[data-open-balance]')) { this.toggleBell(false); return this.openBalance(); }
             const p = e.target.closest('button[data-post-now]');
             if (p) return this.postRecurringNow(p.dataset.postNow, p);
             const k = e.target.closest('button[data-skip]');
@@ -155,22 +156,35 @@ export const FinanceUpcoming = {
         const items = this.upcomingRules ? this.computeUpcoming(this.upcomingRules, today) : [];
         const due = items.filter(i => i.date <= today && i.pending);
         const soon = items.filter(i => !(i.date <= today && i.pending));
+        const bal = this.balanceAlerts ? this.balanceAlerts(today) : [];
+        const balOverdue = bal.filter(i => i.Due_Date < today).length;
 
         const badge = document.getElementById('finBellBadge');
         if (badge) {
-            badge.textContent = due.length > 9 ? '9+' : due.length;
-            badge.classList.toggle('hidden', !due.length);
-            badge.classList.toggle('flex', !!due.length);
+            const n = due.length + balOverdue;
+            badge.textContent = n > 9 ? '9+' : n;
+            badge.classList.toggle('hidden', !n);
+            badge.classList.toggle('flex', !!n);
         }
 
         const body = document.getElementById('finBellBody');
         if (!body) return;
-        if (!items.length) {
+        if (!items.length && !bal.length) {
             body.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center"><i class="fas fa-circle-check text-green-500 mr-1.5"></i>You're all caught up.</p>`;
             return;
         }
         const section = (title, list) => list.length
             ? `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">${title}</p><ul class="divide-y divide-slate-100">${list.map(i => this.upcomingRow(i, today)).join('')}</ul>` : '';
-        body.innerHTML = section(`To confirm · ${due.length}`, due) + section(`Coming up · next ${WINDOW_DAYS} days`, soon);
+        const balRows = bal.map(i => {
+            const left = this.remainingOf(i), over = i.Due_Date < today, loan = i.Kind === 'Loan';
+            const when = over ? `Overdue ${Math.round((new Date(today) - new Date(i.Due_Date)) / 86400000)}d` : i.Due_Date === today ? 'Due today' : `Due ${this.dueLabel(i.Due_Date, today)}`;
+            return `<li class="py-2.5"><button type="button" data-open-balance class="w-full flex items-center gap-3 text-left">
+                <span class="w-[72px] shrink-0 text-[11px] font-bold ${over ? 'text-red-600' : 'text-amber-600'}">${over ? '<i class="fas fa-triangle-exclamation mr-0.5"></i>' : ''}${esc(when)}</span>
+                <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(i.Party)}</span><span class="block text-[11px] text-slate-400">${loan ? 'You owe' : 'Owes you'}</span></span>
+                <span class="shrink-0 text-sm font-bold ${loan ? 'text-rose-600' : 'text-emerald-600'}">₱${this.formatMoney(left)}</span></button></li>`;
+        }).join('');
+        body.innerHTML = section(`To confirm · ${due.length}`, due)
+            + (bal.length ? `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">Loans &amp; credit · ${bal.length}</p><ul class="divide-y divide-slate-100">${balRows}</ul>` : '')
+            + section(`Coming up · next ${WINDOW_DAYS} days`, soon);
     }
 };

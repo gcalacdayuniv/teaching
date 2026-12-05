@@ -71,9 +71,11 @@ export const FinanceReports = {
         };
     },
 
-    structureHtml(st) {
+    structureHtml(st, extra = '') {
         const m = (n) => `₱${this.formatMoney(n)}`;
-        if (!st.hasTags) return `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Cost structure</h4><p class="text-xs text-slate-400">Tag records as Fixed, Regular, Need or Want when logging to see how much of your spending is truly recurring.</p>`;
+        const cleanup = this.untaggedCount ? this.untaggedCount() : 0;
+        const cleanBtn = cleanup ? `<button type="button" onclick="FinanceManager.openTagUp()" class="mt-3 w-full py-2.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold"><i class="fas fa-tags mr-1.5"></i>Tag ${cleanup} untagged record${cleanup === 1 ? '' : 's'}</button>` : '';
+        if (!st.hasTags) return `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Cost structure</h4><p class="text-xs text-slate-400">Tag records as Fixed, Regular, Need or Want to see how much of your spending is truly recurring.</p>${cleanBtn}`;
         const pct = (n, t) => t ? `${(n / t * 100).toFixed(0)}%` : '0%';
         const bars = (title, obj, total) => {
             const items = Object.entries(obj).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -84,13 +86,14 @@ export const FinanceReports = {
         };
         return `
             <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Cost structure</h4>
+            ${extra}
             <div class="grid grid-cols-2 gap-2.5">
                 ${this.kpi('Recurring cost', m(st.recurringCost), `<span class="text-slate-500">Fixed + regular · ${pct(st.recurringCost, st.expTotal)} of spending</span>`)}
                 ${this.kpi('Not recurring', m(st.expTotal - st.recurringCost), `<span class="text-slate-500">Occasional, one-time, untagged</span>`)}
                 ${this.kpi('Regular income', m(st.recurringIncome), `<span class="text-slate-500">${pct(st.recurringIncome, st.incTotal)} of income</span>`)}
                 ${this.kpi('Irregular income', m(st.incTotal - st.recurringIncome), `<span class="text-slate-500">Occasional, one-time, untagged</span>`)}
             </div>
-            ${bars('Spending by regularity', st.reg, st.expTotal)}${bars('Spending by need / want', st.nec, st.expTotal)}${bars('Income by regularity', st.ireg, st.incTotal)}`;
+            ${bars('Spending by regularity', st.reg, st.expTotal)}${bars('Spending by need / want', st.nec, st.expTotal)}${bars('Income by regularity', st.ireg, st.incTotal)}${cleanBtn}`;
     },
 
     structureSections(st) {
@@ -102,6 +105,53 @@ export const FinanceReports = {
             { heading: 'Spending by need / want', columns: ['Kind', 'Amount', 'Share'], widths: [0.5, 0.3, 0.2], rows: rows(st.nec, st.expTotal) },
             { heading: 'Income by regularity', columns: ['Kind', 'Amount', 'Share'], widths: [0.5, 0.3, 0.2], rows: rows(st.ireg, st.incTotal) }
         ].filter(x => x.rows.length);
+    },
+
+    // Average monthly Fixed + Regular spending over the last 3 months that have any, and how many
+    // months of that your cash would cover (cash = all-time net income + loan / credit movements).
+    buildBaseline(key) {
+        const rows = this.reportRows();
+        const vals = [0, -1, -2].map(d => {
+            const k = this.shiftKey(key, d);
+            return rows.filter(r => r.type === 'Expense' && r.date && r.date.slice(0, 7) === k && (r.regularity === 'Fixed' || r.regularity === 'Regular')).reduce((a, r) => a + r.amount, 0);
+        }).filter(v => v > 0);
+        if (!vals.length) return null;
+        const avg = vals.reduce((a, v) => a + v, 0) / vals.length;
+        const net = rows.reduce((a, r) => a + (r.type === 'Income' ? r.amount : -r.amount), 0);
+        const cash = net + (this.cashDelta ? this.cashDelta(() => true) : 0);
+        return { avg, months: vals.length, cash, runway: cash > 0 ? cash / avg : null };
+    },
+
+    baselineHtml(b) {
+        if (!b) return '';
+        const m = (n) => `₱${this.formatMoney(n)}`;
+        const run = b.runway === null ? '<span class="text-red-600 font-semibold">▼ cash is not above zero</span>' : `<span class="text-slate-500">${m(Math.abs(b.cash))} cash on hand</span>`;
+        return `<div class="grid grid-cols-2 gap-2.5 mb-2.5">
+            ${this.kpi('Monthly baseline', m(b.avg), `<span class="text-slate-500">Fixed + regular · avg of ${b.months} month${b.months === 1 ? '' : 's'}</span>`)}
+            ${this.kpi('Cash covers', b.runway === null ? '—' : `${b.runway.toFixed(1)} mo`, run)}
+        </div>`;
+    },
+
+    // Biggest movements by group against last month, said in words
+    buildChanges(g, gp, hasPrev) {
+        if (!hasPrev) return [];
+        const m = (n) => `₱${this.formatMoney(n)}`;
+        const rows = [...new Set([...Object.keys(g), ...Object.keys(gp)])].map(name => {
+            const cur = g[name] || 0, prev = gp[name] || 0, delta = cur - prev;
+            let text;
+            if (!prev) text = `new this month`;
+            else if (!cur) text = `none this month (was ${m(prev)})`;
+            else text = `${delta > 0 ? 'up' : 'down'} ${m(Math.abs(delta))} (${delta > 0 ? '+' : '-'}${Math.abs(delta / prev * 100).toFixed(0)}%)`;
+            return { name, cur, prev, delta, text, up: delta > 0 };
+        }).filter(r => Math.abs(r.delta) >= 1);
+        const ups = rows.filter(r => r.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, 3);
+        const downs = rows.filter(r => r.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 3);
+        return [...ups, ...downs];
+    },
+
+    changesHtml(list, prevLabel) {
+        if (!list.length) return '';
+        return `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1">What changed vs ${esc(prevLabel)}</h4><ul class="divide-y divide-slate-100">${list.map(c => `<li class="flex items-center gap-2 py-2 text-sm"><span class="shrink-0 w-4 ${c.up ? 'text-red-600' : 'text-green-600'} font-bold">${c.up ? '▲' : '▼'}</span><span class="flex-1 min-w-0 truncate font-semibold text-slate-700">${esc(c.name)}</span><span class="shrink-0 text-xs ${c.up ? 'text-red-600' : 'text-green-600'} font-semibold">${esc(c.text)}</span></li>`).join('')}</ul>`;
     },
 
     // ---- data models (also what the PDF prints) ---------------------------------------
@@ -128,6 +178,7 @@ export const FinanceReports = {
         return {
             key, prevKey, label: this.monthLabel(key, true), prevLabel: this.monthLabel(prevKey),
             totals: t, prevTotals: tp, categories, biggest, structure: this.buildStructure(cur),
+            baseline: this.buildBaseline(key), changes: this.buildChanges(g, gp, tp.expense > 0),
             savingsRate: t.income > 0 ? (t.net / t.income) * 100 : null,
             dailyAvg: elapsed ? t.expense / elapsed : 0, hasData: cur.length > 0, count: cur.length
         };
@@ -206,7 +257,8 @@ export const FinanceReports = {
                 ${this.kpi('Savings rate', r.savingsRate === null ? '—' : `${r.savingsRate.toFixed(0)}%`, `<span class="text-slate-500">${m(r.dailyAvg)} / day spent</span>`)}
             </div>
             ${cats ? `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Spending by group</h4><div>${cats}</div>` : ''}
-            ${this.structureHtml(r.structure)}
+            ${this.changesHtml(r.changes, r.prevLabel)}
+            ${this.structureHtml(r.structure, this.baselineHtml(r.baseline))}
             ${big ? `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1">Largest expenses</h4><ul class="divide-y divide-slate-100">${big}</ul>` : ''}`;
     },
 
@@ -268,6 +320,8 @@ export const FinanceReports = {
             sections: [
                 { heading: 'Spending by group', columns: ['Group', 'Amount', 'Share', `vs ${r.prevLabel}`], widths: [0.4, 0.25, 0.15, 0.2], rows: r.categories.map(c => [c.name, this.pdfMoney(c.amount), `${c.share.toFixed(0)}%`, pct(c.amount, c.prev)]) },
                 { heading: 'Largest expenses', columns: ['Date', 'Description', 'Amount'], widths: [0.2, 0.55, 0.25], rows: r.biggest.map(b => [b.date, `${b.description || b.group}`, this.pdfMoney(b.amount)]) },
+                ...(r.changes.length ? [{ heading: `What changed vs ${r.prevLabel}`, columns: ['Group', 'Change', 'This month'], widths: [0.4, 0.35, 0.25], rows: r.changes.map(c => [c.name, c.text.replace(/₱/g, 'PHP '), this.pdfMoney(c.cur)]) }] : []),
+                ...(r.baseline ? [{ heading: 'Monthly baseline', columns: ['Measure', 'Value'], widths: [0.6, 0.4], rows: [['Fixed + regular, monthly average', this.pdfMoney(r.baseline.avg)], ['Months of baseline covered by cash', r.baseline.runway === null ? '-' : r.baseline.runway.toFixed(1)]] }] : []),
                 ...this.structureSections(r.structure)
             ]
         };

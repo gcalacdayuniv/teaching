@@ -26,7 +26,17 @@ export const FinanceBalance = {
             }
         } catch (e) { /* offline: keep what we have */ }
         this.updateCashLine();
+        this.renderUpcoming?.();
         if (this._balVisible()) this.renderBalance();
+    },
+
+    // Loans and credit that are overdue or due within `days` days, soonest first
+    balanceAlerts(today, days = 7) {
+        const [y, m, d] = today.split('-').map(Number);
+        const horizon = new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+        return this.balance.items
+            .filter(i => i.Due_Date && i.Due_Date <= horizon && this.remainingOf(i) > 0)
+            .sort((a, b) => a.Due_Date.localeCompare(b.Due_Date));
     },
 
     paidOf(id) { return r2(this.balance.payments.filter(p => p.Item_ID === id).reduce((a, p) => a + Number(p.Amount), 0)); },
