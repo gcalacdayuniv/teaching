@@ -86,7 +86,7 @@ export const FinanceUI = {
                         <div class="sticky bottom-0 -mx-4 -mb-4 px-4 py-3 bg-white/95 backdrop-blur border-t border-slate-100 flex gap-3">
                             <button type="button" id="financeDeleteBtn" class="hidden px-4 py-2 bg-red-100 text-red-600 rounded-xl font-semibold hover:bg-red-200 transition shadow-sm" title="Delete Transaction"><i class="fas fa-trash"></i></button>
                             <button type="button" onclick="FinanceManager.closeRecordForm()" class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-xl font-semibold hover:bg-gray-300 transition shadow-sm">Cancel</button>
-                            <button type="submit" id="financeSubmitBtn" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition shadow-sm">Save Records</button>
+                            <button type="submit" id="financeSubmitBtn" class="flex-[2] px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition shadow-sm whitespace-nowrap">Save Records</button>
                         </div>
                     </form>
                 </div>

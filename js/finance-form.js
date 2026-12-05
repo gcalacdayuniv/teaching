@@ -239,45 +239,57 @@ export const FinanceForm = {
         div.id = `fin-entry-${idx}`;
         div.className = 'fin-entry bg-white border border-gray-200 rounded-2xl p-3.5 relative shadow-sm transition-all duration-300';
 
-        const today = new Date().toISOString().split('T')[0];
+        const today = this.localDateStr();
         const groupValue = this.currentPrefillGroup ? `value="${this.currentPrefillGroup}"` : '';
         const projectValue = this.currentProjectName ? `value="${this.currentProjectName}"` : '';
+        const inp = 'w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400';
 
         div.innerHTML = `
             ${idx > 0 ? `<button type="button" onclick="this.parentElement.remove()" class="absolute -top-2 -right-2 bg-red-100 text-red-600 hover:bg-red-600 hover:text-white rounded-full w-5 h-5 flex items-center justify-center transition shadow-sm border border-white z-10"><i class="fas fa-times text-[10px]"></i></button>` : ''}
-            
-            <div class="mb-1.5">
-                <input type="text" id="finProject_${idx}" list="dl_Projects" class="w-full px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Project (New or Existing)" ${projectValue}>
+
+            <div class="fin-seg grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-3" role="group" aria-label="Transaction type">
+                <button type="button" data-type="Expense" class="fin-seg-btn py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition"><i class="fas fa-arrow-up text-xs"></i>Expense</button>
+                <button type="button" data-type="Income" class="fin-seg-btn py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition"><i class="fas fa-arrow-down text-xs"></i>Income</button>
             </div>
-            
-            <div class="flex gap-1.5 mb-1.5 items-center">
-                <select id="finType_${idx}" class="flex-1 px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" required>
-                    <option value="Expense">Expense</option>
-                    <option value="Income">Income</option>
-                </select>
-                <input type="date" id="finDate_${idx}" class="flex-1 px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" value="${today}" required>
-            </div>
-            
-            <div class="flex gap-1.5 mb-1.5 items-center">
+            <select id="finType_${idx}" class="hidden" required tabindex="-1" aria-hidden="true">
+                <option value="Expense">Expense</option>
+                <option value="Income">Income</option>
+            </select>
+
+            <div class="flex items-center gap-2">
                 <div class="relative flex-1">
-                    <span class="absolute left-2 top-[7px] text-gray-400 font-bold text-[11px]">₱</span>
-                    <input type="text" inputmode="text" id="finAmt_${idx}" onblur="FinanceManager.calculateAmount(this)" class="w-full pl-5 pr-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-bold text-gray-800 outline-none focus:ring-1 focus:ring-blue-500" placeholder="e.g. 100+50" required>
+                    <span class="fin-cur absolute left-3.5 top-1/2 -translate-y-1/2 text-xl font-bold text-slate-400 pointer-events-none">₱</span>
+                    <input type="text" inputmode="text" autocomplete="off" id="finAmt_${idx}" onblur="FinanceManager.calculateAmount(this)" class="fin-amt w-full pl-9 pr-3 py-3 bg-white border border-gray-200 rounded-xl text-2xl font-extrabold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400" placeholder="0.00  (or 100+50)" required>
                 </div>
-                <div class="flex items-center justify-center px-1">
-                    <label for="finFile_${idx}" title="Add/Update Image" class="cursor-pointer text-gray-400 hover:text-blue-500 transition relative">
-                        <i class="fas fa-image text-[14px]"></i>
-                        <span id="finFileBadge_${idx}" class="hidden absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-500 border border-white rounded-full"></span>
+                <div class="flex items-center justify-center">
+                    <label for="finFile_${idx}" title="Add/Update Image" class="cursor-pointer text-slate-400 hover:text-blue-500 transition relative w-11 h-11 rounded-xl bg-white border border-gray-200 flex items-center justify-center">
+                        <i class="fas fa-image text-base"></i>
+                        <span id="finFileBadge_${idx}" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border border-white rounded-full"></span>
                     </label>
-                    <input type="file" id="finFile_${idx}" accept="image/*" class="hidden" onchange="document.getElementById('finFileBadge_${idx}').classList.remove('hidden'); document.getElementById('finFileBadge_${idx}').className='absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-500 border border-white rounded-full';">
+                    <input type="file" id="finFile_${idx}" accept="image/*" class="hidden" onchange="document.getElementById('finFileBadge_${idx}').classList.remove('hidden'); document.getElementById('finFileBadge_${idx}').className='absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border border-white rounded-full';">
                     <input type="hidden" id="finExistingFile_${idx}">
                 </div>
             </div>
+            <p id="finAmtHint_${idx}" class="text-[11px] font-semibold text-slate-500 h-4 mt-1 mb-1 px-1" aria-live="polite"></p>
 
-            <div class="mb-1.5">
-                <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="w-full px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Main Group" ${groupValue} required>
+            <div class="fin-dates flex items-center gap-1.5 mb-3">
+                <button type="button" data-day="0" class="fin-chip px-3 py-1.5 rounded-full text-xs font-bold border transition">Today</button>
+                <button type="button" data-day="-1" class="fin-chip px-3 py-1.5 rounded-full text-xs font-bold border transition">Yesterday</button>
+                <input type="date" id="finDate_${idx}" class="fin-date flex-1 min-w-0 px-2 py-1.5 bg-white border border-gray-200 rounded-full text-xs font-semibold outline-none focus:ring-2 focus:ring-blue-500/40" value="${today}" required aria-label="Date">
             </div>
 
-            <div id="subgroups-container-${idx}" class="flex flex-col gap-1 mt-1.5 bg-gray-50/50 p-1.5 rounded border border-dashed border-gray-200">
+            <div class="mb-2.5">
+                <input type="text" id="finDesc_${idx}" list="dl_Desc_${idx}" autocomplete="off" class="${inp}" placeholder="What was it for?" required>
+                <datalist id="dl_Desc_${idx}"></datalist>
+            </div>
+
+            <div class="mb-1">
+                <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="${inp}" placeholder="Main group" ${groupValue} required>
+            </div>
+            <div id="finRecents_${idx}" style="display:none" class="fin-recents flex gap-1.5 overflow-x-auto scrollbar-hide pb-1 pt-1.5 -mx-0.5 px-0.5" aria-label="Recent categories"></div>
+
+            <button type="button" id="finSubToggle_${idx}" class="mt-1.5 text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-plus text-[10px]"></i>Sub-group</button>
+            <div id="subgroups-container-${idx}" style="display:none" class="flex flex-col gap-1 mt-1.5 bg-gray-50/50 p-1.5 rounded border border-dashed border-gray-200">
                 <div class="flex items-center gap-1" id="sg-row-1-${idx}">
                     <i class="fas fa-level-up-alt rotate-90 text-gray-300 text-[10px] ml-1"></i>
                     <input type="text" id="finSubGroup1_${idx}" list="dl_SubGroup1" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 1)" class="flex-1 px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Sub Group 1">
@@ -308,13 +320,16 @@ export const FinanceForm = {
                 </div>
             </div>
 
-            <div class="mt-1.5">
-                <input type="text" id="finDesc_${idx}" class="w-full px-2 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500" placeholder="Description" required>
+
+            <div id="finProjectWrap_${idx}" class="mt-1.5">
+                <button type="button" id="finProjToggle_${idx}" class="text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-folder-plus text-[10px]"></i>Project</button>
+                <input type="text" id="finProject_${idx}" list="dl_Projects" class="hidden ${inp} mt-1" placeholder="Project (new or existing)" ${projectValue}>
             </div>
             <input type="hidden" id="finId_${idx}">
         `;
         container.appendChild(div);
         this.decorateEntry(div, idx);
+        this.enhanceEntry(div, idx);
     },
 
     // Collapsible entry "window": a header (chevron, item number, live summary, remove) over the form body.

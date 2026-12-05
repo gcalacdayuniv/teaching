@@ -16,6 +16,7 @@ import { FinanceSwipe } from './finance-swipe.js';
 import { FinanceReports } from './finance-reports.js';
 import { FinanceCollapse } from './finance-collapse.js';
 import { FinanceSettings } from './finance-settings.js';
+import { FinanceFormUi } from './finance-form-ui.js';
 
 export const FinanceManager = {
     recordEntries: [],
@@ -45,6 +46,7 @@ export const FinanceManager = {
     ...FinanceReports,
     ...FinanceCollapse,
     ...FinanceSettings,
+    ...FinanceFormUi,
 
     init() {
         this.initSettings();
@@ -66,6 +68,7 @@ export const FinanceManager = {
         this.initHistory();
         this.initTemplates();
         this.initCollapse();
+        this.initFormUi();
         this.renderSkeleton();
         document.getElementById('financeSubmitBtn')?.addEventListener('click', () => this.expandInvalidEntries(), true);
     },
