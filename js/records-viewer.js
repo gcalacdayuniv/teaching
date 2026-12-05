@@ -2,6 +2,7 @@ import { CONFIG, Utils, API } from './globals.js';
 
 export const RecordsManager = {
     cachedData: [],
+    view: (() => { try { return localStorage.getItem('teachRecView') === 'subject' ? 'subject' : 'week'; } catch (e) { return 'week'; } })(),
 
     init: () => {
         const startInput = document.getElementById('filterStart');
@@ -34,16 +35,32 @@ export const RecordsManager = {
         document.querySelectorAll('.record-tab').forEach(tab => {
             tab.addEventListener('click', (e) => {
                 document.querySelectorAll('.record-tab').forEach(t => {
-                    t.classList.remove('border-blue-600', 'text-blue-600');
-                    t.classList.add('border-transparent', 'text-gray-500');
+                    const on = t === e.currentTarget;
+                    t.className = 'record-tab py-2 rounded-[10px] text-xs font-bold ' + (on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500');
+                    t.setAttribute('aria-selected', String(on));
                 });
-                e.target.classList.remove('border-transparent', 'text-gray-500');
-                e.target.classList.add('border-blue-600', 'text-blue-600');
-                
-                document.getElementById('filterType').value = e.target.dataset.type;
+                document.getElementById('filterType').value = e.currentTarget.dataset.type;
                 RecordsManager.fetchData();
             });
         });
+
+        // Month chip opens the custom range; search and grouping re-draw from the loaded data
+        document.getElementById('recMonthChip')?.addEventListener('click', () => {
+            const box = document.getElementById('recRangeBox'), chip = document.getElementById('recMonthChip');
+            const open = box.style.display === 'none';
+            box.style.display = open ? 'block' : 'none';
+            chip.setAttribute('aria-expanded', String(open));
+        });
+        document.getElementById('recSearch')?.addEventListener('input', () => RecordsManager.render());
+        document.getElementById('recViewToggle')?.addEventListener('click', () => {
+            RecordsManager.view = RecordsManager.view === 'subject' ? 'week' : 'subject';
+            try { localStorage.setItem('teachRecView', RecordsManager.view); } catch (e) { /* optional */ }
+            RecordsManager.render();
+        });
+        document.getElementById('viewPanel')?.addEventListener('change', (e) => {
+            if (e.target.classList.contains('record-checkbox') || e.target.id === 'selectAllRecords') RecordsManager.updateSelection();
+        });
+        ['cardRendered', 'cardPaid', 'cardUnpaid'].forEach(id => document.getElementById(id)?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }));
 
         const selectAll = document.getElementById('selectAllRecords');
         if (selectAll) {
@@ -53,6 +70,8 @@ export const RecordsManager = {
                 });
             });
         }
+
+        RecordsManager.updateSelection();
 
         // Action Buttons Events
         const markPaidBtn = document.getElementById('markPaidBtn');
@@ -507,68 +526,164 @@ export const RecordsManager = {
         modal.classList.add('flex');
     },
 
+    // ---------- list ----------
+    // Whole pesos without trailing .00 (fits the tiles on a phone)
+    money: (n) => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }),
+
+    day: (v) => String(v || '').slice(0, 10),
+
+    fmtDate: (v, opts = { month: 'short', day: 'numeric' }) => {
+        const d = RecordsManager.day(v);
+        if (!d) return '-';
+        const [y, m, dd] = d.split('-').map(Number);
+        return new Date(y, m - 1, dd).toLocaleDateString('en-US', opts);
+    },
+
+    fmtTime: (t) => {
+        const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+        if (!m) return '';
+        const h = Number(m[1]);
+        return `${h % 12 || 12}:${m[2]} ${h >= 12 ? 'PM' : 'AM'}`;
+    },
+
+    monthLabel: (start, end) => {
+        if (!start && !end) return 'All time';
+        const s = RecordsManager.day(start), e = RecordsManager.day(end);
+        const [sy, sm] = s.split('-').map(Number);
+        if (s && e && s.slice(0, 7) === e.slice(0, 7) && s.endsWith('-01') && Number(e.slice(8)) === new Date(sy, sm, 0).getDate()) {
+            return RecordsManager.fmtDate(s, { month: 'long', year: 'numeric' });
+        }
+        return `${RecordsManager.fmtDate(s || e)} – ${RecordsManager.fmtDate(e || s, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    },
+
+    daysSince: (v) => {
+        const [y, m, d] = RecordsManager.day(v).split('-').map(Number);
+        const now = new Date();
+        return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86400000);
+    },
+
+    weekStart: (v) => {
+        const [y, m, d] = RecordsManager.day(v).split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+        return Utils.formatDateYYYYMMDD(dt);
+    },
+
+    updateSelection: () => {
+        const boxes = [...document.querySelectorAll('.record-checkbox')];
+        const checked = boxes.filter(b => b.checked);
+        const sum = checked.reduce((a, b) => a + (Number(b.dataset.earn) || 0), 0);
+        const bar = document.getElementById('recSelBar');
+        if (!bar) return;
+        bar.style.display = checked.length ? 'flex' : 'none';
+        document.getElementById('recSelCount').textContent = checked.length;
+        document.getElementById('recSelAmt').textContent = RecordsManager.money(sum);
+        document.getElementById('recSelectRow').style.display = boxes.length ? 'flex' : 'none';
+        const all = document.getElementById('selectAllRecords');
+        if (all) { all.checked = boxes.length > 0 && checked.length === boxes.length; all.indeterminate = checked.length > 0 && checked.length < boxes.length; }
+        boxes.forEach(b => b.closest('[data-row]')?.classList.toggle('ring-2', b.checked));
+        boxes.forEach(b => b.closest('[data-row]')?.classList.toggle('ring-blue-400', b.checked));
+    },
+
+    rowHtml: (r) => {
+        const paid = r.Payment_Status === 'Paid';
+        const earn = Utils.parseCurrency(r.Total_Earnings);
+        const t1 = RecordsManager.fmtTime(r.Start_Time), t2 = RecordsManager.fmtTime(r.End_Time);
+        const days = RecordsManager.daysSince(r.Date);
+        let chip;
+        if (paid) chip = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-700"><i class="fas fa-check mr-0.5"></i>Paid${r.Date_Paid ? ' ' + RecordsManager.fmtDate(r.Date_Paid) : ''}</span>`;
+        else if (days < 0) chip = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Upcoming</span>';
+        else chip = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${days > 30 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">Unpaid${days > 0 ? ' · ' + days + 'd' : ''}</span>`;
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        return `
+            <label data-row class="flex items-start gap-3 px-3 py-2.5 ${paid ? '' : 'cursor-pointer'} rounded-xl transition">
+                <span class="w-5 pt-0.5 shrink-0 flex justify-center">${paid ? '<i class="fas fa-circle-check text-green-500 text-sm"></i>' : `<input type="checkbox" value="${esc(r.Entry_ID)}" data-earn="${earn}" class="record-checkbox w-4 h-4 rounded text-blue-600">`}</span>
+                <span class="flex-1 min-w-0">
+                    <span class="flex items-baseline justify-between gap-2"><span class="font-bold text-sm text-slate-800 truncate">${esc(r.Subject_Code)}</span><span class="font-bold text-sm text-slate-800 shrink-0">${RecordsManager.money(earn)}</span></span>
+                    <span class="block text-[11px] text-slate-500 truncate">${RecordsManager.fmtDate(r.Date, { weekday: 'short', month: 'short', day: 'numeric' })}${t1 ? ` · ${t1}${t2 ? '–' + t2 : ''}` : ''} · ${parseFloat(r.Total_Hours || 0)} hr${parseFloat(r.Total_Hours) === 1 ? '' : 's'}</span>
+                    <span class="flex items-center justify-between gap-2 mt-1"><span class="text-[10px] text-slate-400 truncate">${esc(r.University)}${r.College ? ' · ' + esc(r.College) : ''}</span>${chip}</span>
+                </span>
+            </label>`;
+    },
+
+    render: () => {
+        const body = document.getElementById('dataTableBody');
+        if (!body) return;
+        const start = document.getElementById('filterStart').value, end = document.getElementById('filterEnd').value, type = document.getElementById('filterType').value;
+        const q = (document.getElementById('recSearch')?.value || '').trim().toLowerCase();
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        // Rows for the month and status (these drive the summary tiles)
+        const scoped = RecordsManager.cachedData.filter(r => {
+            if (type === 'Paid' && r.Payment_Status !== 'Paid') return false;
+            if (type === 'Unpaid' && r.Payment_Status === 'Paid') return false;
+            const d = RecordsManager.day(type === 'Paid' ? r.Date_Paid : r.Date);
+            if (start && (!d || d < start)) return false;
+            if (end && (!d || d > end)) return false;
+            return true;
+        });
+
+        let hours = 0, paid = 0, unpaid = 0, lastPaid = '', oldest = null;
+        scoped.forEach(r => {
+            hours += parseFloat(r.Total_Hours || 0);
+            const earn = Utils.parseCurrency(r.Total_Earnings);
+            if (r.Payment_Status === 'Paid') { paid += earn; const dp = RecordsManager.day(r.Date_Paid); if (dp > lastPaid) lastPaid = dp; }
+            else { unpaid += earn; const dd = RecordsManager.day(r.Date); if (RecordsManager.daysSince(dd) >= 0 && (oldest === null || dd < oldest)) oldest = dd; }
+        });
+        document.getElementById('summaryHours').innerText = hours % 1 ? hours.toFixed(1) : hours;
+        document.getElementById('summarySessions').textContent = `${scoped.length} session${scoped.length === 1 ? '' : 's'}`;
+        document.getElementById('summaryPaid').innerText = RecordsManager.money(paid);
+        document.getElementById('summaryPaidSub').textContent = lastPaid ? `Last ${RecordsManager.fmtDate(lastPaid)}` : ' ';
+        document.getElementById('summaryUnpaid').innerText = RecordsManager.money(unpaid);
+        const us = document.getElementById('summaryUnpaidSub');
+        if (oldest) { const dd = RecordsManager.daysSince(oldest); us.textContent = `Oldest ${dd}d`; us.className = `text-[10px] mt-0.5 truncate font-semibold ${dd > 30 ? 'text-red-600' : 'text-amber-600'}`; }
+        else { us.textContent = unpaid > 0 ? 'Upcoming only' : (scoped.length ? 'All settled' : ' '); us.className = 'text-[10px] mt-0.5 truncate text-slate-400'; }
+        document.getElementById('recMonthText').textContent = RecordsManager.monthLabel(start, end);
+
+        const rows = scoped.filter(r => !q || `${r.Subject_Code} ${r.University} ${r.College}`.toLowerCase().includes(q))
+            .sort((a, b) => RecordsManager.day(type === 'Paid' ? b.Date_Paid : b.Date).localeCompare(RecordsManager.day(type === 'Paid' ? a.Date_Paid : a.Date)) || String(a.Start_Time || '').localeCompare(String(b.Start_Time || '')));
+
+        if (!rows.length) {
+            body.innerHTML = `<div class="py-12 text-center"><span class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 inline-flex items-center justify-center mb-3"><i class="far fa-calendar-xmark text-xl"></i></span><p class="font-bold text-slate-700 text-sm">${q ? 'No sessions match your search' : 'No sessions here'}</p><p class="text-xs text-slate-400 mt-1">${q ? 'Try another subject or school.' : 'Try another month, or add your teaching load.'}</p>${q ? '' : '<a href="#/log" class="inline-block mt-3 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Add teaching load</a>'}</div>`;
+            RecordsManager.updateSelection();
+            return;
+        }
+
+        const groups = new Map();
+        rows.forEach(r => {
+            const key = RecordsManager.view === 'subject' ? (r.Subject_Code || 'No subject') : RecordsManager.weekStart(type === 'Paid' ? r.Date_Paid : r.Date);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(r);
+        });
+        const keys = [...groups.keys()];
+        if (RecordsManager.view === 'subject') keys.sort((a, b) => a.localeCompare(b)); else keys.sort((a, b) => b.localeCompare(a));
+        document.getElementById('recViewText').textContent = RecordsManager.view === 'subject' ? 'By subject' : 'By week';
+
+        body.innerHTML = keys.map(k => {
+            const list = groups.get(k);
+            const gh = list.reduce((a, r) => a + parseFloat(r.Total_Hours || 0), 0);
+            const ge = list.reduce((a, r) => a + Utils.parseCurrency(r.Total_Earnings), 0);
+            const gu = list.filter(r => r.Payment_Status !== 'Paid').reduce((a, r) => a + Utils.parseCurrency(r.Total_Earnings), 0);
+            const title = RecordsManager.view === 'subject' ? esc(k) : `Week of ${RecordsManager.fmtDate(k)}`;
+            return `<section class="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden">
+                <header class="px-3.5 pt-3 pb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-slate-50">
+                    <h3 class="font-extrabold text-[13px] text-slate-700">${title}</h3>
+                    <p class="text-[11px] text-slate-400 text-right">${list.length} session${list.length === 1 ? '' : 's'} · ${gh % 1 ? gh.toFixed(1) : gh} hrs · <span class="font-bold text-slate-600">${RecordsManager.money(ge)}</span>${gu > 0 && gu !== ge ? ` · <span class="text-amber-600 font-semibold">${RecordsManager.money(gu)} unpaid</span>` : ''}</p>
+                </header>
+                <div class="p-1 divide-y divide-slate-50">${list.map(RecordsManager.rowHtml).join('')}</div>
+            </section>`;
+        }).join('');
+        RecordsManager.updateSelection();
+    },
+
     fetchData: async () => {
-        const start = document.getElementById('filterStart').value; 
-        const end = document.getElementById('filterEnd').value; 
-        const type = document.getElementById('filterType').value; 
-        const tbody = document.getElementById('dataTableBody');
-        
-        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-6 text-blue-500"><i class="fas fa-spinner fa-spin text-xl"></i></td></tr>';
-        
+        const body = document.getElementById('dataTableBody');
+        body.innerHTML = '<p class="py-12 text-center text-blue-500"><i class="fas fa-spinner fa-spin text-xl"></i></p>';
         try {
-            const data = await API.get(CONFIG.ENDPOINTS.GET_DATA);
-            RecordsManager.cachedData = data; 
-            
-            let h = 0, p = 0, u = 0;
-            const filtered = data.filter(r => {
-                if (type === 'Paid' && r.Payment_Status !== 'Paid') return false;
-                if (type === 'Unpaid' && r.Payment_Status === 'Paid') return false;
-
-                const d = type === 'Paid' ? r.Date_Paid : r.Date;
-                
-                let match = true;
-                if (start && (!d || d < start)) match = false;
-                if (end && (!d || d > end)) match = false;
-
-                if(match) {
-                    h += parseFloat(r.Total_Hours || 0);
-                    const earn = Utils.parseCurrency(r.Total_Earnings);
-                    if(r.Payment_Status === 'Paid') p += earn; else u += earn;
-                }
-                return match;
-            });
-
-            document.getElementById('summaryHours').innerText = h;
-            document.getElementById('summaryPaid').innerText = Utils.formatCurrency(p);
-            document.getElementById('summaryUnpaid').innerText = Utils.formatCurrency(u);
-            
-            const selectAll = document.getElementById('selectAllRecords');
-            if (selectAll) selectAll.checked = false;
-
-            const formatDisplayDate = (dStr) => {
-                if (!dStr) return '-';
-                const date = new Date(dStr);
-                return isNaN(date) ? dStr : date.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-            };
-
-            tbody.innerHTML = filtered.length ? filtered.map(r => `
-                <tr class="hover:bg-gray-50 transition border-b border-gray-100 last:border-0">
-                    <td class="px-2 py-2 text-center align-middle">${r.Payment_Status !== 'Paid' ? `<input type="checkbox" value="${r.Entry_ID}" class="record-checkbox w-3.5 h-3.5 rounded text-blue-600">` : ''}</td>
-                    <td class="px-2 py-2 whitespace-nowrap text-left">
-                        <div class="font-bold text-[11px] sm:text-xs text-gray-800">${formatDisplayDate(r.Date)}</div>
-                        <div class="text-[9px] text-gray-500 mt-0.5">${r.University} - ${r.Subject_Code}</div>
-                    </td>
-                    <td class="px-2 py-2 whitespace-nowrap align-top text-center">
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold inline-block ${r.Payment_Status==='Paid'?'bg-green-100 text-green-700':'bg-amber-100 text-amber-700'}">${r.Payment_Status}</span>
-                        ${r.Date_Paid ? `<div class="text-[9px] text-gray-400 mt-1">${formatDisplayDate(r.Date_Paid)}</div>` : ''}
-                    </td>
-                    <td class="px-2 py-2 text-right align-middle">
-                        <div class="font-bold text-[11px] sm:text-xs text-gray-700">${Utils.formatCurrency(Utils.parseCurrency(r.Total_Earnings))}</div>
-                    </td>
-                </tr>
-            `).join('') : '<tr><td colspan="4" class="text-center py-6 text-gray-400">No records found.</td></tr>';
-        } catch(e) {
-            tbody.innerHTML = '<tr><td colspan="4" class="text-center py-6 text-red-500 font-bold">Failed to load data.</td></tr>';
+            RecordsManager.cachedData = await API.get(CONFIG.ENDPOINTS.GET_DATA);
+            RecordsManager.render();
+        } catch (e) {
+            body.innerHTML = '<p class="py-12 text-center text-red-500 font-bold text-sm">Failed to load data. Pull to refresh or try again.</p>';
         }
     }
 };

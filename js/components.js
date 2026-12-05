@@ -299,80 +299,67 @@ export function injectComponents() {
             </form>
         </div>
 
-        <div id="viewPanel" class="app-view hidden max-w-6xl mx-auto flex-col space-y-3 sm:space-y-4 pb-24">
-            <div class="grid grid-cols-3 gap-2 sm:gap-4 shrink-0">
-                <div id="cardRendered" class="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
-                    <div class="flex items-center gap-2 mb-1.5">
-                        <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] sm:text-xs shrink-0"><i class="fas fa-clock"></i></span>
-                        <p class="text-[9px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Rendered</p>
-                    </div>
-                    <p class="text-base sm:text-2xl font-bold text-gray-900 truncate" id="summaryHours">0</p>
+        <div id="viewPanel" class="app-view hidden max-w-3xl mx-auto flex-col space-y-3 pb-28">
+            <div>
+                <div class="flex items-center gap-2">
+                    <button id="prevMonthBtn" type="button" class="w-10 h-10 shrink-0 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-blue-600 flex items-center justify-center" title="Previous month" aria-label="Previous month"><i class="fas fa-chevron-left"></i></button>
+                    <button id="recMonthChip" type="button" aria-expanded="false" class="flex-1 h-10 rounded-xl bg-white border border-slate-200 font-bold text-sm text-slate-800 flex items-center justify-center gap-2"><i class="far fa-calendar text-blue-500"></i><span id="recMonthText">This month</span><i class="fas fa-chevron-down text-[9px] text-slate-400"></i></button>
+                    <button id="nextMonthBtn" type="button" class="w-10 h-10 shrink-0 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-blue-600 flex items-center justify-center" title="Next month" aria-label="Next month"><i class="fas fa-chevron-right"></i></button>
                 </div>
-                <div id="cardPaid" class="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
-                    <div class="flex items-center gap-2 mb-1.5">
-                        <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-[10px] sm:text-xs shrink-0"><i class="fas fa-circle-check"></i></span>
-                        <p class="text-[9px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Total Paid</p>
+                <div id="recRangeBox" style="display:none" class="mt-2 p-2.5 rounded-xl bg-white border border-slate-200">
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="filterStart" aria-label="From" class="border border-slate-200 p-1.5 rounded-lg text-xs outline-none flex-1 bg-slate-50 text-gray-700 min-w-0">
+                        <span class="text-[10px] font-bold text-slate-400">to</span>
+                        <input type="date" id="filterEnd" aria-label="To" class="border border-slate-200 p-1.5 rounded-lg text-xs outline-none flex-1 bg-slate-50 text-gray-700 min-w-0">
                     </div>
-                    <p class="text-base sm:text-2xl font-bold text-gray-900 truncate" id="summaryPaid">₱0.00</p>
-                </div>
-                <div id="cardUnpaid" class="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5">
-                    <div class="flex items-center gap-2 mb-1.5">
-                        <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-[10px] sm:text-xs shrink-0"><i class="fas fa-hourglass-half"></i></span>
-                        <p class="text-[9px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Unpaid</p>
-                    </div>
-                    <p class="text-base sm:text-2xl font-bold text-gray-900 truncate" id="summaryUnpaid">₱0.00</p>
+                    <button id="clearDatesBtn" type="button" class="mt-2 text-xs font-bold text-blue-600 py-1">Show all time</button>
                 </div>
             </div>
-            <div class="bg-white p-3 rounded-xl border flex flex-col gap-2 shrink-0 shadow-sm">
-                <div class="flex justify-between items-center border-b pb-2">
-                    <div class="flex gap-1 sm:gap-4">
-                        <button class="record-tab px-2 sm:px-4 py-2 text-xs sm:text-sm font-bold border-b-2 border-blue-600 text-blue-600 outline-none" data-type="Rendered">Rendered</button>
-                        <button class="record-tab px-2 sm:px-4 py-2 text-xs sm:text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-700 outline-none" data-type="Paid">Paid</button>
-                        <input type="hidden" id="filterType" value="Rendered">
-                    </div>
-                    <div class="flex items-center gap-1 sm:gap-2">
-                        <button id="editRecordsBtn" class="text-amber-500 hover:text-amber-700 p-1.5 sm:p-2 transition outline-none" title="Edit Selected">
-                            <i class="fas fa-edit text-lg"></i>
-                        </button>
-                        <button id="duplicateRecordsBtn" class="text-green-500 hover:text-green-700 p-1.5 sm:p-2 transition outline-none" title="Duplicate Selected">
-                            <i class="fas fa-copy text-lg"></i>
-                        </button>
-                        <button id="deleteRecordsBtn" class="text-red-500 hover:text-red-700 p-1.5 sm:p-2 transition outline-none" title="Delete Selected">
-                            <i class="fas fa-trash text-lg"></i>
-                        </button>
-                        <button id="markPaidBtn" class="text-indigo-600 hover:text-indigo-800 p-1.5 sm:p-2 transition outline-none" title="Mark Selected as Paid">
-                            <i class="fas fa-check-circle text-lg"></i>
-                        </button>
-                    </div>
+
+            <div class="grid grid-cols-3 gap-2 shrink-0">
+                <div id="cardRendered" role="button" tabindex="0" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 cursor-pointer active:scale-[.98] transition">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate"><i class="fas fa-clock text-blue-500 mr-1"></i>Rendered</p>
+                    <p class="text-lg font-extrabold text-slate-800 mt-1 truncate"><span id="summaryHours">0</span><span class="text-xs font-bold text-slate-400"> hrs</span></p>
+                    <p class="text-[10px] text-slate-400 mt-0.5 truncate" id="summarySessions">0 sessions</p>
                 </div>
-                <div class="flex items-center gap-1 sm:gap-2 w-full pt-1">
-                    <button id="prevMonthBtn" class="text-gray-500 hover:text-blue-600 px-2 sm:px-3 py-1.5 transition outline-none bg-gray-100 hover:bg-blue-50 rounded border border-gray-200" title="Previous Month">
-                        <i class="fas fa-chevron-left"></i>
-                    </button>
-                    <input type="date" id="filterStart" class="border p-1.5 rounded text-xs outline-none flex-1 bg-gray-50 text-gray-700 min-w-0">
-                    <span class="text-[10px] sm:text-xs font-bold text-gray-400 text-center">to</span>
-                    <input type="date" id="filterEnd" class="border p-1.5 rounded text-xs outline-none flex-1 bg-gray-50 text-gray-700 min-w-0">
-                    <button id="nextMonthBtn" class="text-gray-500 hover:text-blue-600 px-2 sm:px-3 py-1.5 transition outline-none bg-gray-100 hover:bg-blue-50 rounded border border-gray-200" title="Next Month">
-                        <i class="fas fa-chevron-right"></i>
-                    </button>
-                    <button id="clearDatesBtn" class="text-gray-400 hover:text-red-500 px-2 py-1.5 transition outline-none" title="Clear Dates">
-                        <i class="fas fa-times"></i>
-                    </button>
+                <div id="cardPaid" role="button" tabindex="0" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 cursor-pointer active:scale-[.98] transition">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate"><i class="fas fa-circle-check text-emerald-500 mr-1"></i>Paid</p>
+                    <p class="text-lg font-extrabold text-emerald-600 mt-1 truncate" id="summaryPaid">₱0.00</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5 truncate" id="summaryPaidSub">&nbsp;</p>
+                </div>
+                <div id="cardUnpaid" role="button" tabindex="0" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 cursor-pointer active:scale-[.98] transition">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate"><i class="fas fa-hourglass-half text-amber-500 mr-1"></i>Unpaid</p>
+                    <p class="text-lg font-extrabold text-amber-600 mt-1 truncate" id="summaryUnpaid">₱0.00</p>
+                    <p class="text-[10px] mt-0.5 truncate text-slate-400" id="summaryUnpaidSub">&nbsp;</p>
                 </div>
             </div>
-            <div class="bg-white border rounded-xl shadow-sm w-full overflow-x-auto">
-                <table class="min-w-full text-left whitespace-nowrap">
-                    <thead class="bg-gray-50 border-b uppercase text-[10px] font-bold text-gray-500">
-                        <tr>
-                            <th class="px-2 py-2 w-8 text-center"><input type="checkbox" id="selectAllRecords" class="w-3 h-3 rounded text-blue-600"></th>
-                            <th class="px-2 py-2 text-center">Date</th>
-                            <th class="px-2 py-2 text-center">Status</th>
-                            <th class="px-2 py-2 text-center">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody id="dataTableBody" class="divide-y divide-gray-100 text-[11px] sm:text-xs"><tr><td colspan="4" class="py-6 text-center text-gray-400">Select dates and fetch data.</td></tr></tbody>
-                </table>
+
+            <div class="flex items-center gap-2">
+                <div class="grid grid-cols-3 gap-0.5 p-0.5 bg-slate-200/70 rounded-xl flex-1" role="tablist" aria-label="Status">
+                    <button class="record-tab py-2 rounded-[10px] text-xs font-bold bg-white text-slate-800 shadow-sm" data-type="Rendered" role="tab">All</button>
+                    <button class="record-tab py-2 rounded-[10px] text-xs font-bold text-slate-500" data-type="Unpaid" role="tab">Unpaid</button>
+                    <button class="record-tab py-2 rounded-[10px] text-xs font-bold text-slate-500" data-type="Paid" role="tab">Paid</button>
+                </div>
+                <input type="hidden" id="filterType" value="Rendered">
+                <button id="recViewToggle" type="button" class="h-9 px-3 shrink-0 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 flex items-center gap-1.5" title="Group by week or subject"><i class="fas fa-layer-group text-[10px]"></i><span id="recViewText">By week</span></button>
             </div>
+
+            <div class="relative">
+                <i class="fas fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                <input id="recSearch" type="search" autocomplete="off" aria-label="Search sessions" placeholder="Search subject or school" class="w-full h-10 pl-9 pr-3 rounded-xl bg-white border border-slate-200 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100">
+            </div>
+
+            <div id="recSelBar" style="display:none" class="sticky top-2 z-20 rounded-2xl bg-slate-800 text-white shadow-lg px-3 py-2 flex items-center gap-2">
+                <p class="flex-1 min-w-0 leading-tight"><span class="block text-xs font-bold"><span id="recSelCount">0</span> selected</span><span id="recSelAmt" class="block text-[11px] font-semibold text-emerald-300 truncate">₱0</span></p>
+                <button id="markPaidBtn" type="button" class="px-3 h-9 rounded-xl bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5"><i class="fas fa-check-circle"></i>Mark paid</button>
+                <button id="editRecordsBtn" type="button" class="w-9 h-9 rounded-xl text-amber-300 hover:bg-white/10" title="Edit selected" aria-label="Edit selected"><i class="fas fa-edit"></i></button>
+                <button id="duplicateRecordsBtn" type="button" class="w-9 h-9 rounded-xl text-sky-300 hover:bg-white/10" title="Duplicate selected" aria-label="Duplicate selected"><i class="fas fa-copy"></i></button>
+                <button id="deleteRecordsBtn" type="button" class="w-9 h-9 rounded-xl text-red-300 hover:bg-white/10" title="Delete selected" aria-label="Delete selected"><i class="fas fa-trash"></i></button>
+            </div>
+
+            <label id="recSelectRow" style="display:none" class="flex items-center gap-2 px-1 text-xs font-semibold text-slate-500 select-none"><input type="checkbox" id="selectAllRecords" class="w-4 h-4 rounded text-blue-600"> Select all unpaid</label>
+
+            <div id="dataTableBody" class="space-y-3"><p class="py-10 text-center text-sm text-slate-400">Loading…</p></div>
         </div>
 
         <div id="resourcePanel" class="app-view hidden max-w-3xl mx-auto pb-24">
