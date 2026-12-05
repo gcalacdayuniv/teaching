@@ -6,7 +6,16 @@ export const FinanceUtils = {
     // Flattens ledger transactions plus paid teaching earnings into one uniform list of rows.
     // Mirrors how renderCards() totals things, so charts, budgets and exports always agree
     // with the numbers shown on the Finance screen.
-    normalizeLedger(transactions, teachingHours, projects) {
+    // A record is "not counted" when it is flagged itself or belongs to a project flagged as excluded.
+    isExcludedTx(t, projects) {
+        if (Number(t.Exclude_From_Total) === 1) return true;
+        if (!t.Project_ID) return false;
+        const p = (projects || []).find(x => x.Project_ID === t.Project_ID);
+        return !!p && Number(p.Exclude_From_Total) === 1;
+    },
+
+    // Rows that are not counted are dropped unless includeExcluded is true (export keeps everything).
+    normalizeLedger(transactions, teachingHours, projects, includeExcluded = false) {
         const projName = new Map((projects || []).map(p => [p.Project_ID, p.Name]));
         const rows = [];
 
@@ -30,7 +39,10 @@ export const FinanceUtils = {
         });
 
         (transactions || []).forEach(t => {
+            const excluded = this.isExcludedTx(t, projects);
+            if (excluded && !includeExcluded) return;
             rows.push({
+                excluded, regularity: t.Regularity || '', necessity: t.Necessity || '',
                 date: this.getGMT8Date(t.Date),
                 type: t.Type === 'Income' ? 'Income' : 'Expense',
                 group: t.Main_Group || projName.get(t.Project_ID) || 'Uncategorized',

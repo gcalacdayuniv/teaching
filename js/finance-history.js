@@ -34,7 +34,8 @@ export const FinanceHistory = {
             subGroup1: tx.Sub_Group_1 || '', subGroup2: tx.Sub_Group_2 || '', subGroup3: tx.Sub_Group_3 || '',
             subGroup4: tx.Sub_Group_4 || '', subGroup5: tx.Sub_Group_5 || '',
             description: tx.Description || '', amount: tx.Amount, projectId: tx.Project_ID || null,
-            attachment: tx.Attachment || null
+            attachment: tx.Attachment || null,
+            regularity: tx.Regularity || null, necessity: tx.Necessity || null, excluded: Number(tx.Exclude_From_Total) === 1
         };
     },
 

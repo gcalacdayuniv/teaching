@@ -64,6 +64,15 @@ export const FinanceFormUi = {
         // Typing a description you have used before offers the amount and category you used with it
         $('finDesc').addEventListener('focus', () => this.fillDescriptionChoices(idx));
         $('finDesc').addEventListener('change', () => this.autofillFromDescription(idx));
+        div.querySelectorAll('.fin-tag').forEach(b => b.addEventListener('click', () => {
+            const f = b.dataset.reg ? $('finReg') : $('finNec');
+            const v = b.dataset.reg || b.dataset.nec;
+            f.value = f.value === v ? '' : v;
+            this.syncEntry(idx);
+        }));
+        $('finExcl').addEventListener('change', () => this.syncEntry(idx));
+        $('finDesc').addEventListener('change', () => this.suggestTags(idx));
+        $('finGroup').addEventListener('change', () => this.suggestTags(idx));
         $('finGroup').addEventListener('input', () => this.syncEntry(idx));
         $('finGroup').addEventListener('change', () => this.syncEntry(idx));
 
@@ -110,7 +119,32 @@ export const FinanceFormUi = {
         for (let n = 1; n <= 5; n++) if ($(`finSubGroup${n}`)?.value) deepest = n;
         if (deepest) this.showNextSubgroup(idx, deepest); else this.refreshSubgroupUi(idx);
 
+        // Tag chips: highlight the chosen ones; "Type" (need/want/savings) only applies to expenses
+        const reg = $('finReg').value, nec = $('finNec').value;
+        document.querySelectorAll(`#fin-entry-${idx} .fin-tag`).forEach(b => {
+            const on = (b.dataset.reg && b.dataset.reg === reg) || (b.dataset.nec && b.dataset.nec === nec);
+            b.className = 'fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ' + (on ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-gray-200 text-slate-600');
+            b.setAttribute('aria-pressed', String(!!on));
+        });
+        const necRow = document.getElementById(`finNecRow_${idx}`);
+        if (necRow) necRow.style.display = type === 'Expense' ? 'flex' : 'none';
+
         this.renderRecents(idx);
+    },
+
+    // Offer the tags used last time for the same description (or, failing that, the same group), only when untagged
+    suggestTags(idx) {
+        const $ = (id) => document.getElementById(`${id}_${idx}`);
+        if ($('finReg').value || $('finNec').value) return;
+        const desc = $('finDesc').value.trim().toLowerCase(), group = $('finGroup').value.trim().toLowerCase(), type = $('finType').value;
+        const tagged = (this.rawData?.transactions || []).filter(t => (t.Regularity || t.Necessity) && t.Type === type)
+            .sort((a, b) => String(b.Date).localeCompare(String(a.Date)));
+        const hit = (desc && tagged.find(t => String(t.Description || '').trim().toLowerCase() === desc))
+            || (group && tagged.find(t => String(t.Main_Group || '').trim().toLowerCase() === group));
+        if (!hit) return;
+        $('finReg').value = hit.Regularity || '';
+        $('finNec').value = type === 'Expense' ? (hit.Necessity || '') : '';
+        this.syncEntry(idx);
     },
 
     // Most recent distinct category paths for this type, offered while the main group is empty

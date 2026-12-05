@@ -1,3 +1,5 @@
+import { CONFIG, API } from './globals.js';
+
 export const FinanceUI = {
     getGMT8Date(dateStr) {
         if (!dateStr) return '';
@@ -188,7 +190,9 @@ export const FinanceUI = {
                 date: formattedDate, type: t.Type, group: t.Main_Group,
                 subGroup1: t.Sub_Group_1, subGroup2: t.Sub_Group_2, subGroup3: t.Sub_Group_3, subGroup4: t.Sub_Group_4, subGroup5: t.Sub_Group_5,
                 desc: t.Description, amount: amt, projectId: t.Project_ID, attachment: t.Attachment,
-                isExternal: !!t.isExternal
+                isExternal: !!t.isExternal,
+                regularity: t.Regularity || '', necessity: t.Necessity || '',
+                excluded: this.isExcludedTx(t, projects)
             };
 
             if (t.Main_Group) lists.MainGroup.add(t.Main_Group);
@@ -198,8 +202,10 @@ export const FinanceUI = {
             if (t.Sub_Group_4) lists.SubGroup4.add(t.Sub_Group_4);
             if (t.Sub_Group_5) lists.SubGroup5.add(t.Sub_Group_5);
 
-            if (t.Type === 'Income') globalIncome += amt;
-            else globalExpense += amt;
+            if (!record.excluded) {
+                if (t.Type === 'Income') globalIncome += amt;
+                else globalExpense += amt;
+            }
 
             allRecords.push(record);
             this.insertIntoTree(root, record, projects);
@@ -215,7 +221,7 @@ export const FinanceUI = {
         });
 
         let rootNodes = Object.values(root).filter(node => {
-            if (node.type === 'project' && node.income === 0 && node.expense === 0) {
+            if (node.type === 'project' && node.income === 0 && node.expense === 0 && !node.exIncome && !node.exExpense) {
                 return false;
             }
             return true;
@@ -342,6 +348,8 @@ export const FinanceUI = {
                     fullId: path.slice(0, index+1).map(x => x.key).join('-').replace(/[^a-zA-Z0-9_-]/g, ''),
                     income: 0,
                     expense: 0,
+                    exIncome: 0,
+                    exExpense: 0,
                     latestDate: null,
                     records: [],
                     children: {}
@@ -349,8 +357,11 @@ export const FinanceUI = {
             }
 
             const node = currentLevel[pItem.key];
-            if (record.type === 'Income') node.income += record.amount;
-            else node.expense += record.amount;
+            if (!record.excluded) {
+                if (record.type === 'Income') node.income += record.amount;
+                else node.expense += record.amount;
+            } else if (record.type === 'Income') node.exIncome += record.amount;
+            else node.exExpense += record.amount;
 
             if (record.date) {
                 if (!node.latestDate || new Date(record.date) > new Date(node.latestDate)) {
@@ -419,7 +430,9 @@ export const FinanceUI = {
                         <div class="flex gap-4">
                             <div><span class="text-[9px] text-gray-500 uppercase font-bold block">Income</span><span class="text-sm font-bold text-green-600">₱${this.formatMoney(node.income)}</span></div>
                             <div><span class="text-[9px] text-gray-500 uppercase font-bold block">Expense</span><span class="text-sm font-bold text-red-600">₱${this.formatMoney(node.expense)}</span></div>
+                            ${(node.exIncome || node.exExpense) ? `<div><span class="text-[9px] text-gray-400 uppercase font-bold block">Not counted</span><span class="text-sm font-bold text-slate-400">₱${this.formatMoney(node.exIncome + node.exExpense)}</span></div>` : ''}
                         </div>
+                        ${node.type === 'project' ? this.buildProjectToggle(node) : ''}
                         <button type="button" onclick="FinanceManager.openRecordForm('${node.type === 'project' ? node.id : ''}', '${node.type === 'project' ? node.title.replace(/'/g, "\\'") : ''}', '${node.type === 'group' ? node.id.replace(/'/g, "\\'") : ''}')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
                             <i class="fas fa-plus"></i> <span class="hidden sm:inline">Add</span>
                         </button>
@@ -464,6 +477,7 @@ export const FinanceUI = {
 
         const attachBtn = r.attachment ? `<button type="button" onclick="event.stopPropagation(); FinanceManager.viewImage(this.dataset.img)" data-img="${r.attachment}" class="text-[9px] bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1 mt-1 transition cursor-pointer relative z-10"><i class="fas fa-image"></i> Image</button>` : '';
 
+        const tagHtml = this.buildTagChips(r);
         const pathHtml = opts.pathText ? `<span class="block text-[10px] text-gray-400 leading-tight mt-0.5">${opts.pathText}</span>` : '';
 
         // One tidy "more" button per row; Edit / Duplicate / Make recurring live in its menu.
@@ -484,18 +498,54 @@ export const FinanceUI = {
                 ` : '';
 
         return `
-                <tr class="border-b border-gray-50 hover:bg-blue-50/50 transition relative select-none ${r.rawId ? 'cursor-pointer' : ''}" ${r.rawId ? `data-rid="${r.rawId}" data-ext="${r.isExternal ? 1 : 0}"` : ''} ${rowEvents}>
+                <tr class="border-b border-gray-50 hover:bg-blue-50/50 transition relative select-none ${r.excluded ? 'opacity-60' : ''} ${r.rawId ? 'cursor-pointer' : ''}" ${r.rawId ? `data-rid="${r.rawId}" data-ext="${r.isExternal ? 1 : 0}"` : ''} ${rowEvents}>
                     ${showDate ? `<td class="px-3 py-2 whitespace-nowrap text-[11px] text-gray-500 align-top pt-3 w-20">${r.date}</td>` : ''}
                     <td class="px-3 py-2 align-top pt-2.5">
                         <span class="font-semibold text-gray-700 block text-sm leading-tight">${r.desc}</span>
                         ${pathHtml}
+                        ${tagHtml}
                         <div>${attachBtn}</div>
                     </td>
                     <td class="px-3 py-2 text-right font-bold ${colorClass} whitespace-nowrap align-top pt-3 w-24">
-                        ${sign}₱${this.formatMoney(r.amount)}
+                        <span class="${r.excluded ? 'line-through decoration-slate-400' : ''}">${sign}₱${this.formatMoney(r.amount)}</span>
                     </td>
                     ${actionMenu}
                 </tr>`;
+    },
+
+    buildProjectToggle(node) {
+        const p = (this.rawData.projects || []).find(x => x.Project_ID === node.id);
+        const off = p && Number(p.Exclude_From_Total) === 1;
+        return `<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectExcluded('${node.id}')" aria-pressed="${off ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${off ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Leave this whole project out of the net balance"><i class="fas fa-ban"></i><span>${off ? 'Not counted' : 'Counted'}</span></button>`;
+    },
+
+    async toggleProjectExcluded(id) {
+        const p = (this.rawData.projects || []).find(x => x.Project_ID === id);
+        if (!p) return;
+        const next = Number(p.Exclude_From_Total) === 1 ? 0 : 1;
+        p.Exclude_From_Total = next;
+        this.applyFilter();
+        try {
+            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'set_project_excluded', projectId: id, excluded: !!next });
+            if (res.status !== 'success') throw new Error(res.message || 'failed');
+            this.showToast?.(next ? 'Project left out of the net balance' : 'Project counted again');
+        } catch (e) {
+            p.Exclude_From_Total = next ? 0 : 1;
+            this.applyFilter();
+            this.showToast?.('Could not update the project');
+        }
+    },
+
+    // Small tag chips under a record: regularity, necessity and "Not counted".
+    buildTagChips(r) {
+        const chip = (txt, cls) => `<span class="inline-block text-[9px] font-bold leading-none px-1.5 py-1 rounded ${cls} mr-1 mt-1">${txt}</span>`;
+        const reg = { Fixed: 'bg-violet-100 text-violet-700', Regular: 'bg-sky-100 text-sky-700', Occasional: 'bg-amber-100 text-amber-700', 'One-time': 'bg-slate-100 text-slate-600' };
+        const nec = { Need: 'bg-emerald-100 text-emerald-700', Want: 'bg-pink-100 text-pink-700', Savings: 'bg-teal-100 text-teal-700' };
+        let h = '';
+        if (r.regularity) h += chip(r.regularity, reg[r.regularity] || 'bg-slate-100 text-slate-600');
+        if (r.necessity) h += chip(r.necessity, nec[r.necessity] || 'bg-slate-100 text-slate-600');
+        if (r.excluded) h += chip('<i class="fas fa-ban mr-0.5"></i>Not counted', 'bg-slate-200 text-slate-600');
+        return h ? `<div>${h}</div>` : '';
     },
 
     toggleElement(key) {

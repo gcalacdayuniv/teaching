@@ -32,7 +32,8 @@ export const FinanceTemplates = {
             type: tx.Type === 'Income' ? 'Income' : 'Expense', amount: Number(tx.Amount) || 0,
             desc: tx.Description || '', group: tx.Main_Group || '',
             subs: [tx.Sub_Group_1, tx.Sub_Group_2, tx.Sub_Group_3, tx.Sub_Group_4, tx.Sub_Group_5].map(v => v || ''),
-            projectId: tx.Project_ID || '', projectName: p ? p.Name : ''
+            projectId: tx.Project_ID || '', projectName: p ? p.Name : '',
+            regularity: tx.Regularity || '', necessity: tx.Necessity || '', excluded: Number(tx.Exclude_From_Total) === 1
         };
     },
 
@@ -132,6 +133,9 @@ export const FinanceTemplates = {
         set('finDesc', t.desc || '');
         set('finGroup', t.group || '');
         set('finProject', t.projectName || '');
+        set('finReg', t.regularity || '');
+        set('finNec', t.necessity || '');
+        const ex = document.getElementById('finExcl_0'); if (ex) ex.checked = !!t.excluded;
         t.subs.forEach((v, i) => {
             const lvl = i + 1;
             if (!v) return;

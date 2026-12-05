@@ -253,7 +253,7 @@ export const FinanceViews = {
             if (!days.has(key)) days.set(key, { date: key, rows: [], income: 0, expense: 0 });
             const day = days.get(key);
             day.rows.push(r);
-            if (r.type === 'Income') day.income += r.amount; else day.expense += r.amount;
+            if (!r.excluded) { if (r.type === 'Income') day.income += r.amount; else day.expense += r.amount; }
         });
 
         const money = (n) => `${n < 0 ? '-' : ''}₱${this.formatMoney(Math.abs(n))}`;

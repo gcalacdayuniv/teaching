@@ -48,7 +48,7 @@ export const FinanceExport = {
     // Rows in the same column layout the Import feature reads, so an export can be re-imported.
     buildExportMatrix() {
         const f = this.filtered || { transactions: [], teachingHours: [] };
-        const rows = this.normalizeLedger(f.transactions, f.teachingHours, this.rawData.projects);
+        const rows = this.normalizeLedger(f.transactions, f.teachingHours, this.rawData.projects, true);
         return rows.map(r => [
             r.date, r.type, Number(r.amount.toFixed(2)), safeText(r.group),
             safeText(r.sub[0]), safeText(r.sub[1]), safeText(r.sub[2]), safeText(r.sub[3]), safeText(r.sub[4]),

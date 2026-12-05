@@ -92,6 +92,9 @@ export const FinanceForm = {
         document.getElementById(`finDesc_${idx}`).value = tx.Description || '';
         document.getElementById(`finGroup_${idx}`).value = tx.Main_Group || '';
         document.getElementById(`finProject_${idx}`).value = this.currentProjectName;
+        document.getElementById(`finReg_${idx}`).value = tx.Regularity || '';
+        document.getElementById(`finNec_${idx}`).value = tx.Necessity || '';
+        document.getElementById(`finExcl_${idx}`).checked = Number(tx.Exclude_From_Total) === 1;
         
         if (tx.Sub_Group_1) { document.getElementById(`finSubGroup1_${idx}`).value = tx.Sub_Group_1; }
         if (tx.Sub_Group_2) { this.showNextSubgroup(idx, 2); document.getElementById(`finSubGroup2_${idx}`).value = tx.Sub_Group_2; }
@@ -323,6 +326,25 @@ export const FinanceForm = {
                 </div>
             </div>
             <button type="button" id="finSubToggle_${idx}" class="mt-1 text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-plus text-[10px]"></i><span>Sub-group</span></button>
+            <div class="fin-tags mt-1.5 pt-1.5 border-t border-slate-100" id="finTags_${idx}">
+                <div class="flex items-center gap-1 overflow-x-auto scrollbar-hide" role="group" aria-label="How regular is it">
+                    <span class="shrink-0 w-14 text-[10px] font-bold uppercase tracking-wider text-slate-400">Regular?</span>
+                    <button type="button" data-reg="Fixed" title="Same amount every period (rent, subscription)" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Fixed</button>
+                    <button type="button" data-reg="Regular" title="Recurs but the amount varies (groceries, power)" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Regular</button>
+                    <button type="button" data-reg="Occasional" title="Irregular but expected (repairs, gifts)" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Occasional</button>
+                    <button type="button" data-reg="One-time" title="Won't happen again" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">One-time</button>
+                </div>
+                <div id="finNecRow_${idx}" class="flex items-center gap-1 mt-1" role="group" aria-label="Need or want">
+                    <span class="shrink-0 w-14 text-[10px] font-bold uppercase tracking-wider text-slate-400">Type</span>
+                    <button type="button" data-nec="Need" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Need</button>
+                    <button type="button" data-nec="Want" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Want</button>
+                    <button type="button" data-nec="Savings" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Savings</button>
+                </div>
+                <label class="flex items-center gap-2 mt-1.5 text-[12px] font-semibold text-slate-600 cursor-pointer select-none">
+                    <input type="checkbox" id="finExcl_${idx}" class="w-4 h-4 accent-slate-600"> Don't count in net balance
+                </label>
+                <input type="hidden" id="finReg_${idx}"><input type="hidden" id="finNec_${idx}">
+            </div>
             <input type="hidden" id="finId_${idx}">
         `;
         container.appendChild(div);
@@ -470,7 +492,10 @@ export const FinanceForm = {
                 subGroup1, subGroup2, subGroup3, subGroup4, subGroup5, 
                 description: desc, amount: amt,
                 projectId: finalProjectId,
-                attachment: attachmentData
+                attachment: attachmentData,
+                regularity: document.getElementById(`finReg_${idx}`)?.value || null,
+                necessity: type === 'Expense' ? (document.getElementById(`finNec_${idx}`)?.value || null) : null,
+                excluded: !!document.getElementById(`finExcl_${idx}`)?.checked
             });
         }
 

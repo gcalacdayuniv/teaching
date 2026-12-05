@@ -94,6 +94,16 @@ export const FinanceRecurring = {
                             </div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Regularity</label>
+                                    <select id="finRecReg" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"><option value="">Not tagged</option><option value="Fixed" selected>Fixed</option><option value="Regular">Regular</option><option value="Occasional">Occasional</option><option value="One-time">One-time</option></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Need / want</label>
+                                    <select id="finRecNec" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"><option value="">Not tagged</option><option value="Need">Need</option><option value="Want">Want</option><option value="Savings">Savings</option></select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">Repeats</label>
                                     <select id="finRecFrequency" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400">
                                         ${Object.entries(FREQ_LABELS).map(([v, l]) => `<option value="${v}"${v === 'monthly' ? ' selected' : ''}>${l}</option>`).join('')}
@@ -218,7 +228,7 @@ export const FinanceRecurring = {
             .map(t => ({
                 id: t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id || null,
                 date: this.getGMT8Date(t.Date), type: t.Type === 'Income' ? 'Income' : 'Expense',
-                amount: parseFloat(t.Amount) || 0, desc: t.Description || '', projectId: t.Project_ID || '',
+                amount: parseFloat(t.Amount) || 0, desc: t.Description || '', projectId: t.Project_ID || '', regularity: t.Regularity || '', necessity: t.Necessity || '',
                 path: [t.Main_Group, t.Sub_Group_1, t.Sub_Group_2, t.Sub_Group_3, t.Sub_Group_4, t.Sub_Group_5].filter(Boolean)
             }))
             .filter(r => r.id && r.path.length)
@@ -233,6 +243,8 @@ export const FinanceRecurring = {
         set('finRecGroup', rec.path.join(' > '));
         set('finRecDesc', rec.desc === rec.path[0] ? '' : rec.desc);
         set('finRecProject', rec.projectId);
+        set('finRecReg', rec.regularity || 'Fixed');
+        set('finRecNec', rec.necessity || '');
         // Start today, or the day after the record when it is dated today/future,
         // so the rule never books a copy of the record that already exists.
         const today = this.manilaToday();
@@ -268,6 +280,8 @@ export const FinanceRecurring = {
             set('finRecGroup', [rule.Main_Group, rule.Sub_Group_1, rule.Sub_Group_2, rule.Sub_Group_3, rule.Sub_Group_4, rule.Sub_Group_5].filter(Boolean).join(' > '));
             set('finRecDesc', rule.Description === rule.Main_Group ? '' : (rule.Description || ''));
             set('finRecProject', rule.Project_ID || '');
+            set('finRecReg', rule.Regularity || '');
+            set('finRecNec', rule.Necessity || '');
             set('finRecFrequency', rule.Frequency);
             set('finRecStart', rule.Start_Date);
             set('finRecEnd', rule.End_Date || '');
@@ -277,6 +291,8 @@ export const FinanceRecurring = {
             set('finRecGroup', '');
             set('finRecDesc', '');
             set('finRecProject', '');
+            set('finRecReg', 'Fixed');
+            set('finRecNec', '');
             set('finRecFrequency', 'monthly');
             set('finRecStart', Utils.formatDateYYYYMMDD(new Date()));
             set('finRecEnd', '');
@@ -379,6 +395,8 @@ export const FinanceRecurring = {
             description: document.getElementById('finRecDesc').value.trim(),
             amount: parseFloat(document.getElementById('finRecAmount').value),
             projectId: document.getElementById('finRecProject').value || null,
+            regularity: document.getElementById('finRecReg').value || null,
+            necessity: document.getElementById('finRecNec').value || null,
             frequency: document.getElementById('finRecFrequency').value,
             startDate: document.getElementById('finRecStart').value,
             endDate: document.getElementById('finRecEnd').value || null

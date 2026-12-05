@@ -108,6 +108,27 @@ const ensureRecurringSchema = once(async (env) => {
   ).run();
 });
 
+// Tags: Regularity (Fixed/Regular/Occasional/One-time), Necessity (Need/Want/Savings) and
+// Exclude_From_Total (record or whole project is left out of the net balance).
+const ensureTagsSchema = once(async (env) => {
+  await ensureRecurringSchema(env);
+  const add = async (table, col, type) => {
+    const { results: cols } = await env.DB.prepare(`PRAGMA table_info(${table})`).all();
+    if ((cols || []).some((c) => c.name === col)) return;
+    try {
+      await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).run();
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e && e.message))) throw e;
+    }
+  };
+  for (const t of ['Finance_Transactions', 'Recurring_Transactions']) {
+    await add(t, 'Regularity', 'TEXT');
+    await add(t, 'Necessity', 'TEXT');
+  }
+  await add('Finance_Transactions', 'Exclude_From_Total', 'INTEGER DEFAULT 0');
+  await add('Projects', 'Exclude_From_Total', 'INTEGER DEFAULT 0');
+});
+
 const ensureBudgetsSchema = once(async (env) => {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS Budgets (
@@ -139,11 +160,15 @@ const ensureResourcesSchema = once(async (env) => {
 
 // action -> the ensure*() that must have run before that route touches its tables
 const SCHEMA_GUARDS = {
-  get_finance_ledger: ensureRecurringSchema,
-  get_recurring: ensureRecurringSchema,
-  save_recurring: ensureRecurringSchema,
+  get_finance_ledger: ensureTagsSchema,
+  add_finance_records: ensureTagsSchema,
+  get_projects: ensureTagsSchema,
+  get_project_ledger: ensureTagsSchema,
+  set_project_excluded: ensureTagsSchema,
+  get_recurring: ensureTagsSchema,
+  save_recurring: ensureTagsSchema,
   delete_recurring: ensureRecurringSchema,
-  post_recurring_now: ensureRecurringSchema,
+  post_recurring_now: ensureTagsSchema,
   skip_recurring: ensureRecurringSchema,
   archive_resource: ensureResourcesSchema,
   get_settings: ensureSettingsSchema,
@@ -467,6 +492,12 @@ export default {
           return new Response(JSON.stringify({ status: "success", projectId }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
+        if (body.action === 'set_project_excluded') {
+          await env.DB.prepare("UPDATE Projects SET Exclude_From_Total = ? WHERE Project_ID = ? AND User_ID = ?")
+            .bind(body.excluded ? 1 : 0, body.projectId, userId).run();
+          return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
         if (body.action === 'get_projects') {
           let projects = [];
           try {
@@ -503,13 +534,13 @@ export default {
         if (body.action === 'add_finance_records') {
           const insertStmt = env.DB.prepare(`
             INSERT INTO Finance_Transactions 
-            (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment, Regularity, Necessity, Exclude_From_Total) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `);
 
           const updateStmt = env.DB.prepare(`
             UPDATE Finance_Transactions 
-            SET Date = ?, Type = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ?, Description = ?, Amount = ?, Project_ID = ?, Attachment = COALESCE(?, Attachment)
+            SET Date = ?, Type = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ?, Description = ?, Amount = ?, Project_ID = ?, Attachment = COALESCE(?, Attachment), Regularity = ?, Necessity = ?, Exclude_From_Total = ?
             WHERE Transaction_ID = ? AND User_ID = ?
           `);
 
@@ -520,6 +551,7 @@ export default {
                   record.date, record.type, record.group, 
                   record.subGroup1 || null, record.subGroup2 || null, record.subGroup3 || null, record.subGroup4 || null, record.subGroup5 || null, 
                   record.description, record.amount, record.projectId || null, record.attachment || null,
+                  record.regularity || null, record.necessity || null, record.excluded ? 1 : 0,
                   record.id, userId
                 );
             } else {
@@ -528,7 +560,8 @@ export default {
                 return insertStmt.bind(
                   transId, userId, record.date, record.type, record.group, 
                   record.subGroup1 || null, record.subGroup2 || null, record.subGroup3 || null, record.subGroup4 || null, record.subGroup5 || null, 
-                  record.description, record.amount, record.projectId || null, record.attachment || null
+                  record.description, record.amount, record.projectId || null, record.attachment || null,
+                  record.regularity || null, record.necessity || null, record.excluded ? 1 : 0
                 );
             }
           });
@@ -588,9 +621,9 @@ export default {
             await env.DB.prepare(`
               UPDATE Recurring_Transactions
               SET Type = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ?,
-                  Description = ?, Amount = ?, Project_ID = ?, End_Date = ?, Is_Active = ?, Occurrence_Count = ?, Next_Due = ?
+                  Description = ?, Amount = ?, Project_ID = ?, End_Date = ?, Is_Active = ?, Occurrence_Count = ?, Next_Due = ?, Regularity = ?, Necessity = ?
               WHERE Recurring_ID = ? AND User_ID = ?
-            `).bind(r.type, String(r.group).trim(), ...subs, description, amount, r.projectId || null, r.endDate || null, active, count, nextDue, r.id, userId).run();
+            `).bind(r.type, String(r.group).trim(), ...subs, description, amount, r.projectId || null, r.endDate || null, active, count, nextDue, r.regularity || null, r.necessity || null, r.id, userId).run();
             return new Response(JSON.stringify({ status: "success", id: r.id }), { headers: { "content-type": "application/json", ...corsHeaders } });
           }
 
@@ -601,9 +634,9 @@ export default {
           const recurringId = crypto.randomUUID();
           await env.DB.prepare(`
             INSERT INTO Recurring_Transactions
-            (Recurring_ID, User_ID, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Frequency, Start_Date, End_Date, Occurrence_Count, Next_Due, Is_Active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-          `).bind(recurringId, userId, r.type, String(r.group).trim(), ...subs, description, amount, r.projectId || null, r.frequency, r.startDate, r.endDate || null, r.startDate, active).run();
+            (Recurring_ID, User_ID, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Frequency, Start_Date, End_Date, Occurrence_Count, Next_Due, Is_Active, Regularity, Necessity)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+          `).bind(recurringId, userId, r.type, String(r.group).trim(), ...subs, description, amount, r.projectId || null, r.frequency, r.startDate, r.endDate || null, r.startDate, active, r.regularity || null, r.necessity || null).run();
           return new Response(JSON.stringify({ status: "success", id: recurringId }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
@@ -622,11 +655,11 @@ export default {
           const id = crypto.randomUUID();
           await env.DB.batch([
             env.DB.prepare(`INSERT OR IGNORE INTO Finance_Transactions
-              (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment, Recurring_ID, Recurring_Date)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`).bind(
+              (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment, Recurring_ID, Recurring_Date, Regularity, Necessity)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`).bind(
               id, userId, due < manilaToday() ? due : manilaToday(), r.Type, r.Main_Group,
               r.Sub_Group_1 || null, r.Sub_Group_2 || null, r.Sub_Group_3 || null, r.Sub_Group_4 || null, r.Sub_Group_5 || null,
-              r.Description, r.Amount, r.Project_ID || null, r.Recurring_ID, due),
+              r.Description, r.Amount, r.Project_ID || null, r.Recurring_ID, due, r.Regularity || null, r.Necessity || null),
             env.DB.prepare("UPDATE Recurring_Transactions SET Occurrence_Count = ?, Next_Due = ? WHERE Recurring_ID = ? AND User_ID = ?").bind(nextN, finished ? null : nextDue, r.Recurring_ID, userId)
           ]);
           return new Response(JSON.stringify({ status: "success", createdId: id, nextDue: finished ? null : nextDue }), { headers: { "content-type": "application/json", ...corsHeaders } });

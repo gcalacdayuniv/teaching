@@ -105,7 +105,7 @@ export const FinanceSearch = {
         const proj = (this.rawData.projects || []).find(p => p.Project_ID === t.Project_ID);
         const amt = Number(t.Amount) || 0;
         const hay = this._haystack([t.Description, t.Main_Group, t.Sub_Group_1, t.Sub_Group_2, t.Sub_Group_3, t.Sub_Group_4, t.Sub_Group_5,
-            proj?.Name, t.Type, this.getGMT8Date(t.Date), amt, amt.toFixed(2), this.formatMoney(amt)]);
+            proj?.Name, t.Type, t.Regularity, t.Necessity, this.isExcludedTx(t, this.rawData.projects) ? 'not counted excluded' : '', this.getGMT8Date(t.Date), amt, amt.toFixed(2), this.formatMoney(amt)]);
         return q.split(/\s+/).every(tok => hay.includes(tok));
     },
 

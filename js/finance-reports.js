@@ -50,6 +50,60 @@ export const FinanceReports = {
         return `<span class="${bad ? 'text-red-600' : 'text-green-600'} font-semibold">${up ? '▲' : '▼'} ${Math.abs(p).toFixed(0)}% vs ${esc(vs)}</span>`;
     },
 
+    // Cost structure from the tags: how much of spending is fixed / regular versus occasional / one-time,
+    // need vs want, and how much income is regular. Untagged rows are listed so the gap stays visible.
+    buildStructure(list) {
+        const sum = (rows, key, names) => {
+            const m = Object.fromEntries(names.map(n => [n, 0])); m.Untagged = 0;
+            rows.forEach(x => { const k = names.includes(x[key]) ? x[key] : 'Untagged'; m[k] += x.amount; });
+            return m;
+        };
+        const exp = list.filter(x => x.type === 'Expense'), inc = list.filter(x => x.type === 'Income');
+        const reg = sum(exp, 'regularity', ['Fixed', 'Regular', 'Occasional', 'One-time']);
+        const nec = sum(exp, 'necessity', ['Need', 'Want', 'Savings']);
+        const ireg = sum(inc, 'regularity', ['Fixed', 'Regular', 'Occasional', 'One-time']);
+        const expTotal = exp.reduce((a, x) => a + x.amount, 0), incTotal = inc.reduce((a, x) => a + x.amount, 0);
+        return {
+            reg, nec, ireg, expTotal, incTotal,
+            recurringCost: reg.Fixed + reg.Regular, irregularCost: reg.Occasional + reg['One-time'],
+            recurringIncome: ireg.Fixed + ireg.Regular, irregularIncome: ireg.Occasional + ireg['One-time'],
+            hasTags: exp.concat(inc).some(x => x.regularity || x.necessity)
+        };
+    },
+
+    structureHtml(st) {
+        const m = (n) => `₱${this.formatMoney(n)}`;
+        if (!st.hasTags) return `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Cost structure</h4><p class="text-xs text-slate-400">Tag records as Fixed, Regular, Need or Want when logging to see how much of your spending is truly recurring.</p>`;
+        const pct = (n, t) => t ? `${(n / t * 100).toFixed(0)}%` : '0%';
+        const bars = (title, obj, total) => {
+            const items = Object.entries(obj).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+            if (!items.length) return '';
+            const max = items[0][1];
+            return `<p class="text-[11px] font-semibold text-slate-500 mt-3 mb-1">${title}</p>` + items.map(([k, v]) => `
+                <div class="viz-row"><div class="viz-row-head"><span class="viz-label">${k}</span><span class="viz-value">${m(v)} · ${pct(v, total)}</span></div><div class="viz-bar" style="width:${Math.max(v / max * 100, 0.5)}%"></div></div>`).join('');
+        };
+        return `
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Cost structure</h4>
+            <div class="grid grid-cols-2 gap-2.5">
+                ${this.kpi('Recurring cost', m(st.recurringCost), `<span class="text-slate-500">Fixed + regular · ${pct(st.recurringCost, st.expTotal)} of spending</span>`)}
+                ${this.kpi('Not recurring', m(st.expTotal - st.recurringCost), `<span class="text-slate-500">Occasional, one-time, untagged</span>`)}
+                ${this.kpi('Regular income', m(st.recurringIncome), `<span class="text-slate-500">${pct(st.recurringIncome, st.incTotal)} of income</span>`)}
+                ${this.kpi('Irregular income', m(st.incTotal - st.recurringIncome), `<span class="text-slate-500">Occasional, one-time, untagged</span>`)}
+            </div>
+            ${bars('Spending by regularity', st.reg, st.expTotal)}${bars('Spending by need / want', st.nec, st.expTotal)}${bars('Income by regularity', st.ireg, st.incTotal)}`;
+    },
+
+    structureSections(st) {
+        const m = (n) => this.pdfMoney(n), pct = (n, t) => t ? `${(n / t * 100).toFixed(0)}%` : '0%';
+        const rows = (o, t) => Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, m(v), pct(v, t)]);
+        if (!st.hasTags) return [];
+        return [
+            { heading: 'Spending by regularity', columns: ['Kind', 'Amount', 'Share'], widths: [0.5, 0.3, 0.2], rows: rows(st.reg, st.expTotal) },
+            { heading: 'Spending by need / want', columns: ['Kind', 'Amount', 'Share'], widths: [0.5, 0.3, 0.2], rows: rows(st.nec, st.expTotal) },
+            { heading: 'Income by regularity', columns: ['Kind', 'Amount', 'Share'], widths: [0.5, 0.3, 0.2], rows: rows(st.ireg, st.incTotal) }
+        ].filter(x => x.rows.length);
+    },
+
     // ---- data models (also what the PDF prints) ---------------------------------------
     buildMonthReport(key) {
         const rows = this.reportRows();
@@ -73,7 +127,7 @@ export const FinanceReports = {
 
         return {
             key, prevKey, label: this.monthLabel(key, true), prevLabel: this.monthLabel(prevKey),
-            totals: t, prevTotals: tp, categories, biggest,
+            totals: t, prevTotals: tp, categories, biggest, structure: this.buildStructure(cur),
             savingsRate: t.income > 0 ? (t.net / t.income) * 100 : null,
             dailyAvg: elapsed ? t.expense / elapsed : 0, hasData: cur.length > 0, count: cur.length
         };
@@ -89,7 +143,7 @@ export const FinanceReports = {
             const p = this.sumRows(prev.filter(r => r.date.slice(0, 7) === kp));
             return { name, ...c, prevExpense: p.expense };
         });
-        return { year, months, totals: this.sumRows(cur), prevTotals: this.sumRows(prev), hasData: cur.length > 0, hasPrev: prev.length > 0 };
+        return { year, months, structure: this.buildStructure(cur), totals: this.sumRows(cur), prevTotals: this.sumRows(prev), hasData: cur.length > 0, hasPrev: prev.length > 0 };
     },
 
     // ---- view -------------------------------------------------------------------------
@@ -152,6 +206,7 @@ export const FinanceReports = {
                 ${this.kpi('Savings rate', r.savingsRate === null ? '—' : `${r.savingsRate.toFixed(0)}%`, `<span class="text-slate-500">${m(r.dailyAvg)} / day spent</span>`)}
             </div>
             ${cats ? `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Spending by group</h4><div>${cats}</div>` : ''}
+            ${this.structureHtml(r.structure)}
             ${big ? `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1">Largest expenses</h4><ul class="divide-y divide-slate-100">${big}</ul>` : ''}`;
     },
 
@@ -178,6 +233,7 @@ export const FinanceReports = {
                 <tbody>${rowsHtml}</tbody>
                 <tfoot><tr class="font-bold border-t border-slate-200"><td class="py-2">Total</td><td class="text-right text-green-700">${m(t.income)}</td><td class="text-right text-red-700">${m(t.expense)}</td><td class="text-right ${t.net < 0 ? 'text-red-600' : ''}">${m(t.net)}</td><td></td></tr></tfoot>
             </table></div>
+            ${this.structureHtml(r.structure)}
             ${r.hasPrev ? '' : `<p class="text-[11px] text-slate-400 mt-3">No ${vs} records yet, so there is nothing to compare with.</p>`}`;
     },
 
@@ -211,7 +267,8 @@ export const FinanceReports = {
             kpis: [['Income', this.pdfMoney(r.totals.income)], ['Expenses', this.pdfMoney(r.totals.expense)], ['Net', this.pdfMoney(r.totals.net)], ['Savings rate', r.savingsRate === null ? '-' : `${r.savingsRate.toFixed(0)}%`]],
             sections: [
                 { heading: 'Spending by group', columns: ['Group', 'Amount', 'Share', `vs ${r.prevLabel}`], widths: [0.4, 0.25, 0.15, 0.2], rows: r.categories.map(c => [c.name, this.pdfMoney(c.amount), `${c.share.toFixed(0)}%`, pct(c.amount, c.prev)]) },
-                { heading: 'Largest expenses', columns: ['Date', 'Description', 'Amount'], widths: [0.2, 0.55, 0.25], rows: r.biggest.map(b => [b.date, `${b.description || b.group}`, this.pdfMoney(b.amount)]) }
+                { heading: 'Largest expenses', columns: ['Date', 'Description', 'Amount'], widths: [0.2, 0.55, 0.25], rows: r.biggest.map(b => [b.date, `${b.description || b.group}`, this.pdfMoney(b.amount)]) },
+                ...this.structureSections(r.structure)
             ]
         };
     },
@@ -226,7 +283,7 @@ export const FinanceReports = {
                 heading: 'Month by month', columns: ['Month', 'Income', 'Expense', 'Net', `Exp. vs ${vs}`], widths: [0.15, 0.24, 0.24, 0.24, 0.13],
                 rows: [...r.months.map(m => [m.name, this.pdfMoney(m.income), this.pdfMoney(m.expense), this.pdfMoney(m.net), pct(m.expense, m.prevExpense)]),
                     ['Total', this.pdfMoney(r.totals.income), this.pdfMoney(r.totals.expense), this.pdfMoney(r.totals.net), pct(r.totals.expense, r.prevTotals.expense)]]
-            }]
+            }, ...this.structureSections(r.structure)]
         };
     },
 
