@@ -53,7 +53,7 @@ export const FinanceUtils = {
 
         Object.values(earnings).forEach(a => {
             rows.push({
-                date: a.date, type: 'Income', group: 'Teaching',
+                date: a.date, type: 'Income', group: 'Teaching', regularity: 'Regular',
                 sub: [a.uni, a.col, a.subj, '', ''],
                 description: `${a.uni} - ${a.subj}`, amount: a.amount, project: ''
             });

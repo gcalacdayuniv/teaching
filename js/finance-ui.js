@@ -170,7 +170,7 @@ export const FinanceUI = {
 
         Object.values(aggregatedEarnings).forEach(ag => {
             const record = {
-                date: ag.date, type: 'Income', group: 'Teaching',
+                date: ag.date, type: 'Income', group: 'Teaching', regularity: 'Regular',
                 subGroup1: ag.uni, subGroup2: ag.col, subGroup3: ag.subj, subGroup4: '', subGroup5: '',
                 desc: `${ag.uni} - ${ag.subj}`, amount: ag.amount, projectId: null, attachment: null
             };
