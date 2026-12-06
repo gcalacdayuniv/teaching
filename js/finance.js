@@ -150,6 +150,54 @@ export const FinanceManager = {
         }
     },
 
+    // One record from a connected database -> one ledger row. Only id/date/type/description/amount matter; everything else is
+    // taken when the other database sends it and otherwise falls back to the defaults set for that database.
+    // Field names are matched ignoring case, spaces, dashes and underscores ("Main Group", "main-group", "mainGroup" are the same),
+    // and the aliases are listed in js/db-connect-prompt.js. Keep the two in step.
+    mapExternalRow(t, db, projectName) {
+        const norm = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const keys = {};
+        for (const k of Object.keys(t || {})) keys[norm(k)] = t[k];
+        const raw = (...names) => { for (const n of names) { const v = keys[norm(n)]; if (v != null && String(v).trim() !== '') return v; } return undefined; };
+        const txt = (...names) => { const v = raw(...names); return v == null ? '' : String(v).trim(); };
+
+        const typeText = txt('type', 'kind', 'direction', 'transaction_type').toLowerCase();
+        const isIncome = ['income', 'in', 'credit', 'revenue', 'earning', 'earnings'].includes(typeText);
+        const subs = [];
+        const arr = keys[norm('sub_groups')];
+        for (const v of [...(Array.isArray(arr) ? arr : []), raw('sub_group_1'), raw('sub_group_2'), raw('sub_group_3'), raw('sub_group_4'), raw('sub_group_5')]) {
+            const s = v == null ? '' : String(v).trim();
+            if (s) subs.push(s);
+        }
+        if (!subs.length) { const one = txt('sub_group', 'subgroup', 'sub_category', 'subcategory', 'project_name', 'project') || (db.Default_Sub_Group || '').trim(); if (one) subs.push(one); }
+        if (!subs.length) subs.push('Imported Data');
+
+        const dReg = this.normRegularity(db.Default_Regularity), dNec = this.normNecessity(db.Default_Necessity), dEx = Number(db.Default_Exclude) === 1;
+        let exclude = this.parseFlag(raw('exclude', 'excluded', 'not_counted', 'exclude_from_total'));
+        if (exclude === null || exclude === undefined) { const counted = this.parseFlag(raw('counted', 'count_in_total', 'include_in_total')); exclude = counted === null ? null : !counted; }
+
+        const amount = Math.abs(Number(String(raw('amount', 'total', 'value') ?? '').replace(/[^0-9.\-]/g, '')) || 0);
+        const notes = txt('notes', 'note', 'remarks');
+        const desc = txt('description', 'name', 'title', 'details', 'memo');
+        const main = txt('main_group', 'group', 'category', 'main_category')
+            || projectName || (db.Default_Main_Group || '').trim() || 'Imported Data';
+        return {
+            Transaction_ID: raw('id', 'transaction_id', 'ref', 'reference'),
+            Date: txt('date', 'transaction_date', 'created_at').slice(0, 10),
+            Type: isIncome ? 'Income' : 'Expense',
+            // Own main group wins; then the connected project's name; then this database's default; last resort "Imported Data"
+            Main_Group: main,
+            Sub_Group_1: subs[0] || '', Sub_Group_2: subs[1] || '', Sub_Group_3: subs[2] || '', Sub_Group_4: subs[3] || '', Sub_Group_5: subs[4] || '',
+            Description: notes ? (desc ? `${desc} · ${notes}` : notes) : desc,
+            Amount: amount,
+            Project_ID: projectName ? db.ID : null, // Null integrates it as an ordinary income/expense
+            Regularity: this.normRegularity(raw('regularity', 'regular', 'recurrence')) || dReg,
+            Necessity: isIncome ? '' : (this.normNecessity(raw('necessity', 'need_want', 'need_or_want')) || dNec),
+            Exclude_From_Total: (exclude === null || exclude === undefined ? dEx : exclude) ? 1 : 0,
+            isExternal: true
+        };
+    },
+
     async loadExternalDatabases() {
         try {
             console.log("STEP 1: Fetching imported database list...");
@@ -204,25 +252,7 @@ export const FinanceManager = {
 
                         if (extData.success && extData.data && extData.data.transactions) {
                             // Tags sent by the other API win; blank ones take this database's defaults
-                            const dReg = this.normRegularity(db.Default_Regularity), dNec = this.normNecessity(db.Default_Necessity), dEx = Number(db.Default_Exclude) === 1;
-                            const mapped = extData.data.transactions.map(t => ({
-                                Transaction_ID: t.id,
-                                Date: t.date,
-                                Type: t.type === 'Income' ? 'Income' : 'Expense',
-                                Main_Group: hasProjectName ? projectName : '',  
-                                Sub_Group_1: t.project_name || 'Imported Data', 
-                                Sub_Group_2: '', 
-                                Sub_Group_3: '',
-                                Sub_Group_4: '',
-                                Sub_Group_5: '',
-                                Description: t.description,
-                                Amount: Number(t.amount),
-                                Project_ID: hasProjectName ? db.ID : null, // Null integrates it as an ordinary income/expense
-                                Regularity: this.normRegularity(t.regularity) || dReg,
-                                Necessity: t.type === 'Income' ? '' : (this.normNecessity(t.necessity) || dNec),
-                                Exclude_From_Total: (() => { const f = this.parseFlag(t.exclude ?? t.not_counted); return (f === null ? dEx : f) ? 1 : 0; })(),
-                                isExternal: true              
-                            }));
+                            const mapped = extData.data.transactions.map(t => this.mapExternalRow(t, db, projectName));
                             externalTransactions.push(...mapped);
                             console.log(`STEP 6 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Successfully mapped ${mapped.length} records.`);
                         } else {

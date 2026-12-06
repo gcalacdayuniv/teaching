@@ -210,15 +210,19 @@ export function injectComponents() {
                 <div class="p-4 overflow-y-auto">
                     <form id="addImportDbForm" class="flex flex-col gap-3 mb-6">
                         <div>
-                            <label class="text-xs font-bold text-gray-500 mb-1 block">Project Name</label>
-                            <input type="text" id="importDbName" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-500" placeholder="e.g. Q1 Finance DB">
+                            <label class="text-xs font-bold text-gray-500 mb-1 block">Project Name <span class="font-normal text-gray-400">(optional)</span></label>
+                            <input type="text" id="importDbName" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-500" placeholder="Leave empty for ordinary income and expenses">
                         </div>
                         <div>
                             <label class="text-xs font-bold text-gray-500 mb-1 block">API URL</label>
                             <input type="url" id="importDbUrl" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-blue-500" placeholder="https://api.example.com/data">
                         </div>
                         <div class="rounded-lg border border-gray-100 bg-gray-50 p-2.5 space-y-2">
-                            <p class="text-[11px] font-bold text-gray-500">Defaults for records that arrive without tags</p>
+                            <p class="text-[11px] font-bold text-gray-500">Defaults for fields the other database does not send</p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="importDbMain" maxlength="80" aria-label="Default main group" placeholder="Main group (default)" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white">
+                                <input type="text" id="importDbSub" maxlength="80" aria-label="Default sub-group" placeholder="Sub-group (default)" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white">
+                            </div>
                             <div class="grid grid-cols-2 gap-2">
                                 <select id="importDbReg" aria-label="Default regularity" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white"><option value="">Regularity: none</option><option>Fixed</option><option>Regular</option><option>Occasional</option><option>One-time</option></select>
                                 <select id="importDbNec" aria-label="Default need or want" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white"><option value="">Need/Want: none</option><option>Need</option><option>Want</option><option>Savings</option></select>

@@ -159,7 +159,7 @@ const ensureBalanceSchema = once(async (env) => {
 
 // Connected databases can carry default tags (applied to rows that arrive without their own).
 const ensureImportedDbSchema = once(async (env) => {
-  for (const [col, type] of [['Default_Regularity', 'TEXT'], ['Default_Necessity', 'TEXT'], ['Default_Exclude', 'INTEGER DEFAULT 0']]) {
+  for (const [col, type] of [['Default_Regularity', 'TEXT'], ['Default_Necessity', 'TEXT'], ['Default_Exclude', 'INTEGER DEFAULT 0'], ['Default_Main_Group', 'TEXT'], ['Default_Sub_Group', 'TEXT']]) {
     try {
       await env.DB.prepare(`ALTER TABLE Imported_Databases ADD COLUMN ${col} ${type}`).run();
     } catch (e) {
@@ -168,6 +168,7 @@ const ensureImportedDbSchema = once(async (env) => {
   }
 });
 
+const cleanLabel = (v) => String(v == null ? '' : v).trim().slice(0, 80);
 const REGULARITY_VALUES = ['Fixed', 'Regular', 'Occasional', 'One-time'];
 const NECESSITY_VALUES = ['Need', 'Want', 'Savings'];
 const pickTag = (v, list) => list.find((x) => x.toLowerCase() === String(v || '').trim().toLowerCase()) || null;
@@ -580,14 +581,15 @@ export default {
 
         if (body.action === 'add_imported_db') {
           const dbId = crypto.randomUUID();
-          await env.DB.prepare("INSERT INTO Imported_Databases (ID, User_ID, Project_Name, API_URL, Default_Regularity, Default_Necessity, Default_Exclude) VALUES (?, ?, ?, ?, ?, ?, ?)")
-            .bind(dbId, body.userId || body.id, body.projectName, body.apiUrl, pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0).run();
+          // projectName is optional: empty means the records appear as ordinary income and expenses.
+          await env.DB.prepare("INSERT INTO Imported_Databases (ID, User_ID, Project_Name, API_URL, Default_Regularity, Default_Necessity, Default_Exclude, Default_Main_Group, Default_Sub_Group) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(dbId, body.userId || body.id, cleanLabel(body.projectName), body.apiUrl, pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0, cleanLabel(body.defaultMainGroup), cleanLabel(body.defaultSubGroup)).run();
           return new Response(JSON.stringify({ status: "success", dbId }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         if (body.action === 'update_imported_db_defaults') {
-          await env.DB.prepare("UPDATE Imported_Databases SET Default_Regularity = ?, Default_Necessity = ?, Default_Exclude = ? WHERE ID = ? AND User_ID = ?")
-            .bind(pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0, body.dbId, body.userId).run();
+          await env.DB.prepare("UPDATE Imported_Databases SET Default_Regularity = ?, Default_Necessity = ?, Default_Exclude = ?, Default_Main_Group = ?, Default_Sub_Group = ? WHERE ID = ? AND User_ID = ?")
+            .bind(pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0, cleanLabel(body.defaultMainGroup), cleanLabel(body.defaultSubGroup), body.dbId, body.userId).run();
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 

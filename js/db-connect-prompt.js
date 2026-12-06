@@ -29,26 +29,37 @@ HTTP 200 with JSON in exactly this shape:
           "type": "Expense",
           "description": "Coffee beans",
           "amount": 450.5,
-          "project_name": "Cafe",
+          "main_group": "Food",
+          "sub_group": "Coffee",
           "regularity": "Regular",
           "necessity": "Need",
-          "exclude": false
+          "exclude": false,
+          "notes": "Monthly bag"
         }
       ]
     }
   }
 
-Fields (all required unless noted):
+Fields. Only the first five are required; send every optional one that my data has, and leave out (or send null/"") any that it does not. Never invent values. The app fills each missing optional field from the default I set for this database in the app (main group, sub-group, regularity, need/want, count or not), so a record with only the five required fields is valid.
+
+Required:
 - id: a string or number that is unique and never changes for that record
 - date: "YYYY-MM-DD"
 - type: exactly "Income" or "Expense" (anything else is treated as Expense)
 - description: text
 - amount: a positive number (not a string, no currency symbol, no commas). The sign comes from "type".
-- project_name: optional text. It becomes a sub-group label in the app.
-- regularity: optional. One of "Fixed" (same amount every period), "Regular" (recurs, amount varies), "Occasional" or "One-time". Leave it out or empty if my data has nothing like it; the app then uses the default I set for this database.
-- necessity: optional, expenses only. One of "Need", "Want" or "Savings". Same rule: omit or empty is fine.
-- exclude: optional true/false. true means the record must NOT count toward my net balance. Omit or null to use the database default.
-If my data has a column that clearly maps to one of these three, map it; otherwise leave them out. Never guess.
+
+Optional (send when available):
+- main_group: the top-level category, such as "Food", "Rent", "Salary". Map my category column to it.
+- sub_group: the next level, such as "Coffee". If my data has several levels, send an array instead: "sub_groups": ["Coffee", "Beans"] (up to 5, most general first).
+- project_name: if my data has a project, client or event name and no better sub-group, send it here; it is used as a sub-group label.
+- regularity: one of "Fixed" (same amount every period), "Regular" (recurs, amount varies), "Occasional" or "One-time".
+- necessity: expenses only. One of "Need", "Want" or "Savings".
+- exclude: true/false. true means the record must NOT count toward the net balance (for example transfers, loan principal, reimbursements). Or send "counted": false for the same meaning. Omit or null to use the database default.
+- notes: extra text; it is appended to the description.
+
+Name matching is forgiving: the app ignores case, spaces, dashes and underscores, so "mainGroup", "Main Group" and "main_group" are the same field. Also accepted: category/group for main_group; subcategory for sub_group; "sub_group_1" to "sub_group_5"; name/title/details for description; transaction_date for date; total/value for amount.
+If a column of mine clearly means one of these, map it; if it only might, ask me. If my data has no project concept, do not send project_name at all.
 On a failure return {"success": false, "message": "reason"}. An empty list is fine: "transactions": [].
 
 CORS REQUIREMENTS (the most common reason this fails)
@@ -70,7 +81,7 @@ DELIVER
 3. A curl command I can run to test it, and what correct output looks like:
    curl -i -X OPTIONS "<URL>" -H "Origin: https://example.com" -H "Access-Control-Request-Method: POST"
    curl -s -X POST "<URL>" -H "Content-Type: application/json" -d '{"action":"ProfessionalFinanceDashboard"}'
-4. The final URL to paste into the "API URL" box of the Import Databases window in My Finances, plus a project name to type in the "Project Name" box. Leave the project name empty if these records should appear as ordinary income and expenses instead of a separate project.
+4. The final URL to paste into the "API URL" box of the Import Databases window in My Finances, plus these optional settings in the same window: "Project Name" (leave it empty so the records appear as ordinary income and expenses; fill it only if I want them grouped as a separate project) and the "Defaults for fields the other database does not send" (main group, sub-group, regularity, need/want, don't count in net balance). Tell me which defaults fit my data, for example a salary sheet would use Regular and Income, a one-off purchases sheet One-time. The defaults are only used for records that arrive without their own value.
 
 Keep explanations short and plain. Do not ask me to share passwords or secret keys in this chat; tell me where to paste them myself.`;
 
