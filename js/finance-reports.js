@@ -77,23 +77,23 @@ export const FinanceReports = {
         const cleanBtn = cleanup ? `<button type="button" onclick="FinanceManager.openTagUp()" class="mt-3 w-full py-2.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold"><i class="fas fa-tags mr-1.5"></i>Tag ${cleanup} untagged record${cleanup === 1 ? '' : 's'}</button>` : '';
         if (!st.hasTags) return `<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Cost structure</h4><p class="text-xs text-slate-400">Tag records as Fixed, Regular, Need or Want to see how much of your spending is truly recurring.</p>${cleanBtn}`;
         const pct = (n, t) => t ? `${(n / t * 100).toFixed(0)}%` : '0%';
-        const bars = (title, obj, total) => {
+        const bars = (title, obj, total, kind) => {
             const items = Object.entries(obj).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
             if (!items.length) return '';
             const max = items[0][1];
             return `<p class="text-[11px] font-semibold text-slate-500 mt-3 mb-1">${title}</p>` + items.map(([k, v]) => `
-                <div class="viz-row"><div class="viz-row-head"><span class="viz-label">${k}</span><span class="viz-value">${m(v)} · ${pct(v, total)}</span></div><div class="viz-bar" style="width:${Math.max(v / max * 100, 0.5)}%"></div></div>`).join('');
+                <div class="viz-row" data-drill="${kind}" data-val="${esc(k)}" role="button" tabindex="0" style="cursor:pointer"><div class="viz-row-head"><span class="viz-label">${k}</span><span class="viz-value">${m(v)} · ${pct(v, total)}</span></div><div class="viz-bar" style="width:${Math.max(v / max * 100, 0.5)}%"></div></div>`).join('');
         };
         return `
             <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Cost structure</h4>
             ${extra}
             <div class="grid grid-cols-2 gap-2.5">
-                ${this.kpi('Recurring cost', m(st.recurringCost), `<span class="text-slate-500">Fixed + regular · ${pct(st.recurringCost, st.expTotal)} of spending</span>`)}
-                ${this.kpi('Not recurring', m(st.expTotal - st.recurringCost), `<span class="text-slate-500">Occasional, one-time, untagged</span>`)}
-                ${this.kpi('Regular income', m(st.recurringIncome), `<span class="text-slate-500">${pct(st.recurringIncome, st.incTotal)} of income</span>`)}
-                ${this.kpi('Irregular income', m(st.incTotal - st.recurringIncome), `<span class="text-slate-500">Occasional, one-time, untagged</span>`)}
+                ${this.kpi('Recurring cost', m(st.recurringCost), `<span class="text-slate-500">Fixed + regular · ${pct(st.recurringCost, st.expTotal)} of spending</span>`, 'rc')}
+                ${this.kpi('Not recurring', m(st.expTotal - st.recurringCost), `<span class="text-slate-500">Occasional, one-time, untagged</span>`, 'nrc')}
+                ${this.kpi('Regular income', m(st.recurringIncome), `<span class="text-slate-500">${pct(st.recurringIncome, st.incTotal)} of income</span>`, 'ri')}
+                ${this.kpi('Irregular income', m(st.incTotal - st.recurringIncome), `<span class="text-slate-500">Occasional, one-time, untagged</span>`, 'nri')}
             </div>
-            ${bars('Spending by regularity', st.reg, st.expTotal)}${bars('Spending by need / want', st.nec, st.expTotal)}${bars('Income by regularity', st.ireg, st.incTotal)}${cleanBtn}`;
+            ${bars('Spending by regularity', st.reg, st.expTotal, 'spreg')}${bars('Spending by need / want', st.nec, st.expTotal, 'spnec')}${bars('Income by regularity', st.ireg, st.incTotal, 'increg')}${cleanBtn}`;
     },
 
     structureSections(st) {
@@ -177,7 +177,7 @@ export const FinanceReports = {
 
         return {
             key, prevKey, label: this.monthLabel(key, true), prevLabel: this.monthLabel(prevKey),
-            totals: t, prevTotals: tp, categories, biggest, structure: this.buildStructure(cur),
+            rows: cur, totals: t, prevTotals: tp, categories, biggest, structure: this.buildStructure(cur),
             baseline: this.buildBaseline(key), changes: this.buildChanges(g, gp, tp.expense > 0),
             savingsRate: t.income > 0 ? (t.net / t.income) * 100 : null,
             dailyAvg: elapsed ? t.expense / elapsed : 0, hasData: cur.length > 0, count: cur.length
@@ -194,7 +194,7 @@ export const FinanceReports = {
             const p = this.sumRows(prev.filter(r => r.date.slice(0, 7) === kp));
             return { name, ...c, prevExpense: p.expense };
         });
-        return { year, months, structure: this.buildStructure(cur), totals: this.sumRows(cur), prevTotals: this.sumRows(prev), hasData: cur.length > 0, hasPrev: prev.length > 0 };
+        return { year, rows: cur, months, structure: this.buildStructure(cur), totals: this.sumRows(cur), prevTotals: this.sumRows(prev), hasData: cur.length > 0, hasPrev: prev.length > 0 };
     },
 
     // ---- view -------------------------------------------------------------------------
@@ -206,6 +206,7 @@ export const FinanceReports = {
 
         const model = isMonth ? this.buildMonthReport(this.reportMonth) : this.buildYearReport(this.reportYear);
         this._lastReport = model;
+        this._drillRows = model.rows;
         const label = isMonth ? model.label : String(model.year);
 
         const seg = (v, l) => `<button type="button" data-rmode="${v}" class="flex-1 px-3 py-1.5 rounded-[10px] transition ${this.reportMode === v ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}">${l}</button>`;
@@ -231,8 +232,9 @@ export const FinanceReports = {
         body.querySelector('#finReportPdf')?.addEventListener('click', (e) => this.downloadReportPdf(e.currentTarget));
     },
 
-    kpi(label, value, sub = '') {
-        return `<div class="rounded-2xl border border-slate-100 bg-white p-3"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${label}</p><p class="text-lg font-bold text-slate-800 mt-0.5">${value}</p>${sub ? `<p class="text-[11px] mt-0.5">${sub}</p>` : ''}</div>`;
+    kpi(label, value, sub = '', drill = '') {
+        const d = drill ? ` data-drill="${drill}" role="button" tabindex="0"` : '';
+        return `<div${d} class="rounded-2xl border border-slate-100 bg-white p-3${drill ? ' cursor-pointer active:bg-slate-50' : ''}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${label}</p><p class="text-lg font-bold text-slate-800 mt-0.5">${value}</p>${sub ? `<p class="text-[11px] mt-0.5">${sub}</p>` : ''}</div>`;
     },
 
     monthReportHtml(r) {
@@ -243,7 +245,7 @@ export const FinanceReports = {
         const net = r.totals.net;
         const maxCat = r.categories.length ? r.categories[0].amount : 1;
         const cats = r.categories.slice(0, 8).map(c => `
-            <div class="viz-row">
+            <div class="viz-row" data-drill="group" data-val="${esc(c.name)}" role="button" tabindex="0" style="cursor:pointer">
                 <div class="viz-row-head"><span class="viz-label">${esc(c.name)}</span><span class="viz-value">${m(c.amount)} · ${c.share.toFixed(0)}%</span></div>
                 <div class="viz-bar" style="width:${Math.max(c.amount / maxCat * 100, 0.5)}%"></div>
                 <p class="text-[11px] mt-0.5">${this.deltaHtml(c.amount, c.prev, r.prevLabel)}</p>

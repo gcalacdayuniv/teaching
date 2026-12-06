@@ -41,6 +41,10 @@ export const FinanceCharts = {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && this.chartsOpen()) this.closeCharts();
         });
+        // Tap a bar or card to list the records behind it (finance-drill.js)
+        const modal = document.getElementById('financeChartsModal');
+        modal.addEventListener('click', (e) => { const d = e.target.closest('[data-drill]'); if (d) this.openDrill(d.dataset.drill, d.dataset.val); });
+        modal.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const d = e.target.closest?.('[data-drill]'); if (d) { e.preventDefault(); this.openDrill(d.dataset.drill, d.dataset.val); } });
         document.getElementById('finInsightsTabs').addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-tab]');
             if (btn) this.setInsightsTab(btn.dataset.tab);
@@ -150,6 +154,7 @@ export const FinanceCharts = {
 
     // ---- spending by group: ranked horizontal bars --------------------------
     renderSpending(body, rows) {
+        this._drillRows = rows;
         const totals = {};
         let total = 0;
         rows.filter(r => r.type === 'Expense').forEach(r => {
@@ -174,7 +179,7 @@ export const FinanceCharts = {
             const pct = total ? (amt / total) * 100 : 0;
             const tip = `${name}\n₱${this.formatMoney(amt)} · ${pct.toFixed(1)}% of spending`;
             return `
-            <div class="viz-row" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(tip.replace('\n', ', '))}">
+            <div class="viz-row" tabindex="0" ${/^Other \(\d+\)$/.test(name) ? '' : `data-drill="group" data-val="${esc(name)}" role="button" style="cursor:pointer"`} data-tip="${esc(tip)}" aria-label="${esc(tip.replace('\n', ', '))}">
                 <div class="viz-row-head"><span class="viz-label">${esc(name)}</span><span class="viz-value">₱${this.formatMoney(amt)} · ${pct.toFixed(0)}%</span></div>
                 <div class="viz-bar" style="width:${Math.max((amt / max) * 100, 0.5)}%"></div>
             </div>`;
