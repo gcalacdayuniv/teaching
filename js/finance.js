@@ -182,51 +182,40 @@ export const FinanceManager = {
                         const hasProjectName = db.Project_Name && db.Project_Name.trim() !== '';
                         const projectName = hasProjectName ? db.Project_Name.trim() : null;
 
-                        console.log(`STEP 4 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Pinging URL -> ${db.API_URL}`);
-                        
-                        // Only inject a mock project if there is an actual project name
-                        if (hasProjectName && !this.rawData.projects.find(p => p.Project_ID === db.ID)) {
-                            this.rawData.projects.push({
-                                Project_ID: db.ID,
-                                Name: projectName,
-                                Created_At: new Date().toISOString()
-                            });
-                        }
-
-                        const extRes = await fetch(db.API_URL, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ action: 'ProfessionalFinanceDashboard' }) 
-                        });
-                        
-                        const extData = await extRes.json();
-                        console.log(`STEP 5 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Data received ->`, extData);
+                        console.log(`STEP 4 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Pinging URL -> ${db.API_URL}`);  // Only inject a mock project if there is an actual project name if (hasProjectName && !this.rawData.projects.find(p => p.Project_ID === db.ID)) { this.rawData.projects.push({ Project_ID: db.ID, Name: projectName, Created_At: new Date().toISOString() }); }  const extRes = await fetch(db.API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ProfessionalFinanceDashboard' }) });  const extData = await extRes.json(); console.log(`STEP 5 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Data received ->`, extData);
 
                         if (extData.success && extData.data && extData.data.transactions) {
                             // Tags sent by the other API win; blank ones take this database's defaults
                             const dReg = this.normRegularity(db.Default_Regularity), dNec = this.normNecessity(db.Default_Necessity), dEx = Number(db.Default_Exclude) === 1;
-                            const mapped = extData.data.transactions.map(t => ({
-                                Transaction_ID: t.id,
-                                Date: t.date,
-                                Type: t.type === 'Income' ? 'Income' : 'Expense',
-                                Main_Group: hasProjectName ? projectName : '',  
-                                Sub_Group_1: t.project_name || 'Imported Data', 
-                                Sub_Group_2: '', 
-                                Sub_Group_3: '',
-                                Sub_Group_4: '',
-                                Sub_Group_5: '',
-                                Description: t.description,
-                                Amount: Number(t.amount),
-                                Project_ID: hasProjectName ? db.ID : null, // Null integrates it as an ordinary income/expense
-                                Regularity: this.normRegularity(t.regularity) || dReg,
-                                Necessity: t.type === 'Income' ? '' : (this.normNecessity(t.necessity) || dNec),
-                                Exclude_From_Total: (() => { const f = this.parseFlag(t.exclude ?? t.not_counted); return (f === null ? dEx : f) ? 1 : 0; })(),
-                                isExternal: true              
-                            }));
+                            const mapped = extData.data.transactions.map(t => {
+                                const mainGroup = String(t.main_group ?? t.group ?? '').trim();
+                                const sub1 = String(t.sub_group_1 ?? t.subGroup1 ?? '').trim();
+                                const sub2 = String(t.sub_group_2 ?? t.subGroup2 ?? '').trim();
+                                const sub3 = String(t.sub_group_3 ?? t.subGroup3 ?? '').trim();
+                                const sub4 = String(t.sub_group_4 ?? t.subGroup4 ?? '').trim();
+                                const sub5 = String(t.sub_group_5 ?? t.subGroup5 ?? '').trim();
+
+                                return {
+                                    Transaction_ID: t.id,
+                                    Date: t.date,
+                                    Type: t.type === 'Income' ? 'Income' : 'Expense',
+                                    Main_Group: hasProjectName ? projectName : mainGroup,
+                                    Sub_Group_1: sub1 || t.project_name || (mainGroup ? '' : 'Imported Data'),
+                                    Sub_Group_2: sub2,
+                                    Sub_Group_3: sub3,
+                                    Sub_Group_4: sub4,
+                                    Sub_Group_5: sub5,
+                                    Description: t.description,
+                                    Amount: Number(t.amount),
+                                    Project_ID: hasProjectName ? db.ID : null, // Null integrates it as an ordinary income/expense
+                                    Regularity: this.normRegularity(t.regularity) || dReg,
+                                    Necessity: t.type === 'Income' ? '' : (this.normNecessity(t.necessity) || dNec),
+                                    Exclude_From_Total: (() => { const f = this.parseFlag(t.exclude ?? t.not_counted); return (f === null ? dEx : f) ? 1 : 0; })(),
+                                    isExternal: true
+                                };
+                            });
                             externalTransactions.push(...mapped);
-                            console.log(`STEP 6 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Successfully mapped ${mapped.length} records.`);
-                        } else {
-                            console.warn(`STEP 6 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: API returned success false, or transactions array was missing.`);
+                            console.log(`STEP 6 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: Successfully mapped ${mapped.length} records.`); } else { console.warn(`STEP 6 [${hasProjectName ? projectName : 'Ordinary Ledger'}]: API returned success false, or transactions array was missing.`);
                         }
                     } catch (e) {
                         console.error(`ERROR Pinging DB [${db.ID}]: Failed to fetch or parse.`, e);
