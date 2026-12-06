@@ -214,7 +214,9 @@ const ensurePushSchema = once(async (env) => {
       Created_At TEXT DEFAULT CURRENT_TIMESTAMP
     )`),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_push_user ON Push_Subscriptions(User_ID)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS Push_Config (Key TEXT PRIMARY KEY, Value TEXT NOT NULL)")
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS Push_Config (Key TEXT PRIMARY KEY, Value TEXT NOT NULL)"),
+    // One row per alert already announced, so the same bill or loan is never pushed twice.
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS Push_Sent (User_ID TEXT NOT NULL, Alert_Key TEXT NOT NULL, Sent_At TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (User_ID, Alert_Key))")
   ]);
 });
 
@@ -378,26 +380,28 @@ async function sendEmptyPush(env, vapid, sub) {
 }
 
 // What is waiting for this user: recurring rules due (to post or skip) and loans/credit overdue or due within 3 days.
+// Each alert has a stable key (rule + due date; loan + overdue/soon state) used to announce it only once.
 async function pushCounts(env, userId) {
   const today = manilaToday();
   const soon = new Date(Date.now() + 8 * 3600 * 1000 + 3 * 86400000).toISOString().slice(0, 10);
+  const keys = [];
   let bills = 0, loans = 0;
   try {
     await ensureRecurringSchema(env);
-    const r = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM Recurring_Transactions WHERE User_ID = ? AND Is_Active = 1 AND Next_Due IS NOT NULL AND Next_Due <= ? AND (End_Date IS NULL OR Next_Due <= End_Date)"
-    ).bind(userId, today).first();
-    bills = (r && r.n) || 0;
+    const { results } = await env.DB.prepare(
+      "SELECT Recurring_ID, Next_Due FROM Recurring_Transactions WHERE User_ID = ? AND Is_Active = 1 AND Next_Due IS NOT NULL AND Next_Due <= ? AND (End_Date IS NULL OR Next_Due <= End_Date)"
+    ).bind(userId, today).all();
+    for (const r of results || []) { bills++; keys.push(`r:${r.Recurring_ID}:${r.Next_Due}`); }
   } catch (e) { console.error('push bills count failed', e); }
   try {
     await ensureBalanceSchema(env);
-    const l = await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM Balance_Items b WHERE b.User_ID = ? AND b.Due_Date IS NOT NULL AND b.Due_Date <= ?
+    const { results } = await env.DB.prepare(
+      `SELECT b.Item_ID, b.Due_Date FROM Balance_Items b WHERE b.User_ID = ? AND b.Due_Date IS NOT NULL AND b.Due_Date <= ?
        AND b.Principal - COALESCE((SELECT SUM(Amount) FROM Balance_Payments p WHERE p.Item_ID = b.Item_ID), 0) > 0.005`
-    ).bind(userId, soon).first();
-    loans = (l && l.n) || 0;
+    ).bind(userId, soon).all();
+    for (const l of results || []) { loans++; keys.push(`l:${l.Item_ID}:${l.Due_Date}:${l.Due_Date < today ? 'over' : 'soon'}`); }
   } catch (e) { console.error('push loans count failed', e); }
-  return { bills, loans };
+  return { bills, loans, keys };
 }
 
 function pushText({ bills, loans }) {
@@ -407,9 +411,12 @@ function pushText({ bills, loans }) {
   return parts.join(' · ');
 }
 
-// Cron entry: runs at 00:00 and 09:00 UTC = 08:00 and 17:00 Manila.
+// Cron entry: runs every 15 minutes. A device is pushed only when an alert appears that was not announced before.
+// Quiet hours (22:00 to 07:00 Manila): nothing is sent, and anything new goes out at 07:00.
 async function sendScheduledPushes(rawEnv) {
   const env = { ...rawEnv, DB: nullSafeDb(rawEnv.DB) };
+  const manilaHour = new Date(Date.now() + 8 * 3600 * 1000).getUTCHours();
+  if (manilaHour >= 22 || manilaHour < 7) return { sent: 0, quiet: true };
   await ensurePushSchema(env);
   const { results: subs } = await env.DB.prepare("SELECT * FROM Push_Subscriptions").all();
   if (!subs || !subs.length) return { sent: 0 };
@@ -417,13 +424,30 @@ async function sendScheduledPushes(rawEnv) {
   const byUser = new Map();
   let sent = 0;
   for (const s of subs) {
-    if (!byUser.has(s.User_ID)) byUser.set(s.User_ID, await pushCounts(env, s.User_ID));
-    const c = byUser.get(s.User_ID);
-    if (!c.bills && !c.loans) continue;
+    if (!byUser.has(s.User_ID)) {
+      const c = await pushCounts(env, s.User_ID);
+      const { results: seen } = await env.DB.prepare("SELECT Alert_Key FROM Push_Sent WHERE User_ID = ?").bind(s.User_ID).all();
+      const seenSet = new Set((seen || []).map((x) => x.Alert_Key));
+      byUser.set(s.User_ID, { fresh: c.keys.filter((k) => !seenSet.has(k)), all: c.keys });
+    }
+    const u = byUser.get(s.User_ID);
+    if (!u.fresh.length) continue;
     const status = await sendEmptyPush(env, vapid, s);
     if (status >= 200 && status < 300) {
       sent++;
+      u.delivered = true;
       await env.DB.prepare("UPDATE Push_Subscriptions SET Last_Sent = ? WHERE Endpoint = ?").bind(new Date().toISOString(), s.Endpoint).run();
+    }
+  }
+  // Mark announced only after at least one device accepted the push; forget alerts that no longer apply.
+  for (const [userId, u] of byUser) {
+    if (u.delivered) {
+      for (const k of u.fresh) await env.DB.prepare("INSERT OR IGNORE INTO Push_Sent (User_ID, Alert_Key) VALUES (?, ?)").bind(userId, k).run();
+    }
+    const { results: seen } = await env.DB.prepare("SELECT Alert_Key FROM Push_Sent WHERE User_ID = ?").bind(userId).all();
+    const live = new Set(u.all);
+    for (const x of seen || []) {
+      if (!live.has(x.Alert_Key)) await env.DB.prepare("DELETE FROM Push_Sent WHERE User_ID = ? AND Alert_Key = ?").bind(userId, x.Alert_Key).run();
     }
   }
   return { sent };

@@ -1,6 +1,12 @@
 import { CONFIG, State, API } from './globals.js';
 
-// Push reminders (bills to confirm, loans due) at 08:00 and 17:00 Manila. See worker/worker.js "Web Push".
+// Push alerts (bills to confirm, loans due), sent once each when detected. See worker/worker.js "Web Push".
+// Installed app: switched on by default (unless the user turned it off or the phone blocks it).
+const OFF_KEY = 'mf_push_off';
+const store = {
+    get: () => { try { return localStorage.getItem(OFF_KEY) === '1'; } catch (e) { return false; } },
+    set: (on) => { try { on ? localStorage.setItem(OFF_KEY, '1') : localStorage.removeItem(OFF_KEY); } catch (e) { /* ignore */ } }
+};
 const urlB64ToBytes = (s) => {
     const pad = '='.repeat((4 - (s.length % 4)) % 4);
     return Uint8Array.from(atob((s + pad).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -23,6 +29,7 @@ export const PushManagerUI = {
     },
 
     async enable() {
+        store.set(false);
         const reg = await navigator.serviceWorker.ready;
         const perm = await Notification.requestPermission();
         if (perm !== 'granted') throw new Error('Notifications are blocked. Allow them in the browser or phone settings.');
@@ -35,6 +42,7 @@ export const PushManagerUI = {
     },
 
     async disable() {
+        store.set(true);
         const sub = await this.getSub();
         if (!sub) return;
         try { await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'remove_push_subscription', endpoint: sub.endpoint }); } catch (e) { /* still unsubscribe locally */ }
@@ -70,10 +78,32 @@ export const PushManagerUI = {
         if (test) test.style.display = on ? '' : 'none';
         hint.textContent = Notification.permission === 'denied'
             ? 'Blocked in settings. Allow notifications for this app, then try again.'
-            : 'Bills to confirm and loans due, at 8:00 AM and 5:00 PM.';
+            : 'Alerts when a bill needs confirming or a loan is due. Quiet 10 PM to 7 AM.';
+    },
+
+    // Default-on for the installed app. A phone only allows the permission prompt after a tap (iOS always), so the
+    // first tap anywhere asks once; if permission was already granted it just (re)links this device to the account.
+    _auto: false,
+    async autoEnable() {
+        if (this._auto || !this.supported() || !State.currentUser || store.get()) return;
+        if (!this.isStandalone() || Notification.permission === 'denied') return;
+        this._auto = true;
+        try {
+            if (Notification.permission === 'granted') {
+                const sub = await this.getSub();
+                if (sub) await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'save_push_subscription', subscription: sub.toJSON() });
+                else await this.enable();
+            } else {
+                await this.enable();
+            }
+        } catch (e) { /* user can still switch it on in Profile */ }
+        this.refresh();
     },
 
     init() {
+        const tryAuto = () => { if (!this._auto) this.autoEnable(); };
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') setTimeout(tryAuto, 1500);
+        ['pointerup', 'keydown'].forEach(ev => document.addEventListener(ev, tryAuto, { passive: true }));
         const btn = document.getElementById('pushToggleBtn');
         if (!btn) return;
         const hint = document.getElementById('pushHint');
