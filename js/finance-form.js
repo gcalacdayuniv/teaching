@@ -181,7 +181,7 @@ export const FinanceForm = {
         const t = document.getElementById(`finSubToggle_${idx}`);
         if (t) {
             t.style.display = shown >= 5 ? 'none' : 'flex';
-            t.querySelector('span').textContent = shown ? 'Another sub-group' : 'Sub-group';
+            t.querySelector('span').textContent = shown ? 'Another' : 'Sub-group';
         }
     },
 
@@ -295,7 +295,10 @@ export const FinanceForm = {
                 <datalist id="dl_Desc_${idx}"></datalist>
             </div>
 
-            <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="${inp}" placeholder="Main group" ${groupValue} required>
+            <div class="flex items-center gap-1.5">
+                <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="${inp} flex-1 min-w-0" placeholder="Main group" ${groupValue} required>
+                <button type="button" id="finSubToggle_${idx}" class="shrink-0 text-xs font-bold text-blue-600 flex items-center gap-1 px-2.5 py-2 rounded-lg border border-blue-200 bg-blue-50/60 whitespace-nowrap"><i class="fas fa-plus text-[10px]"></i><span>Sub-group</span></button>
+            </div>
             <div id="finRecents_${idx}" style="display:none" class="fin-recents flex gap-1.5 overflow-x-auto scrollbar-hide pt-1.5" aria-label="Recent categories"></div>
 
             <div id="subgroups-container-${idx}" style="display:none" class="flex flex-col gap-1 mt-1.5">
@@ -325,9 +328,8 @@ export const FinanceForm = {
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 5)" class="text-slate-300 hover:text-red-500 w-7 h-7 flex items-center justify-center shrink-0" aria-label="Remove sub-group 5"><i class="fas fa-times text-xs"></i></button>
                 </div>
             </div>
-            <button type="button" id="finSubToggle_${idx}" class="mt-1 text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-plus text-[10px]"></i><span>Sub-group</span></button>
-            <div class="fin-tags mt-1.5 pt-1.5 border-t border-slate-100" id="finTags_${idx}">
-                <div class="flex items-center gap-2">
+            <div class="fin-tags mt-1.5" id="finTags_${idx}">
+                <div class="flex items-center gap-1.5">
                     <select id="finRegSel_${idx}" class="fin-sel flex-1 is-empty" aria-label="How regular is it" title="Fixed: same amount every period. Regular: recurs, amount varies. Occasional: irregular but expected. One-time: won't happen again.">
                         <option value="">Regular?</option>
                         <option value="Fixed">Fixed · same every period</option>
@@ -341,10 +343,10 @@ export const FinanceForm = {
                         <option value="Want">Want</option>
                         <option value="Savings">Savings</option>
                     </select>
+                    <label class="shrink-0 flex items-center gap-1.5 text-[12px] font-semibold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="Don't count in net balance">
+                        <input type="checkbox" id="finExcl_${idx}" class="w-4 h-4 accent-slate-600"> Don't count
+                    </label>
                 </div>
-                <label class="flex items-center gap-2 mt-2 text-[12px] font-semibold text-slate-600 cursor-pointer select-none">
-                    <input type="checkbox" id="finExcl_${idx}" class="w-4 h-4 accent-slate-600"> Don't count in net balance
-                </label>
                 <input type="hidden" id="finReg_${idx}"><input type="hidden" id="finNec_${idx}">
             </div>
             <input type="hidden" id="finId_${idx}">

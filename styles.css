@@ -488,5 +488,5 @@ body:has(.fixed.inset-0[id$="Modal"]:not(.hidden)) #bottomNavContainer * { point
 #financeRecordModal > div > :first-child { padding-top: max(0.75rem, env(safe-area-inset-top)); }
 #financeRecordModal form { max-width: 40rem; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); min-height: calc(100dvh - 4.75rem); display: flex; flex-direction: column; }
 #financeRecordModal form > .sticky { margin-top: auto; }
-.fin-sel { width: 100%; min-width: 0; padding: 0.5rem 0.6rem; border-radius: 0.6rem; border: 1px solid #e2e8f0; background: #fff; font-size: 13px; font-weight: 600; color: #334155; }
+.fin-sel { width: 100%; min-width: 0; padding: 0.4rem 0.4rem; border-radius: 0.6rem; border: 1px solid #e2e8f0; background: #fff; font-size: 13px; font-weight: 600; color: #334155; }
 .fin-sel.is-empty { color: #94a3b8; font-weight: 500; }
