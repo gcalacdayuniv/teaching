@@ -327,20 +327,22 @@ export const FinanceForm = {
             </div>
             <button type="button" id="finSubToggle_${idx}" class="mt-1 text-xs font-bold text-blue-600 flex items-center gap-1.5 py-1"><i class="fas fa-plus text-[10px]"></i><span>Sub-group</span></button>
             <div class="fin-tags mt-1.5 pt-1.5 border-t border-slate-100" id="finTags_${idx}">
-                <div class="flex items-center gap-1 overflow-x-auto scrollbar-hide" role="group" aria-label="How regular is it">
-                    <span class="shrink-0 w-14 text-[10px] font-bold uppercase tracking-wider text-slate-400">Regular?</span>
-                    <button type="button" data-reg="Fixed" title="Same amount every period (rent, subscription)" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Fixed</button>
-                    <button type="button" data-reg="Regular" title="Recurs but the amount varies (groceries, power)" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Regular</button>
-                    <button type="button" data-reg="Occasional" title="Irregular but expected (repairs, gifts)" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Occasional</button>
-                    <button type="button" data-reg="One-time" title="Won't happen again" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">One-time</button>
+                <div class="flex items-center gap-2">
+                    <select id="finRegSel_${idx}" class="fin-sel flex-1 is-empty" aria-label="How regular is it" title="Fixed: same amount every period. Regular: recurs, amount varies. Occasional: irregular but expected. One-time: won't happen again.">
+                        <option value="">Regular?</option>
+                        <option value="Fixed">Fixed · same every period</option>
+                        <option value="Regular">Regular · amount varies</option>
+                        <option value="Occasional">Occasional</option>
+                        <option value="One-time">One-time</option>
+                    </select>
+                    <select id="finNecSel_${idx}" class="fin-sel flex-1 is-empty" aria-label="Need, want or savings">
+                        <option value="">Type</option>
+                        <option value="Need">Need</option>
+                        <option value="Want">Want</option>
+                        <option value="Savings">Savings</option>
+                    </select>
                 </div>
-                <div id="finNecRow_${idx}" class="flex items-center gap-1 mt-1" role="group" aria-label="Need or want">
-                    <span class="shrink-0 w-14 text-[10px] font-bold uppercase tracking-wider text-slate-400">Type</span>
-                    <button type="button" data-nec="Need" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Need</button>
-                    <button type="button" data-nec="Want" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Want</button>
-                    <button type="button" data-nec="Savings" class="fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border">Savings</button>
-                </div>
-                <label class="flex items-center gap-2 mt-1.5 text-[12px] font-semibold text-slate-600 cursor-pointer select-none">
+                <label class="flex items-center gap-2 mt-2 text-[12px] font-semibold text-slate-600 cursor-pointer select-none">
                     <input type="checkbox" id="finExcl_${idx}" class="w-4 h-4 accent-slate-600"> Don't count in net balance
                 </label>
                 <input type="hidden" id="finReg_${idx}"><input type="hidden" id="finNec_${idx}">

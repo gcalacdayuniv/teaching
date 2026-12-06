@@ -64,12 +64,8 @@ export const FinanceFormUi = {
         // Typing a description you have used before offers the amount and category you used with it
         $('finDesc').addEventListener('focus', () => this.fillDescriptionChoices(idx));
         $('finDesc').addEventListener('change', () => this.autofillFromDescription(idx));
-        div.querySelectorAll('.fin-tag').forEach(b => b.addEventListener('click', () => {
-            const f = b.dataset.reg ? $('finReg') : $('finNec');
-            const v = b.dataset.reg || b.dataset.nec;
-            f.value = f.value === v ? '' : v;
-            this.syncEntry(idx);
-        }));
+        $('finRegSel').addEventListener('change', () => { $('finReg').value = $('finRegSel').value; this.syncEntry(idx); });
+        $('finNecSel').addEventListener('change', () => { $('finNec').value = $('finNecSel').value; this.syncEntry(idx); });
         $('finExcl').addEventListener('change', () => this.syncEntry(idx));
         $('finDesc').addEventListener('change', () => this.suggestTags(idx));
         $('finGroup').addEventListener('change', () => this.suggestTags(idx));
@@ -119,15 +115,13 @@ export const FinanceFormUi = {
         for (let n = 1; n <= 5; n++) if ($(`finSubGroup${n}`)?.value) deepest = n;
         if (deepest) this.showNextSubgroup(idx, deepest); else this.refreshSubgroupUi(idx);
 
-        // Tag chips: highlight the chosen ones; "Type" (need/want/savings) only applies to expenses
+        // Tag dropdowns follow the hidden values; "Type" (need/want/savings) only applies to expenses
         const reg = $('finReg').value, nec = $('finNec').value;
-        document.querySelectorAll(`#fin-entry-${idx} .fin-tag`).forEach(b => {
-            const on = (b.dataset.reg && b.dataset.reg === reg) || (b.dataset.nec && b.dataset.nec === nec);
-            b.className = 'fin-tag shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ' + (on ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-gray-200 text-slate-600');
-            b.setAttribute('aria-pressed', String(!!on));
-        });
-        const necRow = document.getElementById(`finNecRow_${idx}`);
-        if (necRow) necRow.style.display = type === 'Expense' ? 'flex' : 'none';
+        const regSel = $('finRegSel'), necSel = $('finNecSel');
+        regSel.value = reg; necSel.value = nec;
+        regSel.classList.toggle('is-empty', !regSel.value);
+        necSel.classList.toggle('is-empty', !necSel.value);
+        necSel.style.display = type === 'Expense' ? '' : 'none';
 
         this.renderRecents(idx);
     },

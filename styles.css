@@ -55,7 +55,7 @@ body {
     animation: backdropIn 0.2s ease-out backwards;
 }
 
-.fixed.inset-0[id$="Modal"]:not(#financeChartsModal):not(#resArchiveModal):not(.hidden) > div,
+.fixed.inset-0[id$="Modal"]:not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(.hidden) > div,
 #loginScreen:not(.hidden) > div {
     animation: modalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
@@ -319,12 +319,12 @@ body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !i
 }
 
 @media (max-width: 639px) {
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal) {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal) {
         align-items: flex-end !important;
         padding: 0 !important;
     }
 
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(.hidden) > div {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(.hidden) > div {
         width: 100% !important;
         max-width: none !important;
         margin: 0 !important;
@@ -336,7 +336,7 @@ body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !i
     }
 
     /* Grab handle */
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal) > div::before {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal) > div::before {
         content: '';
         display: block;
         width: 40px;
@@ -478,3 +478,15 @@ body:has(#financeRecordModal:not(.hidden)) #bottomNavContainer {
     pointer-events: none !important;
 }
 body:has(.fixed.inset-0[id$="Modal"]:not(.hidden)) #bottomNavContainer * { pointer-events: none !important; }
+
+/* Log Transaction: a full-screen window on every device (not a bottom sheet) */
+#financeRecordModal { padding: 0 !important; align-items: stretch !important; background: #fff; }
+#financeRecordModal > div {
+    width: 100% !important; max-width: none !important; height: 100dvh; max-height: none !important;
+    border-radius: 0 !important; box-shadow: none !important; margin: 0 !important;
+}
+#financeRecordModal > div > :first-child { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+#financeRecordModal form { max-width: 40rem; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); min-height: calc(100dvh - 4.75rem); display: flex; flex-direction: column; }
+#financeRecordModal form > .sticky { margin-top: auto; }
+.fin-sel { width: 100%; min-width: 0; padding: 0.5rem 0.6rem; border-radius: 0.6rem; border: 1px solid #e2e8f0; background: #fff; font-size: 13px; font-weight: 600; color: #334155; }
+.fin-sel.is-empty { color: #94a3b8; font-weight: 500; }
