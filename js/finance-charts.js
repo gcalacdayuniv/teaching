@@ -16,6 +16,7 @@ export const FinanceCharts = {
             <div id="financeChartsModal" class="hidden fixed inset-0 z-[120] bg-white flex flex-col viz-root" role="dialog" aria-modal="true" aria-label="Charts">
                 <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 sm:px-6 py-3 border-b border-slate-100" style="padding-top:max(0.75rem, env(safe-area-inset-top))">
                     <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-column text-violet-500"></i> Charts &amp; reports</h2>
+                    <button type="button" id="finChartsInclNc" style="display:none" aria-pressed="false" onclick="FinanceManager.toggleIncludeNC()" class="ml-auto" title="Add records marked 'Don't count' back into the charts and reports"></button>
                     <button type="button" id="finChartsCloseBtn" class="text-slate-400 hover:text-slate-700 w-9 h-9 flex items-center justify-center" aria-label="Close charts"><i class="fas fa-times text-lg"></i></button>
                     <div id="finInsightsTabs" role="tablist" class="order-3 w-full flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
                         <button type="button" role="tab" data-tab="spending" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Spending</button>
@@ -139,10 +140,11 @@ export const FinanceCharts = {
             btn.className = `flex-1 px-2 py-1.5 rounded-[10px] transition ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
         });
 
+        this.syncIncludeNcUi(this._hasNC);
         const projects = this.rawData.projects || [];
-        this.insightsAllRows = this.normalizeLedger(this.rawData.transactions, this.rawData.teachingHours, projects);
+        this.insightsAllRows = this.normalizeLedger(this.rawData.transactions, this.rawData.teachingHours, projects, this.includeNC());
         const f = this.filtered || { transactions: [], teachingHours: [] };
-        const rangeRows = this.normalizeLedger(f.transactions, f.teachingHours, projects);
+        const rangeRows = this.normalizeLedger(f.transactions, f.teachingHours, projects, this.includeNC());
 
         if (this.insightsTab === 'trend') this.renderTrend(body);
         else if (this.insightsTab === 'budgets') this.renderBudgets(body);
