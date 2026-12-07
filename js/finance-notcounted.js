@@ -23,12 +23,13 @@ export const FinanceNotCounted = {
     syncIncludeNcUi(hasNotCounted = this._hasNC) {
         this._hasNC = hasNotCounted;
         const on = this.includeNC();
-        const onFinance = window.location.hash === '#/finance' && !document.body.classList.contains('profile-open');
+        const onFinance = window.location.hash === '#/finance';
         const head = document.getElementById('finInclNcBtn');
         if (head) {
-            head.style.display = (onFinance && (hasNotCounted || on)) ? '' : 'none';
+            head.style.display = onFinance ? '' : 'none';
             head.setAttribute('aria-pressed', on ? 'true' : 'false');
-            head.setAttribute('aria-label', on ? 'Not-counted records are included. Tap to hide them.' : 'Not-counted records are hidden. Tap to include them.');
+            head.setAttribute('aria-label', on ? 'Not-counted records are included. Tap to hide them.' : (hasNotCounted ? 'Not-counted records are hidden. Tap to include them.' : 'Include not-counted records (none right now).'));
+            head.style.opacity = (hasNotCounted || on) ? '' : '0.5';
             head.className = 'w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition ' + (on ? 'bg-amber-100 text-amber-700 ring-1 ring-amber-300' : 'text-slate-500 hover:bg-slate-100');
             head.innerHTML = `<i class="fas ${on ? 'fa-eye' : 'fa-eye-slash'} text-base"></i>`;
         }

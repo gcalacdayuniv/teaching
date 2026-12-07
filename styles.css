@@ -347,8 +347,6 @@ body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !i
         flex-shrink: 0;
     }
 
-    /* Account drawer slides a little wider on phones */
-    #accountMenu { width: 100%; border-radius: 0; }
 }
 
 /* Roomier tap targets on touch screens */

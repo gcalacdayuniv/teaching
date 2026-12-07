@@ -25,7 +25,7 @@ export const AppRouter = {
             '#/records': 'viewPanel',
             '#/finance': 'financePanel',
             '#/resources': 'resourcePanel',
-            '#/profile': 'profilePanel'
+            '#/profile': 'accountMenu'
         };
 
         const targetId = routes[path] || 'welcomePanel';

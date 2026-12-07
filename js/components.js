@@ -245,6 +245,63 @@ export function injectComponents() {
     `;
 
     mainView.innerHTML = `
+    <section id="accountMenu" class="app-view hidden w-full max-w-md mx-auto px-1 pt-2 pb-6" aria-label="Profile">
+                    <div class="flex flex-col items-center text-center">
+            <button type="button" id="profAvatarBtn" class="relative group" aria-label="Change profile picture">
+                <img id="menuAvatar" src="" class="w-32 h-32 rounded-full ring-4 ring-white shadow-md object-cover bg-white">
+                <span class="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md ring-2 ring-white"><i class="fas fa-camera text-sm"></i></span>
+            </button>
+            <h2 id="menuName" class="mt-4 text-2xl font-bold text-slate-900 w-full truncate"></h2>
+            <p id="menuUsername" class="text-slate-500 font-medium"></p>
+        </div>
+
+        <div class="mt-5 grid grid-cols-3 text-center border-b border-slate-200 pb-4">
+            <div><p id="menuStatTx" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Transactions</p></div>
+            <div class="border-x border-slate-200"><p id="menuStatProj" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Projects</p></div>
+            <div><p id="menuStatDb" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Databases</p></div>
+        </div>
+
+        <form id="profileInlineForm" class="mt-5" autocomplete="off">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Details</h3>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="profileCancelBtn" class="hidden px-3 py-1.5 text-sm font-bold text-slate-500 hover:text-slate-700">Cancel</button>
+                    <button type="submit" id="profileSaveBtn" class="hidden px-4 py-1.5 rounded-full bg-blue-600 text-white text-sm font-bold shadow-sm"><i class="fas fa-check mr-1"></i>Save</button>
+                    <button type="button" id="profileEditBtn" class="px-4 py-1.5 rounded-full border border-blue-200 bg-white text-blue-700 text-sm font-bold flex items-center gap-1.5"><i class="fas fa-pen text-xs"></i>Edit</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <label class="col-span-2 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Display name</span><input id="profName" required disabled class="prof-field"></label>
+                <label class="col-span-2 sm:col-span-1 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Username</span><input id="profUser" required disabled class="prof-field"></label>
+                <label class="col-span-2 sm:col-span-1 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Contact number</span><input id="profContact" inputmode="tel" disabled class="prof-field"></label>
+                <label class="col-span-2 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Email</span><input id="profEmail" type="email" disabled class="prof-field"></label>
+            </div>
+            <input type="file" id="profAvatarInput" accept="image/*" class="hidden">
+            <label id="profPassRow" class="hidden block mt-3"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Confirm password to save the new photo</span><input id="profAvatarPass" type="password" autocomplete="current-password" class="prof-field" style="background:#fff;border-color:#93c5fd"></label>
+        </form>
+
+        <div class="mt-5 space-y-2.5">
+            <button type="button" onclick="window.openImportDbModal()" class="w-full bg-white border border-slate-200 rounded-xl py-3 font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-database text-slate-400"></i> Import Databases</button>
+            <button type="button" onclick="window.openChangePasswordModal()" class="w-full bg-white border border-slate-200 rounded-xl py-3 font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-lock text-slate-400"></i> Change Password</button>
+        </div>
+
+        <div class="mt-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div class="px-4 py-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-slate-400"></i> Notifications</span>
+                    <button type="button" id="pushToggleBtn" aria-pressed="false" class="shrink-0 text-xs font-bold px-3 py-1 rounded-full bg-gray-200 text-gray-600">Off</button>
+                </div>
+                <p id="pushHint" class="text-[11px] text-slate-400 mt-1 pl-8"></p>
+                <button type="button" id="pushTestBtn" style="display:none" class="text-[11px] font-bold text-blue-600 mt-1 pl-8">Send test notification</button>
+            </div>
+            <div class="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <p class="text-[11px] text-slate-400 min-w-0 truncate">Version <span id="appVersionText" class="font-semibold text-slate-500"></span></p>
+                <button type="button" id="appCheckUpdateBtn" class="shrink-0 text-xs font-bold text-blue-600 py-1 px-2">Check for updates</button>
+            </div>
+        </div>
+
+        <button type="button" data-logout class="mt-5 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2"><i class="fas fa-power-off"></i> Log Out</button>
+    </section>
         <div id="welcomePanel" class="app-view hidden h-full flex-col items-center justify-center py-10 pb-28">
             <div class="w-full max-w-md mx-auto text-center">
                 <img id="welcomeAvatar" src="" class="w-24 h-24 rounded-full mx-auto mb-4 shadow-lg object-cover ring-4 ring-white bg-white">
@@ -391,48 +448,4 @@ export function injectComponents() {
             </div>
         </div>
     `;
-
-    const accountMenu = document.getElementById('accountMenu');
-    if (accountMenu) {
-        accountMenu.innerHTML = `
-            <div class="bg-gray-50 p-5 flex flex-col items-center border-b border-gray-200 relative text-center">
-                <button onclick="window.toggleAccountMenu()" class="absolute top-3 left-3 text-gray-400 hover:text-gray-700">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
-                <div class="relative group mb-2" onclick="window.openProfilePicModal(); window.closeAllMenus();">
-                    <img id="menuAvatar" src="" class="w-20 h-20 rounded-full ring-4 ring-white shadow-md object-cover bg-white cursor-pointer">
-                    <div class="absolute inset-0 bg-black bg-opacity-40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer">
-                        <i class="fas fa-camera text-white"></i>
-                    </div>
-                </div>
-                <h2 id="menuName" class="text-lg font-bold text-gray-900 mt-1"></h2>
-                <p id="menuEmail" class="text-xs text-gray-500 mt-0.5 truncate w-full px-2"></p>
-                <p id="menuContact" class="text-xs text-gray-500 truncate w-full px-2"></p>
-            </div>
-            <nav class="flex-1 overflow-y-auto py-3">
-                <div class="px-5 mb-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Settings</div>
-                <ul class="space-y-1 px-2 text-sm font-semibold text-gray-700">
-                    <li><button onclick="window.openUpdateDetailsModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-id-card w-5 text-center text-gray-500"></i> Update Details</button></li>
-                    <li><button onclick="window.openProfilePicModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-camera w-5 text-center text-gray-500"></i> Upload Profile Picture</button></li>
-                    <li><button onclick="window.openImportDbModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-database w-5 text-center text-gray-500"></i> Import Databases</button></li>
-                    <li><button onclick="window.openChangePasswordModal(); window.closeAllMenus();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 transition text-left"><i class="fas fa-key w-5 text-center text-gray-500"></i> Change Password</button></li>
-                </ul>
-            </nav>
-            <div class="px-4 py-2.5 border-t border-gray-100">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-semibold text-gray-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-gray-500"></i> Notifications</span>
-                    <button type="button" id="pushToggleBtn" aria-pressed="false" class="shrink-0 text-xs font-bold px-3 py-1 rounded-full bg-gray-200 text-gray-600">Off</button>
-                </div>
-                <p id="pushHint" class="text-[11px] text-gray-400 mt-1 pl-8"></p>
-                <button type="button" id="pushTestBtn" style="display:none" class="text-[11px] font-bold text-blue-600 mt-1 pl-8">Send test notification</button>
-            </div>
-            <div class="px-4 py-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
-                <p class="text-[11px] text-gray-400 min-w-0 truncate">Version <span id="appVersionText" class="font-semibold text-gray-500"></span></p>
-                <button type="button" id="appCheckUpdateBtn" class="shrink-0 text-xs font-bold text-blue-600 py-1 px-2">Check for updates</button>
-            </div>
-            <div class="p-3 border-t border-gray-100 bg-gray-50">
-                <button id="logout-btn" class="w-full bg-white hover:bg-red-50 text-red-600 font-bold py-2.5 rounded-xl transition border border-red-100 shadow-sm flex items-center justify-center gap-2 text-sm"><i class="fas fa-sign-out-alt"></i> Sign Out</button>
-            </div>
-        `;
-    }
 }

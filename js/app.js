@@ -56,49 +56,27 @@ function setupUI() {
         fabBtn?.setAttribute('aria-expanded', String(open));
     };
 
-    // Header title follows the page; Profile overrides it while open. The not-counted switch lives beside the bell on Finances only.
-    const TITLES = { '#/records': 'My Records', '#/log': 'My Records', '#/finance': 'My Finances', '#/resources': 'My Resources' };
+    // Header title follows the page. Profile is a normal page (#/profile) inside the main view, like Records, Finances and Resources.
+    const TITLES = { '#/records': 'My Records', '#/log': 'My Records', '#/finance': 'My Finances', '#/resources': 'My Resources', '#/profile': 'My Profile' };
     window.syncHeader = function() {
         const t = document.getElementById('appTitle');
-        if (t) t.textContent = document.body.classList.contains('profile-open') ? 'My Profile' : (TITLES[window.location.hash] || 'My Finances');
+        const onProfile = window.location.hash === '#/profile';
+        document.body.classList.toggle('profile-open', onProfile);
+        if (t) t.textContent = TITLES[window.location.hash] || 'My Finances';
         window.FinanceManager?.syncIncludeNcUi?.();
     };
 
-    window.toggleAccountMenu = function() {
-        const menu = document.getElementById('accountMenu');
-        const backdrop = document.getElementById('menuBackdrop');
-        
-        if (menu.classList.contains('translate-x-full')) {
-            menu.classList.remove('translate-x-full');
-            backdrop.classList.remove('hidden');
-            document.body.classList.add('profile-open');
-            document.getElementById('fabMenu')?.classList.add('hidden');
-            if(window.ProfileManager && window.ProfileManager.syncUI) {
-                window.ProfileManager.syncUI();
-            }
-        } else {
-            menu.classList.add('translate-x-full');
-            backdrop.classList.add('hidden');
-            document.body.classList.remove('profile-open');
-            window.ProfileManager?.setInlineEditing?.(false);
-        }
-        window.syncHeader();
+    window.openProfile = function() {
+        if (window.location.hash === '#/profile') { document.getElementById('main-view')?.scrollTo?.(0, 0); return; }
+        window.location.hash = '#/profile';
     };
+    window.toggleAccountMenu = window.openProfile;
 
     window.closeAllMenus = function() {
-        const accountMenu = document.getElementById('accountMenu');
-        const backdrop = document.getElementById('menuBackdrop');
         const fabMenu = document.getElementById('fabMenu');
         const fabIcon = document.getElementById('fabIcon');
-        
-        if (accountMenu && !accountMenu.classList.contains('translate-x-full')) {
-            accountMenu.classList.add('translate-x-full');
-        }
-        if (backdrop) backdrop.classList.add('hidden');
-        document.body.classList.remove('profile-open');
         window.ProfileManager?.setInlineEditing?.(false);
-        
-        window.syncHeader();
+
         if (fabMenu && !fabMenu.classList.contains('hidden')) {
             fabMenu.classList.add('hidden');
             if (fabIcon) fabIcon.style.transform = 'rotate(0deg)';
