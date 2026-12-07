@@ -5,7 +5,7 @@ export const AuthManager = {
     init: () => {
         AuthManager.checkSession();
         document.getElementById('loginForm').addEventListener('submit', AuthManager.handleLogin);
-        document.getElementById('logout-btn').addEventListener('click', AuthManager.logout);
+        document.getElementById('logout-btn')?.addEventListener('click', AuthManager.logout); // Log Out button lives on the Profile page (data-logout), bound by ProfileManager
     },
 
     checkSession: () => {
