@@ -56,6 +56,14 @@ function setupUI() {
         fabBtn?.setAttribute('aria-expanded', String(open));
     };
 
+    // Header title follows the page; Profile overrides it while open. The not-counted switch lives beside the bell on Finances only.
+    const TITLES = { '#/records': 'My Records', '#/log': 'My Records', '#/finance': 'My Finances', '#/resources': 'My Resources' };
+    window.syncHeader = function() {
+        const t = document.getElementById('appTitle');
+        if (t) t.textContent = document.body.classList.contains('profile-open') ? 'My Profile' : (TITLES[window.location.hash] || 'My Finances');
+        window.FinanceManager?.syncIncludeNcUi?.();
+    };
+
     window.toggleAccountMenu = function() {
         const menu = document.getElementById('accountMenu');
         const backdrop = document.getElementById('menuBackdrop');
@@ -74,6 +82,7 @@ function setupUI() {
             document.body.classList.remove('profile-open');
             window.ProfileManager?.setInlineEditing?.(false);
         }
+        window.syncHeader();
     };
 
     window.closeAllMenus = function() {
@@ -89,6 +98,7 @@ function setupUI() {
         document.body.classList.remove('profile-open');
         window.ProfileManager?.setInlineEditing?.(false);
         
+        window.syncHeader();
         if (fabMenu && !fabMenu.classList.contains('hidden')) {
             fabMenu.classList.add('hidden');
             if (fabIcon) fabIcon.style.transform = 'rotate(0deg)';
@@ -122,6 +132,7 @@ function setupUI() {
 
     // Highlight the correct tab on first load / page refresh, not only after a hash change
     syncActiveNav();
+    window.syncHeader();
 
     // Subtle haptic tick on tab bar taps (where supported)
     document.getElementById('bottomNavContainer')?.addEventListener('click', (e) => {
@@ -134,6 +145,7 @@ function setupUI() {
         syncActiveNav();
 
         window.closeAllMenus();
+        window.syncHeader();
         
         if (window.closeProfileModals) {
             window.closeProfileModals();

@@ -27,7 +27,6 @@ export const FinanceUI = {
                 <div class="relative min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <p class="text-xs font-medium text-slate-300 uppercase tracking-wider"><span id="finNetLabel">Net Income</span> <i class="fas fa-chart-column ml-1 text-[10px] opacity-70"></i></p>
-                        <button type="button" id="finInclNcBtn" style="display:none" aria-pressed="false" onclick="event.stopPropagation(); FinanceManager.toggleIncludeNC()" title="Add records marked 'Don't count' back into the totals to see the bigger picture"></button>
                     </div>
                     <p class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight truncate" id="finNetBalance">₱0.00</p>
                     <button type="button" id="finCashLine" class="mt-1.5 -ml-1 px-1 py-1 text-[11px] text-slate-300 hover:text-white flex items-center" aria-label="Open balance sheet"></button>
