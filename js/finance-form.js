@@ -95,6 +95,7 @@ export const FinanceForm = {
         document.getElementById(`finReg_${idx}`).value = tx.Regularity || '';
         document.getElementById(`finNec_${idx}`).value = tx.Necessity || '';
         document.getElementById(`finExcl_${idx}`).checked = Number(tx.Exclude_From_Total) === 1;
+        document.getElementById(`finOweWrap_${idx}`)?.classList.add('hidden'); // linking an existing expense is done from the Balance sheet
         
         if (tx.Sub_Group_1) { document.getElementById(`finSubGroup1_${idx}`).value = tx.Sub_Group_1; }
         if (tx.Sub_Group_2) { this.showNextSubgroup(idx, 2); document.getElementById(`finSubGroup2_${idx}`).value = tx.Sub_Group_2; }
@@ -347,6 +348,13 @@ export const FinanceForm = {
                         <input type="checkbox" id="finExcl_${idx}" class="w-4 h-4 accent-slate-600"> Don't count
                     </label>
                 </div>
+                <div class="flex items-center gap-2 mt-1.5" id="finOweWrap_${idx}">
+                    <label class="shrink-0 flex items-center gap-1.5 text-[12px] font-semibold text-slate-600 cursor-pointer select-none whitespace-nowrap" title="Adds this to Balance sheet as a loan you owe">
+                        <input type="checkbox" id="finOwe_${idx}" class="w-4 h-4 accent-rose-600"> I owe this
+                    </label>
+                    <input id="finOweParty_${idx}" class="hidden fin-sel flex-1" maxlength="120" autocomplete="off" placeholder="Who do you owe?" aria-label="Who you owe">
+                    <input id="finOweDue_${idx}" type="date" class="hidden fin-sel w-[8.5rem] shrink-0" aria-label="Due date (optional)" title="Due date (optional)">
+                </div>
                 <input type="hidden" id="finReg_${idx}"><input type="hidden" id="finNec_${idx}">
             </div>
             <input type="hidden" id="finId_${idx}">
@@ -354,6 +362,24 @@ export const FinanceForm = {
         container.appendChild(div);
         this.decorateEntry(div, idx);
         this.enhanceEntry(div, idx);
+        this.wireOwe(div, idx);
+    },
+
+    // "I owe this": only for a new Expense; shows lender + due date and files a linked loan on save.
+    wireOwe(div, idx) {
+        const sync = () => {
+            const wrap = div.querySelector(`#finOweWrap_${idx}`), chk = div.querySelector(`#finOwe_${idx}`);
+            if (!wrap || !chk) return;
+            const isExp = (div.querySelector(`#finType_${idx}`)?.value || 'Expense') === 'Expense';
+            const editing = !!div.querySelector(`#finId_${idx}`)?.value;
+            wrap.classList.toggle('hidden', !isExp || editing);
+            if (!isExp) chk.checked = false;
+            div.querySelector(`#finOweParty_${idx}`)?.classList.toggle('hidden', !chk.checked);
+            div.querySelector(`#finOweDue_${idx}`)?.classList.toggle('hidden', !chk.checked);
+        };
+        div.addEventListener('change', sync);
+        div.addEventListener('input', (e) => { if (e.target.id === `finType_${idx}`) sync(); });
+        sync();
     },
 
     // Collapsible entry "window": a header (chevron, item number, live summary, remove) over the form body.
@@ -469,6 +495,12 @@ export const FinanceForm = {
             }
 
             if (!date || !type || !desc || !amt || isNaN(amt)) continue;
+            if (!recordId && type === 'Expense' && document.getElementById(`finOwe_${idx}`)?.checked && !(document.getElementById(`finOweParty_${idx}`)?.value || '').trim()) {
+                document.getElementById(`finOweParty_${idx}`)?.focus();
+                btn.innerHTML = origText; btn.disabled = false;
+                alert('Enter who you owe for the expense marked "I owe this".');
+                return;
+            }
 
             let finalProjectId = null;
             if (projName) {
@@ -499,7 +531,9 @@ export const FinanceForm = {
                 attachment: attachmentData,
                 regularity: document.getElementById(`finReg_${idx}`)?.value || null,
                 necessity: type === 'Expense' ? (document.getElementById(`finNec_${idx}`)?.value || null) : null,
-                excluded: !!document.getElementById(`finExcl_${idx}`)?.checked
+                excluded: !!document.getElementById(`finExcl_${idx}`)?.checked,
+                ...(!recordId && type === 'Expense' && document.getElementById(`finOwe_${idx}`)?.checked
+                    ? { owe: { party: (document.getElementById(`finOweParty_${idx}`)?.value || '').trim(), dueDate: document.getElementById(`finOweDue_${idx}`)?.value || null } } : {})
             });
         }
 

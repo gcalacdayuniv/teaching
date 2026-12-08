@@ -16,6 +16,7 @@ export const FinanceBalance = {
     _balEdit: null,
     _balOpenPay: null,
     _balOpenHist: new Set(),
+    _balTab: 'Loan',
 
     async loadBalance() {
         try {
@@ -80,8 +81,8 @@ export const FinanceBalance = {
     initBalance() {
         if (document.getElementById('financeBalanceModal')) return;
         document.getElementById('main-view').insertAdjacentHTML('beforeend', `
-            <div id="financeBalanceModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
-                <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+            <div id="financeBalanceModal" class="hidden fixed inset-0 bg-white z-[110] flex">
+                <div class="bg-white w-full h-full overflow-hidden flex flex-col">
                     <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center shrink-0">
                         <div class="flex items-center gap-2 min-w-0">
                             <button type="button" id="finBalBack" class="hidden text-slate-400 hover:text-slate-700 mr-1" aria-label="Back"><i class="fas fa-chevron-left"></i></button>
@@ -92,11 +93,14 @@ export const FinanceBalance = {
                     <div id="finBalMsg" class="hidden mx-4 mt-3 text-xs font-semibold rounded-xl px-3 py-2 bg-red-50 text-red-700"></div>
                     <div id="finBalList" class="p-3 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50 space-y-3"></div>
                     <form id="finBalForm" style="display:none" class="flex-col flex-1 overflow-hidden">
-                        <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50 space-y-3">
+                        <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50"><div class="max-w-xl mx-auto space-y-3">
                             <div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg" role="group" aria-label="Kind">
                                 <button type="button" data-kind="Loan" class="finBalKind py-1.5 rounded-md text-[13px] font-bold">Loan I owe</button>
                                 <button type="button" data-kind="Receivable" class="finBalKind py-1.5 rounded-md text-[13px] font-bold">Credit I gave</button>
                             </div>
+                            <div id="finBalTxWrap" class="hidden"><label class="block text-xs font-semibold text-slate-600 mb-1">Link an expense <span class="text-slate-400 font-normal">(optional)</span></label>
+                                <select id="finBalTx" class="fin-sel"><option value="">Not linked</option></select>
+                                <p class="mt-1 text-[11px] text-slate-400">Pick an expense you haven't paid yet; it fills the amount, date and note.</p></div>
                             <div><label id="finBalPartyLbl" class="block text-xs font-semibold text-slate-600 mb-1">Lender</label>
                                 <input id="finBalParty" list="finBalParties" required autocomplete="off" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="Name"><datalist id="finBalParties"></datalist>
                                 <p id="finBalPartyHint" class="hidden mt-1 text-[11px] font-semibold text-blue-700 bg-blue-50 rounded-lg px-2 py-1"></p></div>
@@ -108,7 +112,7 @@ export const FinanceBalance = {
                             </div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Note <span class="text-slate-400 font-normal">(optional)</span></label>
                                 <input id="finBalNote" maxlength="300" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="What it was for"></div>
-                        </div>
+                        </div></div>
                         <div class="p-3 border-t border-slate-100 bg-white flex gap-2 shrink-0">
                             <button type="button" id="finBalCancel" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600">Cancel</button>
                             <button type="submit" id="finBalSave" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold">Save</button>
@@ -124,6 +128,7 @@ export const FinanceBalance = {
         $('financeBalanceModal').addEventListener('click', (e) => { if (e.target.id === 'financeBalanceModal') this.closeBalance(); });
         document.querySelectorAll('.finBalKind').forEach(b => b.addEventListener('click', () => this.setBalKind(b.dataset.kind)));
         $('finBalParty').addEventListener('input', () => this.updatePartyHint());
+        $('finBalTx').addEventListener('change', () => this.pickLinkedExpense());
         $('finBalForm').addEventListener('submit', (e) => this.submitBalanceItem(e));
         $('finBalList').addEventListener('click', (e) => this.handleBalanceClick(e));
         $('finBalList').addEventListener('submit', (e) => this.submitBalancePayment(e));
@@ -169,6 +174,34 @@ export const FinanceBalance = {
         document.getElementById('finBalPartyLbl').textContent = kind === 'Loan' ? 'Lender (who you owe)' : 'Borrower (who owes you)';
         this.fillPartyList();
         this.updatePartyHint();
+        this.fillTxList();
+    },
+
+    // Expenses that can be tagged as "something I owe": not already linked to another entry (the one being edited stays).
+    linkableExpenses() {
+        const taken = new Set(this.balance.items.filter(i => i.Tx_ID && i.Item_ID !== this._balEdit).map(i => i.Tx_ID));
+        const idOf = (t) => t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id;
+        return (this.rawData?.transactions || []).filter(t => t.Type === 'Expense' && !taken.has(idOf(t)))
+            .sort((a, b) => String(b.Date).localeCompare(String(a.Date))).slice(0, 80).map(t => ({ id: idOf(t), date: t.Date, desc: t.Description || '', amount: Number(t.Amount) || 0 }));
+    },
+
+    fillTxList(selected = '') {
+        const wrap = document.getElementById('finBalTxWrap'), sel = document.getElementById('finBalTx');
+        if (!wrap || !sel) return;
+        const list = this._balKind === 'Loan' ? this.linkableExpenses() : [];
+        wrap.classList.toggle('hidden', this._balKind !== 'Loan');
+        sel.innerHTML = '<option value="">Not linked</option>' + list.map(x => `<option value="${esc(x.id)}">${esc(x.date)} · ${esc(x.desc.slice(0, 30))} · ${peso(x.amount)}</option>`).join('');
+        sel.value = list.some(x => x.id === selected) ? selected : '';
+        this._balTxList = list;
+    },
+
+    pickLinkedExpense() {
+        const x = (this._balTxList || []).find(v => v.id === document.getElementById('finBalTx').value);
+        if (!x) return;
+        document.getElementById('finBalAmount').value = x.amount;
+        document.getElementById('finBalStart').value = x.date;
+        if (!document.getElementById('finBalNote').value) document.getElementById('finBalNote').value = x.desc.slice(0, 300);
+        document.getElementById('finBalParty').focus();
     },
 
     // Same lender/borrower again = a new entry under the same name (its own date, due date and payments).
@@ -208,6 +241,7 @@ export const FinanceBalance = {
         set('finBalStart', item?.Start_Date || this.manilaToday()); set('finBalDue', item?.Due_Date); set('finBalNote', item?.Note);
         this.fillPartyList();
         this.updatePartyHint();
+        this.fillTxList(item?.Tx_ID || '');
         document.getElementById(party ? 'finBalAmount' : 'finBalParty').focus();
     },
 
@@ -219,7 +253,8 @@ export const FinanceBalance = {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'save_balance_item', item: {
                 id: this._balEdit, kind: this._balKind, party: document.getElementById('finBalParty').value,
                 principal: document.getElementById('finBalAmount').value, startDate: document.getElementById('finBalStart').value,
-                dueDate: document.getElementById('finBalDue').value || null, note: document.getElementById('finBalNote').value
+                dueDate: document.getElementById('finBalDue').value || null, note: document.getElementById('finBalNote').value,
+                txId: this._balKind === 'Loan' ? (document.getElementById('finBalTx').value || null) : null
             } });
             if (res.status !== 'success') { this.balMsg(res.message || 'Could not save.'); return; }
             await this.loadBalance();
@@ -249,6 +284,7 @@ export const FinanceBalance = {
         const id = b.dataset.id;
         const item = this.balance.items.find(i => i.Item_ID === id);
         const act = b.dataset.act;
+        if (act === 'tab') { this._balTab = b.dataset.kind; return this.renderBalance(); }
         if (act === 'add') return this.showBalanceForm(null, b.dataset.kind);
         if (act === 'more' && item) return this.showBalanceForm(null, item.Kind, item.Party);
         if (act === 'edit' && item) return this.showBalanceForm(item);
@@ -297,7 +333,12 @@ export const FinanceBalance = {
                     ${done.length ? `<details class="mt-2"><summary class="text-xs font-semibold text-slate-500 cursor-pointer py-1">Settled (${done.length})</summary><div class="space-y-2 mt-1.5">${done.map(i => this.balanceCard(i)).join('')}</div></details>` : ''}
                 </section>`;
         };
-        box.innerHTML = summary + section('Loan') + section('Receivable');
+        const tab = (kind, label, amt) => {
+            const on = this._balTab === kind, k = KIND[kind];
+            return `<button type="button" role="tab" aria-selected="${on}" data-act="tab" data-kind="${kind}" class="py-2 rounded-lg text-[13px] font-bold ${on ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}">${label}<span class="block text-[11px] font-bold ${on ? k.tone : 'text-slate-400'}">${peso(amt)}</span></button>`;
+        };
+        const tabs = `<div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-xl sticky top-0 z-10" role="tablist">${tab('Loan', 'I owe', t.owe)}${tab('Receivable', 'I have', t.owed)}</div>`;
+        box.innerHTML = `<div class="max-w-2xl mx-auto space-y-3">${summary}${tabs}${section(this._balTab)}</div>`;
     },
 
     // Several open entries for the same person are shown together with one combined total.
@@ -341,7 +382,7 @@ export const FinanceBalance = {
         return `
             <div class="rounded-2xl bg-white border border-slate-100 shadow-sm p-3" data-item="${id}">
                 <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0"><p class="font-bold text-slate-800 truncate">${esc(i.Party)}</p>${i.Note ? `<p class="text-[11px] text-slate-400 truncate">${esc(i.Note)}</p>` : ''}</div>
+                    <div class="min-w-0"><p class="font-bold text-slate-800 truncate">${esc(i.Party)}</p>${i.Note ? `<p class="text-[11px] text-slate-400 truncate">${esc(i.Note)}</p>` : ''}${i.Tx_ID ? '<p class="text-[10px] font-semibold text-blue-600"><i class="fas fa-link mr-1"></i>Linked to an expense</p>' : ''}</div>
                     <div class="text-right shrink-0"><p class="text-base font-extrabold ${left > 0 ? k.tone : 'text-slate-400'}">${peso(left)}</p><p class="text-[10px] text-slate-400">left</p></div>
                 </div>
                 <div class="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="h-full ${k.bar}" style="width:${pct}%"></div></div>

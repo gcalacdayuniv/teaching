@@ -120,6 +120,8 @@ Every shipped feature, where it lives in the app and in the code. **Update this 
 | Bottom bar tucks away while sheets are open | automatic | `styles.css` |
 | Installable app (PWA) | browser install | `pwa.js`, `sw.js` |
 | Add more loans/credit to the same lender/borrower (grouped, combined total) | Balance sheet > + More / Add more | `finance-balance.js` |
+| Balance sheet in two tabs (I owe / I have), full-screen overlay | Balance sheet | `finance-balance.js`, `styles.css` |
+| Link an expense as something I owe ("I owe this" in Log; link picker in Balance form) | Log Transaction > I owe this; Balance sheet > New entry > Link an expense | `finance-form.js`, `finance-balance.js`, `worker.js` (`Tx_ID`) |
 | Keyboard-safe sheets (Save/Cancel never hidden by the keyboard) | every sheet | `keyboard.js`, `styles.css` |
 | What-if switch: include not-counted records in totals, charts and reports | Header eye icon beside the bell (Finances only), Charts & reports header | `finance-notcounted.js` |
 | Tap a chart bar or report card to list its records | Finance > Charts & reports | `finance-drill.js`, `finance-reports.js`, `finance-charts.js` |
@@ -152,6 +154,7 @@ Features not yet in the portal. Update the status when an item ships. Work top-d
 | 19 | Unpaid teaching sessions in the bell | Teaching | Planned |
 | 20 | Real API sign-in checks (the Worker still trusts the client user id) | Security | Planned |
 | 21 | Push alerts for recurring bills and loans (once each, as detected) | App | Done |
+| 22 | Balance sheet tabs + full screen; link an expense as something I owe | App + Worker | Done |
 
 ## Development Directives
 When asked to add features, debug, or refactor, you must strictly adhere to the following rules:
@@ -209,6 +212,7 @@ Whenever the user requests an update, refactor, or addition to the My Finances, 
 * **Log Transaction, tighter.** Main group and the *+ Sub-group* button share one row; Regular?, Type and *Don't count* share one row. Rollback: `backup/main-before-form-tighten`.
 * **Log Transaction declutter.** The form is now a full-screen window on every device; Regular?/Type tags are two dropdowns on one row instead of two chip rows (hidden fields `finReg_`/`finNec_` still hold the values). Rollback: `backup/main-before-form-declutter`.
 * **More loans/credit for the same person, keyboard fix.** Balance sheet: *+ More* on any entry (or *Add more* on a person's group) opens a new entry prefilled with the same lender/borrower; the form shows that it joins their existing balance, and several open entries for one person are grouped with a combined total. Each entry keeps its own date, due date and payments, so alerts and cash stay exact. On-screen keyboard: `js/keyboard.js` measures the visible area and `styles.css` lifts every open sheet above it, so Save/Cancel stay reachable. Rollback: `backup/main-before-more-loans-keyboard`.
+* **Balance tabs, full screen, linked expenses.** The Balance sheet is now a full-screen overlay with two tabs: *I owe* and *I have*. A new expense can be ticked *I owe this* (lender + optional due date) in Log Transaction, which files a loan in the same save; or an existing expense can be picked in *New entry > Link an expense*. `Balance_Items.Tx_ID` (self-migrating) holds the link; one expense links to one entry. Deleting the expense removes its loan if nothing was paid, otherwise keeps it unlinked. Editing the expense later does not resync the loan amount. Rollback: `backup/main-before-balance-tabs-link`.
 * **Directive 11.** Push only as the last step of a completed reply, after tests including the real-app start-up check. No rollback needed (docs only).
 * **Startup fix.** Removing the old drawer deleted the `#logout-btn` element that `auth.js` still bound, which stopped app start-up and left Finances blank; the binding is now optional (Log Out lives on the Profile page). Lesson for rule 7: when removing an element, grep for its id in `js/`. Rollback: `backup/main-before-startup-fix`.
 * **Profile is a page.** Profile is now `#/profile` inside the main view (section `#accountMenu`, built in `components.js`), like Records, Finances and Resources; the sliding drawer is gone. This also fixes the Profile content: the older drawer markup that `components.js` used to overwrite it with was removed, so the inline-edit form (name, username, contact, email, photo), Import Databases, Change Password, Notifications, version/update check and Log Out all show. The not-counted eye switch is always shown on Finances. Rollback: `backup/main-before-profile-page`.

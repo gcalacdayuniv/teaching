@@ -155,6 +155,12 @@ const ensureBalanceSchema = once(async (env) => {
     )`),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_balance_pay_item ON Balance_Payments(Item_ID)")
   ]);
+  // An expense can be linked to a loan entry ("I owe this"): Tx_ID is the Finance_Transactions id.
+  const { results: cols } = await env.DB.prepare("PRAGMA table_info(Balance_Items)").all();
+  if (!(cols || []).some((c) => c.name === 'Tx_ID')) {
+    try { await env.DB.prepare("ALTER TABLE Balance_Items ADD COLUMN Tx_ID TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+  }
 });
 
 // Connected databases can carry default tags (applied to rows that arrive without their own).
@@ -778,6 +784,14 @@ export default {
           `);
 
           const createdIds = [];
+          const oweItems = [];
+          for (const r of body.records) {
+            if (!r.id && r.owe) {
+              if (r.type !== 'Expense') return new Response(JSON.stringify({ status: "error", message: "Only an expense can be marked as something you owe." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+              if (!String(r.owe.party || '').trim()) return new Response(JSON.stringify({ status: "error", message: "Enter who you owe for the expense marked 'I owe this'." }), { headers: { "content-type": "application/json", ...corsHeaders } });
+            }
+          }
+          if (body.records.some(r => !r.id && r.owe)) await ensureBalanceSchema(env);
           const batchList = body.records.map(record => {
             if (record.id) {
                 return updateStmt.bind(
@@ -790,6 +804,11 @@ export default {
             } else {
                 const transId = crypto.randomUUID();
                 createdIds.push(transId);
+                if (record.owe && record.type === 'Expense') {
+                  const due = ISO_DATE.test(record.owe.dueDate || '') && record.owe.dueDate >= record.date ? record.owe.dueDate : null;
+                  oweItems.push(env.DB.prepare("INSERT INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note, Tx_ID) VALUES (?, ?, 'Loan', ?, ?, ?, ?, ?, ?)")
+                    .bind(crypto.randomUUID(), userId, String(record.owe.party).trim().slice(0, 120), Number(record.amount), record.date, due, String(record.description || '').slice(0, 300) || null, transId));
+                }
                 return insertStmt.bind(
                   transId, userId, record.date, record.type, record.group, 
                   record.subGroup1 || null, record.subGroup2 || null, record.subGroup3 || null, record.subGroup4 || null, record.subGroup5 || null, 
@@ -799,13 +818,21 @@ export default {
             }
           });
 
-          await env.DB.batch(batchList);
+          await env.DB.batch([...batchList, ...oweItems]);
           return new Response(JSON.stringify({ status: "success", count: batchList.length, createdIds }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         if (body.action === 'delete_finance_record') {
           await env.DB.prepare("DELETE FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?")
             .bind(body.recordId, userId).run();
+          // A loan entry linked to this expense: removed if nothing was paid on it, otherwise it stays and is just unlinked.
+          try {
+            await ensureBalanceSchema(env);
+            await env.DB.batch([
+              env.DB.prepare("DELETE FROM Balance_Items WHERE Tx_ID = ? AND User_ID = ? AND NOT EXISTS (SELECT 1 FROM Balance_Payments p WHERE p.Item_ID = Balance_Items.Item_ID)").bind(body.recordId, userId),
+              env.DB.prepare("UPDATE Balance_Items SET Tx_ID = NULL WHERE Tx_ID = ? AND User_ID = ?").bind(body.recordId, userId)
+            ]);
+          } catch (e) { console.error('unlink loan failed', e); }
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
@@ -994,16 +1021,25 @@ export default {
           if (!ISO.test(i.startDate || '')) return balErr('Date is required.');
           if (i.dueDate && (!ISO.test(i.dueDate) || i.dueDate < i.startDate)) return balErr('Due date cannot be before the start date.');
           const note = String(i.note || '').trim().slice(0, 300) || null;
+          let txId = null;
+          if (i.txId) {
+            const tx = await env.DB.prepare("SELECT Transaction_ID, Type FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?").bind(i.txId, userId).first();
+            if (!tx || tx.Type !== 'Expense') return balErr('That expense was not found.');
+            if (i.kind !== 'Loan') return balErr('Only a loan you owe can be linked to an expense.');
+            const taken = await env.DB.prepare("SELECT Item_ID FROM Balance_Items WHERE Tx_ID = ? AND User_ID = ? AND Item_ID != ?").bind(i.txId, userId, i.id || '').first();
+            if (taken) return balErr('That expense is already linked to another entry.');
+            txId = i.txId;
+          }
           if (i.id) {
             const paid = await env.DB.prepare("SELECT COALESCE(SUM(Amount),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(i.id, userId).first();
             if (principal < (paid?.t || 0)) return balErr('Amount cannot be less than what is already paid.');
-            await env.DB.prepare("UPDATE Balance_Items SET Kind = ?, Party = ?, Principal = ?, Start_Date = ?, Due_Date = ?, Note = ? WHERE Item_ID = ? AND User_ID = ?")
-              .bind(i.kind, party, principal, i.startDate, i.dueDate || null, note, i.id, userId).run();
+            await env.DB.prepare("UPDATE Balance_Items SET Kind = ?, Party = ?, Principal = ?, Start_Date = ?, Due_Date = ?, Note = ?, Tx_ID = ? WHERE Item_ID = ? AND User_ID = ?")
+              .bind(i.kind, party, principal, i.startDate, i.dueDate || null, note, txId, i.id, userId).run();
             return balOk({ id: i.id });
           }
           const id = crypto.randomUUID();
-          await env.DB.prepare("INSERT INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-            .bind(id, userId, i.kind, party, principal, i.startDate, i.dueDate || null, note).run();
+          await env.DB.prepare("INSERT INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note, Tx_ID) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(id, userId, i.kind, party, principal, i.startDate, i.dueDate || null, note, txId).run();
           return balOk({ id });
         }
 
