@@ -4,8 +4,8 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const peso = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const r2 = (n) => Math.round(n * 100) / 100;
 const KIND = {
-    Loan: { title: 'Loans I owe', add: 'Loan I owe', verb: 'Pay', past: 'Paid', icon: 'fa-hand-holding-dollar', tone: 'text-rose-600', bar: 'bg-rose-500', cash: -1 },
-    Receivable: { title: 'Credit I gave', add: 'Credit I gave', verb: 'Collect', past: 'Collected', icon: 'fa-hand-holding-heart', tone: 'text-emerald-600', bar: 'bg-emerald-500', cash: 1 }
+    Loan: { title: 'Loans I owe', add: 'Loan I owe', more: 'Borrow more', moreHist: 'Borrowed more', verb: 'Pay', past: 'Paid', icon: 'fa-hand-holding-dollar', tone: 'text-rose-600', bar: 'bg-rose-500', cash: -1 },
+    Receivable: { title: 'Credit I gave', add: 'Credit I gave', more: 'Lend more', moreHist: 'Lent more', verb: 'Collect', past: 'Collected', icon: 'fa-hand-holding-heart', tone: 'text-emerald-600', bar: 'bg-emerald-500', cash: 1 }
 };
 
 // Balance sheet: loans you owe and credit you gave out, with their payments. Cash on the Net card is
@@ -15,6 +15,7 @@ export const FinanceBalance = {
     balanceLoaded: false,
     _balEdit: null,
     _balOpenPay: null,
+    _balMode: 'Pay',
     _balOpenHist: new Set(),
     _balTab: 'Loan',
 
@@ -40,8 +41,11 @@ export const FinanceBalance = {
             .sort((a, b) => a.Due_Date.localeCompare(b.Due_Date));
     },
 
-    paidOf(id) { return r2(this.balance.payments.filter(p => p.Item_ID === id).reduce((a, p) => a + Number(p.Amount), 0)); },
-    remainingOf(item) { return Math.max(0, r2(Number(item.Principal) - this.paidOf(item.Item_ID))); },
+    // Payments/collections reduce the balance; "more borrowed/lent" lines (Kind 'Add') raise it on the same entry.
+    paidOf(id) { return r2(this.balance.payments.filter(p => p.Item_ID === id && p.Kind !== 'Add').reduce((a, p) => a + Number(p.Amount), 0)); },
+    addedOf(id) { return r2(this.balance.payments.filter(p => p.Item_ID === id && p.Kind === 'Add').reduce((a, p) => a + Number(p.Amount), 0)); },
+    totalOf(item) { return r2(Number(item.Principal) + this.addedOf(item.Item_ID)); },
+    remainingOf(item) { return Math.max(0, r2(this.totalOf(item) - this.paidOf(item.Item_ID))); },
 
     balanceTotals() {
         const today = this.manilaToday();
@@ -62,7 +66,7 @@ export const FinanceBalance = {
         this.balance.items.forEach(i => { if (inRange(i.Start_Date)) d += (i.Kind === 'Loan' ? 1 : -1) * Number(i.Principal); });
         this.balance.payments.forEach(p => {
             const it = items.get(p.Item_ID);
-            if (it && inRange(p.Date)) d += (it.Kind === 'Loan' ? -1 : 1) * Number(p.Amount);
+            if (it && inRange(p.Date)) d += ((it.Kind === 'Loan' ? -1 : 1) * (p.Kind === 'Add' ? -1 : 1)) * Number(p.Amount);
         });
         return r2(d);
     },
@@ -270,7 +274,7 @@ export const FinanceBalance = {
         const btn = f.querySelector('button[type="submit"]');
         btn.disabled = true;
         try {
-            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'add_balance_payment', itemId: f.dataset.pay, amount: f.elements.amount.value, date: f.elements.date.value });
+            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'add_balance_payment', itemId: f.dataset.pay, amount: f.elements.amount.value, date: f.elements.date.value, kind: f.dataset.mode === 'Add' ? 'Add' : undefined });
             if (res.status !== 'success') { this.balMsg(res.message || 'Could not save.'); return; }
             this._balOpenPay = null;
             await this.loadBalance();
@@ -288,7 +292,10 @@ export const FinanceBalance = {
         if (act === 'add') return this.showBalanceForm(null, b.dataset.kind);
         if (act === 'more' && item) return this.showBalanceForm(null, item.Kind, item.Party);
         if (act === 'edit' && item) return this.showBalanceForm(item);
-        if (act === 'pay') { this._balOpenPay = this._balOpenPay === id ? null : id; return this.renderBalance(); }
+        if (act === 'pay' || act === 'addmore') {
+            const mode = act === 'addmore' ? 'Add' : 'Pay';
+            this._balOpenPay = (this._balOpenPay === id && this._balMode === mode) ? null : id; this._balMode = mode; return this.renderBalance();
+        }
         if (act === 'hist') { this._balOpenHist.has(id) ? this._balOpenHist.delete(id) : this._balOpenHist.add(id); return this.renderBalance(); }
         if (act === 'cancelpay') { this._balOpenPay = null; return this.renderBalance(); }
         try {
@@ -351,7 +358,7 @@ export const FinanceBalance = {
             return `<div class="rounded-2xl border border-slate-200 bg-slate-100/60 p-2 space-y-2">
                 <div class="flex items-center justify-between gap-2 px-1">
                     <div class="min-w-0"><p class="font-bold text-slate-800 truncate">${esc(list[0].Party)}</p><p class="text-[11px] text-slate-500">${list.length} entries · <span class="font-bold ${k.tone}">${peso(left)}</span> left in total</p></div>
-                    <button type="button" data-act="more" data-id="${esc(list[0].Item_ID)}" class="shrink-0 text-xs font-bold text-blue-600 py-1 px-2"><i class="fas fa-plus mr-1"></i>Add more</button>
+                    <button type="button" data-act="more" data-id="${esc(list[0].Item_ID)}" class="shrink-0 text-xs font-bold text-blue-600 py-1 px-2"><i class="fas fa-plus mr-1"></i>New entry</button>
                 </div>
                 ${list.map(i => this.balanceCard(i)).join('')}
             </div>`;
@@ -360,7 +367,7 @@ export const FinanceBalance = {
 
     balanceCard(i) {
         const k = KIND[i.Kind], today = this.manilaToday();
-        const paid = this.paidOf(i.Item_ID), left = this.remainingOf(i), pct = Math.min(100, Math.round(paid / Number(i.Principal) * 100));
+        const paid = this.paidOf(i.Item_ID), added = this.addedOf(i.Item_ID), total = this.totalOf(i), left = this.remainingOf(i), pct = Math.min(100, Math.round(paid / total * 100));
         let badge = '';
         if (left <= 0) badge = '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600"><i class="fas fa-check mr-0.5"></i>Settled</span>';
         else if (i.Due_Date) {
@@ -370,14 +377,15 @@ export const FinanceBalance = {
         }
         const pays = this.balance.payments.filter(p => p.Item_ID === i.Item_ID);
         const id = esc(i.Item_ID);
+        const adding = this._balMode === 'Add';
         const payForm = this._balOpenPay === i.Item_ID ? `
-            <form data-pay="${id}" class="mt-2 flex items-center gap-1.5">
-                <input name="amount" type="number" step="0.01" min="0.01" max="${left}" value="${left}" required aria-label="Amount" class="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+            <form data-pay="${id}" data-mode="${adding ? 'Add' : 'Pay'}" class="mt-2 flex items-center gap-1.5">
+                <input name="amount" type="number" step="0.01" min="0.01" ${adding ? 'placeholder="Amount"' : `max="${left}" value="${left}"`} required aria-label="Amount" class="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500">
                 <input name="date" type="date" value="${today}" required aria-label="Date" class="w-[8.5rem] border border-slate-200 rounded-lg px-1.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-blue-500">
                 <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Save</button>
                 <button type="button" data-act="cancelpay" data-id="${id}" class="px-2 py-1.5 text-slate-400" aria-label="Cancel"><i class="fas fa-times"></i></button>
             </form>` : '';
-        const hist = this._balOpenHist.has(i.Item_ID) ? `<ul class="mt-2 divide-y divide-slate-100 text-xs">${pays.length ? pays.map(p => `<li class="flex items-center gap-2 py-1.5"><span class="text-slate-400 w-20 shrink-0">${esc(p.Date)}</span><span class="flex-1 font-semibold text-slate-700">${k.past} ${peso(p.Amount)}</span><button type="button" data-act="delpay" data-id="${esc(p.Payment_ID)}" class="text-slate-300 hover:text-red-500 px-1" aria-label="Remove payment"><i class="fas fa-trash-can"></i></button></li>`).join('') : '<li class="py-1.5 text-slate-400">No payments yet.</li>'}</ul>` : '';
+        const hist = this._balOpenHist.has(i.Item_ID) ? `<ul class="mt-2 divide-y divide-slate-100 text-xs">${pays.length ? pays.map(p => `<li class="flex items-center gap-2 py-1.5"><span class="text-slate-400 w-20 shrink-0">${esc(p.Date)}</span><span class="flex-1 font-semibold ${p.Kind === 'Add' ? k.tone : 'text-slate-700'}">${p.Kind === 'Add' ? `${k.moreHist} + ${peso(p.Amount)}` : `${k.past} ${peso(p.Amount)}`}</span><button type="button" data-act="delpay" data-id="${esc(p.Payment_ID)}" class="text-slate-300 hover:text-red-500 px-1" aria-label="Remove payment"><i class="fas fa-trash-can"></i></button></li>`).join('') : '<li class="py-1.5 text-slate-400">No payments yet.</li>'}</ul>` : '';
         const btn = 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-200 text-slate-600 bg-white';
         return `
             <div class="rounded-2xl bg-white border border-slate-100 shadow-sm p-3" data-item="${id}">
@@ -386,12 +394,12 @@ export const FinanceBalance = {
                     <div class="text-right shrink-0"><p class="text-base font-extrabold ${left > 0 ? k.tone : 'text-slate-400'}">${peso(left)}</p><p class="text-[10px] text-slate-400">left</p></div>
                 </div>
                 <div class="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="h-full ${k.bar}" style="width:${pct}%"></div></div>
-                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-500"><span>${k.past} ${peso(paid)} of ${peso(i.Principal)} · ${pct}%</span>${badge}</div>
-                <p class="text-[10px] text-slate-400 mt-0.5">${esc(i.Start_Date)}${i.Due_Date ? ` → due ${esc(i.Due_Date)}` : ''}</p>
+                <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-500"><span>${k.past} ${peso(paid)} of ${peso(total)} · ${pct}%</span>${badge}</div>
+                <p class="text-[10px] text-slate-400 mt-0.5">${added ? `${peso(i.Principal)} + ${peso(added)} more · ` : ''}${esc(i.Start_Date)}${i.Due_Date ? ` → due ${esc(i.Due_Date)}` : ''}</p>
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     ${left > 0 ? `<button type="button" data-act="pay" data-id="${id}" class="${btn} !bg-blue-600 !text-white !border-blue-600">${k.verb}</button>` : ''}
                     <button type="button" data-act="hist" data-id="${id}" class="${btn}">History${pays.length ? ` (${pays.length})` : ''}</button>
-                    <button type="button" data-act="more" data-id="${id}" class="${btn}">+ More</button>
+                    <button type="button" data-act="addmore" data-id="${id}" class="${btn}">${k.more}</button>
                     <button type="button" data-act="edit" data-id="${id}" class="${btn}">Edit</button>
                     <button type="button" data-act="del" data-id="${id}" class="${btn} !text-red-600">Delete</button>
                 </div>

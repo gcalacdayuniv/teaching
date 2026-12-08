@@ -155,6 +155,12 @@ const ensureBalanceSchema = once(async (env) => {
     )`),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_balance_pay_item ON Balance_Payments(Item_ID)")
   ]);
+  // Balance_Payments.Kind: NULL = a payment/collection, 'Add' = more borrowed/lent on the same entry (raises the balance)
+  const { results: pcols } = await env.DB.prepare("PRAGMA table_info(Balance_Payments)").all();
+  if (!(pcols || []).some((c) => c.name === 'Kind')) {
+    try { await env.DB.prepare("ALTER TABLE Balance_Payments ADD COLUMN Kind TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+  }
   // An expense can be linked to a loan entry ("I owe this"): Tx_ID is the Finance_Transactions id.
   const { results: cols } = await env.DB.prepare("PRAGMA table_info(Balance_Items)").all();
   if (!(cols || []).some((c) => c.name === 'Tx_ID')) {
@@ -404,7 +410,7 @@ async function pushCounts(env, userId) {
     await ensureBalanceSchema(env);
     const { results } = await env.DB.prepare(
       `SELECT b.Item_ID, b.Due_Date FROM Balance_Items b WHERE b.User_ID = ? AND b.Due_Date IS NOT NULL AND b.Due_Date <= ?
-       AND b.Principal - COALESCE((SELECT SUM(Amount) FROM Balance_Payments p WHERE p.Item_ID = b.Item_ID), 0) > 0.005`
+       AND b.Principal - COALESCE((SELECT SUM(CASE WHEN p.Kind = 'Add' THEN -p.Amount ELSE p.Amount END) FROM Balance_Payments p WHERE p.Item_ID = b.Item_ID), 0) > 0.005`
     ).bind(userId, soon).all();
     for (const l of results || []) { loans++; keys.push(`l:${l.Item_ID}:${l.Due_Date}:${l.Due_Date < today ? 'over' : 'soon'}`); }
   } catch (e) { console.error('push loans count failed', e); }
@@ -1031,7 +1037,7 @@ export default {
             txId = i.txId;
           }
           if (i.id) {
-            const paid = await env.DB.prepare("SELECT COALESCE(SUM(Amount),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(i.id, userId).first();
+            const paid = await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN Kind = 'Add' THEN -Amount ELSE Amount END),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(i.id, userId).first();
             if (principal < (paid?.t || 0)) return balErr('Amount cannot be less than what is already paid.');
             await env.DB.prepare("UPDATE Balance_Items SET Kind = ?, Party = ?, Principal = ?, Start_Date = ?, Due_Date = ?, Note = ?, Tx_ID = ? WHERE Item_ID = ? AND User_ID = ?")
               .bind(i.kind, party, principal, i.startDate, i.dueDate || null, note, txId, i.id, userId).run();
@@ -1057,16 +1063,23 @@ export default {
           if (!item) return balErr('That entry no longer exists.');
           if (!Number.isFinite(amount) || amount <= 0) return balErr('Amount must be greater than zero.');
           if (!ISO.test(body.date || '')) return balErr('Date is required.');
-          const paid = await env.DB.prepare("SELECT COALESCE(SUM(Amount),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(body.itemId, userId).first();
+          const paid = await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN Kind = 'Add' THEN -Amount ELSE Amount END),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(body.itemId, userId).first();
           const remaining = Math.round((item.Principal - (paid?.t || 0)) * 100) / 100;
-          if (amount > remaining + 0.005) return balErr(`Only ${remaining.toFixed(2)} is left to settle.`);
+          const isAdd = body.kind === 'Add';
+          if (!isAdd && amount > remaining + 0.005) return balErr(`Only ${remaining.toFixed(2)} is left to settle.`);
           const id = crypto.randomUUID();
-          await env.DB.prepare("INSERT INTO Balance_Payments (Payment_ID, Item_ID, User_ID, Date, Amount, Note) VALUES (?, ?, ?, ?, ?, ?)")
-            .bind(id, body.itemId, userId, body.date, amount, String(body.note || '').trim().slice(0, 200) || null).run();
+          await env.DB.prepare("INSERT INTO Balance_Payments (Payment_ID, Item_ID, User_ID, Date, Amount, Note, Kind) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .bind(id, body.itemId, userId, body.date, amount, String(body.note || '').trim().slice(0, 200) || null, isAdd ? 'Add' : null).run();
           return balOk({ id });
         }
 
         if (body.action === 'delete_balance_payment') {
+          const row = await env.DB.prepare("SELECT p.Kind, p.Amount, p.Item_ID, b.Principal FROM Balance_Payments p JOIN Balance_Items b ON b.Item_ID = p.Item_ID WHERE p.Payment_ID = ? AND p.User_ID = ?").bind(body.id, userId).first();
+          if (row && row.Kind === 'Add') {
+            const net = await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN Kind = 'Add' THEN -Amount ELSE Amount END),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(row.Item_ID, userId).first();
+            // net = paid - added; removing an addition raises net by its amount, which must not exceed the principal
+            if ((net?.t || 0) + Number(row.Amount) > Number(row.Principal) + 0.005) return balErr('Payments already made cover this amount. Remove a payment first.');
+          }
           await env.DB.prepare("DELETE FROM Balance_Payments WHERE Payment_ID = ? AND User_ID = ?").bind(body.id, userId).run();
           return balOk();
         }
