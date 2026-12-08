@@ -480,11 +480,17 @@ body:has(.fixed.inset-0[id$="Modal"]:not(.hidden)) #bottomNavContainer * { point
 /* Log Transaction: a full-screen window on every device (not a bottom sheet) */
 #financeRecordModal { padding: 0 !important; align-items: stretch !important; background: #fff; }
 #financeRecordModal > div {
-    width: 100% !important; max-width: none !important; height: 100dvh; max-height: none !important;
+    width: 100% !important; max-width: none !important; height: 100%; max-height: none !important;
     border-radius: 0 !important; box-shadow: none !important; margin: 0 !important;
 }
 #financeRecordModal > div > :first-child { padding-top: max(0.75rem, env(safe-area-inset-top)); }
-#financeRecordModal form { max-width: 40rem; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); min-height: calc(100dvh - 4.75rem); display: flex; flex-direction: column; }
+#financeRecordModal form { max-width: 40rem; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); min-height: calc(100dvh - 4.75rem - var(--kb, 0px)); display: flex; flex-direction: column; }
 #financeRecordModal form > .sticky { margin-top: auto; }
 .fin-sel { width: 100%; min-width: 0; padding: 0.4rem 0.4rem; border-radius: 0.6rem; border: 1px solid #e2e8f0; background: #fff; font-size: 13px; font-weight: 600; color: #334155; }
 .fin-sel.is-empty { color: #94a3b8; font-weight: 500; }
+
+/* Keyboard open: every sheet sits above it so Save/Cancel stay reachable (js/keyboard.js sets --kb) */
+.fixed.inset-0[id$="Modal"]:not(.hidden) { bottom: var(--kb, 0px); }
+/* the :not(#id) chain only raises specificity above the bottom-sheet rules */
+body.kb-open .fixed.inset-0[id$="Modal"]:not(.hidden):not(#kbA):not(#kbB):not(#kbC):not(#kbD):not(#kbE) > div { max-height: 100% !important; }
+body.kb-open #bottomNavContainer { display: none; }

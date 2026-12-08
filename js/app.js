@@ -9,6 +9,7 @@ import { FinanceManager } from './finance.js';
 import { PWA } from './pwa.js';
 import { Updater } from './updater.js';
 import { PushManagerUI } from './push.js';
+import { initKeyboard } from './keyboard.js';
 import { APP_VERSION } from './version.js';
 
 initApp();
@@ -36,6 +37,7 @@ function initApp() {
         RecordsManager.init();
         ProfileManager.init();
         PushManagerUI.init();
+        initKeyboard();
         FinanceManager.init();
         
         console.log("Teaching Portal Modular Architecture Loaded Successfully");

@@ -98,7 +98,8 @@ export const FinanceBalance = {
                                 <button type="button" data-kind="Receivable" class="finBalKind py-1.5 rounded-md text-[13px] font-bold">Credit I gave</button>
                             </div>
                             <div><label id="finBalPartyLbl" class="block text-xs font-semibold text-slate-600 mb-1">Lender</label>
-                                <input id="finBalParty" list="finBalParties" required autocomplete="off" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="Name"><datalist id="finBalParties"></datalist></div>
+                                <input id="finBalParty" list="finBalParties" required autocomplete="off" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="Name"><datalist id="finBalParties"></datalist>
+                                <p id="finBalPartyHint" class="hidden mt-1 text-[11px] font-semibold text-blue-700 bg-blue-50 rounded-lg px-2 py-1"></p></div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Amount</label>
                                 <input id="finBalAmount" type="number" step="0.01" min="0.01" required class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00"></div>
                             <div class="grid grid-cols-2 gap-3">
@@ -122,6 +123,7 @@ export const FinanceBalance = {
         $('finBalCancel').addEventListener('click', () => this.showBalanceList());
         $('financeBalanceModal').addEventListener('click', (e) => { if (e.target.id === 'financeBalanceModal') this.closeBalance(); });
         document.querySelectorAll('.finBalKind').forEach(b => b.addEventListener('click', () => this.setBalKind(b.dataset.kind)));
+        $('finBalParty').addEventListener('input', () => this.updatePartyHint());
         $('finBalForm').addEventListener('submit', (e) => this.submitBalanceItem(e));
         $('finBalList').addEventListener('click', (e) => this.handleBalanceClick(e));
         $('finBalList').addEventListener('submit', (e) => this.submitBalancePayment(e));
@@ -165,22 +167,48 @@ export const FinanceBalance = {
             b.setAttribute('aria-pressed', String(on));
         });
         document.getElementById('finBalPartyLbl').textContent = kind === 'Loan' ? 'Lender (who you owe)' : 'Borrower (who owes you)';
+        this.fillPartyList();
+        this.updatePartyHint();
     },
 
-    showBalanceForm(item = null, kind = 'Loan') {
+    // Same lender/borrower again = a new entry under the same name (its own date, due date and payments).
+    partyKey(name) { return String(name || '').trim().toLowerCase().replace(/\s+/g, ' '); },
+
+    fillPartyList() {
+        const list = document.getElementById('finBalParties');
+        if (!list) return;
+        const names = new Map();
+        this.balance.items.filter(i => i.Kind === this._balKind).forEach(i => { if (!names.has(this.partyKey(i.Party))) names.set(this.partyKey(i.Party), i.Party); });
+        list.innerHTML = [...names.values()].map(p => `<option value="${esc(p)}">`).join('');
+    },
+
+    updatePartyHint() {
+        const hint = document.getElementById('finBalPartyHint');
+        if (!hint) return;
+        const key = this.partyKey(document.getElementById('finBalParty').value);
+        const same = key && !this._balEdit ? this.balance.items.filter(i => i.Kind === this._balKind && this.partyKey(i.Party) === key) : [];
+        if (!same.length) { hint.classList.add('hidden'); return; }
+        const open = same.filter(i => this.remainingOf(i) > 0);
+        const left = r2(open.reduce((a, i) => a + this.remainingOf(i), 0));
+        hint.innerHTML = `<i class="fas fa-circle-plus mr-1"></i>Adds another entry for ${esc(same[0].Party)}${open.length ? ` (${peso(left)} still open in ${open.length} ${open.length === 1 ? 'entry' : 'entries'})` : ''}`;
+        hint.classList.remove('hidden');
+    },
+
+    showBalanceForm(item = null, kind = 'Loan', party = '') {
         this.balMsg('');
         this._balEdit = item ? item.Item_ID : null;
         document.getElementById('finBalList').style.display = 'none';
         const form = document.getElementById('finBalForm');
         form.style.display = 'flex';
         document.getElementById('finBalBack').classList.remove('hidden');
-        document.getElementById('finBalTitle').innerHTML = `<i class="fas fa-scale-balanced mr-2 text-blue-500"></i>${item ? 'Edit entry' : 'New entry'}`;
+        document.getElementById('finBalTitle').innerHTML = `<i class="fas fa-scale-balanced mr-2 text-blue-500"></i>${item ? 'Edit entry' : (party ? 'Add more' : 'New entry')}`;
         this.setBalKind(item ? item.Kind : kind);
         const set = (id, v) => { document.getElementById(id).value = v ?? ''; };
-        set('finBalParty', item?.Party); set('finBalAmount', item?.Principal);
+        set('finBalParty', item ? item.Party : party); set('finBalAmount', item?.Principal);
         set('finBalStart', item?.Start_Date || this.manilaToday()); set('finBalDue', item?.Due_Date); set('finBalNote', item?.Note);
-        document.getElementById('finBalParties').innerHTML = [...new Set(this.balance.items.map(i => i.Party))].map(p => `<option value="${esc(p)}">`).join('');
-        document.getElementById('finBalParty').focus();
+        this.fillPartyList();
+        this.updatePartyHint();
+        document.getElementById(party ? 'finBalAmount' : 'finBalParty').focus();
     },
 
     async submitBalanceItem(e) {
@@ -222,6 +250,7 @@ export const FinanceBalance = {
         const item = this.balance.items.find(i => i.Item_ID === id);
         const act = b.dataset.act;
         if (act === 'add') return this.showBalanceForm(null, b.dataset.kind);
+        if (act === 'more' && item) return this.showBalanceForm(null, item.Kind, item.Party);
         if (act === 'edit' && item) return this.showBalanceForm(item);
         if (act === 'pay') { this._balOpenPay = this._balOpenPay === id ? null : id; return this.renderBalance(); }
         if (act === 'hist') { this._balOpenHist.has(id) ? this._balOpenHist.delete(id) : this._balOpenHist.add(id); return this.renderBalance(); }
@@ -264,11 +293,28 @@ export const FinanceBalance = {
                         <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><i class="fas ${k.icon} mr-1.5 ${k.tone}"></i>${k.title}${open.length ? ` · ${peso(left)}` : ''}</h3>
                         <button type="button" data-act="add" data-kind="${kind}" class="text-xs font-bold text-blue-600 py-1 px-2"><i class="fas fa-plus mr-1"></i>Add</button>
                     </div>
-                    <div class="space-y-2">${open.length ? open.map(i => this.balanceCard(i)).join('') : `<p class="text-xs text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl px-3 py-4 text-center">${all.length ? 'All settled.' : 'Nothing here yet.'}</p>`}</div>
+                    <div class="space-y-2">${open.length ? this.balanceGroups(open) : `<p class="text-xs text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl px-3 py-4 text-center">${all.length ? 'All settled.' : 'Nothing here yet.'}</p>`}</div>
                     ${done.length ? `<details class="mt-2"><summary class="text-xs font-semibold text-slate-500 cursor-pointer py-1">Settled (${done.length})</summary><div class="space-y-2 mt-1.5">${done.map(i => this.balanceCard(i)).join('')}</div></details>` : ''}
                 </section>`;
         };
         box.innerHTML = summary + section('Loan') + section('Receivable');
+    },
+
+    // Several open entries for the same person are shown together with one combined total.
+    balanceGroups(open) {
+        const groups = new Map();
+        open.forEach(i => { const k = this.partyKey(i.Party); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
+        return [...groups.values()].map(list => {
+            if (list.length === 1) return this.balanceCard(list[0]);
+            const k = KIND[list[0].Kind], left = r2(list.reduce((a, i) => a + this.remainingOf(i), 0));
+            return `<div class="rounded-2xl border border-slate-200 bg-slate-100/60 p-2 space-y-2">
+                <div class="flex items-center justify-between gap-2 px-1">
+                    <div class="min-w-0"><p class="font-bold text-slate-800 truncate">${esc(list[0].Party)}</p><p class="text-[11px] text-slate-500">${list.length} entries · <span class="font-bold ${k.tone}">${peso(left)}</span> left in total</p></div>
+                    <button type="button" data-act="more" data-id="${esc(list[0].Item_ID)}" class="shrink-0 text-xs font-bold text-blue-600 py-1 px-2"><i class="fas fa-plus mr-1"></i>Add more</button>
+                </div>
+                ${list.map(i => this.balanceCard(i)).join('')}
+            </div>`;
+        }).join('');
     },
 
     balanceCard(i) {
@@ -304,6 +350,7 @@ export const FinanceBalance = {
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     ${left > 0 ? `<button type="button" data-act="pay" data-id="${id}" class="${btn} !bg-blue-600 !text-white !border-blue-600">${k.verb}</button>` : ''}
                     <button type="button" data-act="hist" data-id="${id}" class="${btn}">History${pays.length ? ` (${pays.length})` : ''}</button>
+                    <button type="button" data-act="more" data-id="${id}" class="${btn}">+ More</button>
                     <button type="button" data-act="edit" data-id="${id}" class="${btn}">Edit</button>
                     <button type="button" data-act="del" data-id="${id}" class="${btn} !text-red-600">Delete</button>
                 </div>
