@@ -337,7 +337,7 @@ export const FinanceBalance = {
             const on = this._balTab === kind, k = KIND[kind];
             return `<button type="button" role="tab" aria-selected="${on}" data-act="tab" data-kind="${kind}" class="py-2 rounded-lg text-[13px] font-bold ${on ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}">${label}<span class="block text-[11px] font-bold ${on ? k.tone : 'text-slate-400'}">${peso(amt)}</span></button>`;
         };
-        const tabs = `<div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-xl sticky top-0 z-10" role="tablist">${tab('Loan', 'I owe', t.owe)}${tab('Receivable', 'I have', t.owed)}</div>`;
+        const tabs = `<div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-xl sticky top-0 z-10" role="tablist">${tab('Loan', 'I owe', t.owe)}${tab('Receivable', 'I lent', t.owed)}</div>`;
         box.innerHTML = `<div class="max-w-2xl mx-auto space-y-3">${summary}${tabs}${section(this._balTab)}</div>`;
     },
 
