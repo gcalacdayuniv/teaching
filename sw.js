@@ -1,4 +1,4 @@
-const CACHE_NAME = 'portal-cache-v1';
+const CACHE_NAME = 'portal-cache-v2';
 const API_BASE = 'https://teachapi.plv.workers.dev';
 
 self.addEventListener('install', (event) => {
@@ -6,14 +6,35 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil((async () => {
+        // Drop caches from older versions of this worker
+        for (const k of await caches.keys()) if (k !== CACHE_NAME) await caches.delete(k);
+        await self.clients.claim();
+    })());
 });
 
+// Network first, so updates always win; every good response is kept so the app can still open with no signal.
 self.addEventListener('fetch', (event) => {
-    // A fetch handler is the absolute minimum requirement to satisfy Chrome/Android installability criteria
-    event.respondWith(
-        fetch(event.request).catch(() => caches.match(event.request))
-    );
+    const req = event.request;
+    if (req.method !== 'GET' || !/^https?:/.test(req.url) || req.url.startsWith(API_BASE)) return; // API calls are never cached here
+    event.respondWith((async () => {
+        try {
+            const res = await fetch(req);
+            if (res && (res.ok || res.type === 'opaque')) {
+                const copy = res.clone();
+                caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+            }
+            return res;
+        } catch (err) {
+            const hit = await caches.match(req);
+            if (hit) return hit;
+            if (req.mode === 'navigate') {
+                const shell = (await caches.match('/')) || (await caches.match('/index.html')) || (await caches.match(req, { ignoreSearch: true }));
+                if (shell) return shell;
+            }
+            return Response.error();
+        }
+    })());
 });
 
 // Push reminders arrive with no payload; ask the API what is waiting for this device.

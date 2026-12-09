@@ -1,4 +1,5 @@
 import { CONFIG, API } from './globals.js';
+import { OfflineSync } from './offline.js';
 
 export const FinanceForm = {
     openNewProjectModal() {
@@ -505,7 +506,7 @@ export const FinanceForm = {
             let finalProjectId = null;
             if (projName) {
                 let existingProj = this.rawData.projects.find(p => p.Name.toLowerCase() === projName.trim().toLowerCase());
-                if (!existingProj) {
+                if (!existingProj && navigator.onLine !== false) {
                     try {
                         await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'create_project', name: projName.trim() });
                         const projRes = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_projects' });
@@ -524,6 +525,7 @@ export const FinanceForm = {
 
             records.push({ 
                 id: recordId || null,
+                ...(recordId ? {} : { clientId: OfflineSync.newId() }),
                 date, type, group, 
                 subGroup1, subGroup2, subGroup3, subGroup4, subGroup5, 
                 description: desc, amount: amt,
@@ -550,7 +552,22 @@ export const FinanceForm = {
         }).filter(Boolean);
         const addedPayloads = records.filter(r => !r.id).map(r => ({ ...r, id: null }));
 
+        // No signal: new transactions wait on this device and sync later. Edits need the server.
+        const keepOffline = () => {
+            if (records.some(r => r.id)) return false;
+            if (!OfflineSync.add(records)) { alert('Could not store the transaction on this device (storage is full).'); return true; }
+            this.closeRecordForm();
+            this.showToast?.(`Saved on this device · will sync when you're online`, null);
+            this.refreshLedger();
+            return true;
+        };
+
         try {
+            if (navigator.onLine === false) {
+                if (keepOffline()) return;
+                alert("You're offline. Editing a saved transaction needs a connection.");
+                return;
+            }
             const data = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'add_finance_records', records });
 
             if (data.status === 'success') {
@@ -577,6 +594,8 @@ export const FinanceForm = {
                 alert("Error saving records: " + data.message);
             }
         } catch (error) {
+            // Lost connection mid-save: the client id makes a later retry safe even if the server did receive it
+            if (OfflineSync.isNetworkError(error) && keepOffline()) return;
             alert("Network error saving records.");
         } finally {
             btn.innerHTML = origText;

@@ -1,4 +1,5 @@
 import { CONFIG, API, Utils } from './globals.js';
+import { OfflineSync } from './offline.js';
 import { FinanceUtils } from './finance-utils.js';
 import { FinanceUI } from './finance-ui.js';
 import { FinanceForm } from './finance-form.js';
@@ -106,16 +107,31 @@ export const FinanceManager = {
 
     async refreshLedger() {
         try {
+            // Records saved while offline go up first, so the list we fetch already includes them
+            await OfflineSync.flush({ refresh: false });
+
             // ALWAYS FETCH LOCAL DATA FIRST
-            const [ledgerRes, projRes] = await Promise.all([
-                API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_finance_ledger' }),
-                API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_projects' }),
-                this.ensureSettings()
-            ]);
+            let ledgerRes, projRes;
+            this._offlineView = false;
+            try {
+                [ledgerRes, projRes] = await Promise.all([
+                    API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_finance_ledger' }),
+                    API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_projects' }),
+                    this.ensureSettings()
+                ]);
+            } catch (netErr) {
+                const cached = OfflineSync.isNetworkError(netErr) ? OfflineSync.cachedLedger() : null;
+                if (!cached) throw netErr;
+                // No connection: show the last synced data (read only) plus anything waiting to sync
+                ledgerRes = { status: 'success', transactions: cached.transactions, teachingHours: cached.teachingHours };
+                projRes = { status: 'success', projects: cached.projects };
+                this._offlineView = true;
+            }
 
             if (ledgerRes.status === 'success' && projRes.status === 'success') {
+                if (!this._offlineView) OfflineSync.cacheLedger(ledgerRes, projRes.projects);
                 this.rawData = {
-                    transactions: ledgerRes.transactions || [],
+                    transactions: [...(ledgerRes.transactions || []), ...OfflineSync.asTransactions()],
                     teachingHours: ledgerRes.teachingHours || [],
                     projects: projRes.projects || []
                 };
@@ -139,10 +155,13 @@ export const FinanceManager = {
 
                 // Render local data instantly
                 this.applyFilter();
-                this.loadUpcoming();
+                OfflineSync.updateBar();
+                if (!this._offlineView) {
+                    this.loadUpcoming();
 
-                // Fire the external fetch in the background
-                this.loadExternalDatabases();
+                    // Fire the external fetch in the background
+                    this.loadExternalDatabases();
+                }
             } else {
                 this.renderLoadError();
             }

@@ -194,7 +194,7 @@ export const FinanceUI = {
                 date: formattedDate, type: t.Type, group: t.Main_Group,
                 subGroup1: t.Sub_Group_1, subGroup2: t.Sub_Group_2, subGroup3: t.Sub_Group_3, subGroup4: t.Sub_Group_4, subGroup5: t.Sub_Group_5,
                 desc: t.Description, amount: amt, projectId: t.Project_ID, attachment: t.Attachment,
-                isExternal: !!t.isExternal,
+                isExternal: !!t.isExternal, pending: !!t._pending,
                 regularity: t.Regularity || '', necessity: t.Necessity || '',
                 excluded: this.isExcludedTx(t, projects)
             };
@@ -527,7 +527,7 @@ export const FinanceUI = {
                 <tr class="border-b border-gray-50 hover:bg-blue-50/50 transition relative select-none ${r.excluded ? 'opacity-60' : ''} ${r.rawId ? 'cursor-pointer' : ''}" ${r.rawId ? `data-rid="${r.rawId}" data-ext="${r.isExternal ? 1 : 0}"` : ''} ${rowEvents}>
                     ${showDate ? `<td class="px-3 py-2 whitespace-nowrap text-[11px] text-gray-500 align-top pt-3 w-20">${r.date}</td>` : ''}
                     <td class="px-3 py-2 align-top pt-2.5">
-                        <span class="font-semibold text-gray-700 block text-sm leading-tight">${r.desc}</span>
+                        <span class="font-semibold text-gray-700 block text-sm leading-tight">${r.desc}${r.pending ? ' <i class="fas fa-clock text-amber-500 text-[10px]" title="Waiting to sync"></i>' : ''}</span>
                         ${pathHtml}
                         ${tagHtml}
                         <div>${attachBtn}</div>

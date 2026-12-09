@@ -778,7 +778,7 @@ export default {
 
         if (body.action === 'add_finance_records') {
           const insertStmt = env.DB.prepare(`
-            INSERT INTO Finance_Transactions 
+            INSERT OR IGNORE INTO Finance_Transactions 
             (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment, Regularity, Necessity, Exclude_From_Total) 
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `);
@@ -808,12 +808,13 @@ export default {
                   record.id, userId
                 );
             } else {
-                const transId = crypto.randomUUID();
+                // A client-made id (records saved offline) makes a retry harmless: the same record is never stored twice
+                const transId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(record.clientId || '') ? record.clientId.toLowerCase() : crypto.randomUUID();
                 createdIds.push(transId);
                 if (record.owe && record.type === 'Expense') {
                   const due = ISO_DATE.test(record.owe.dueDate || '') && record.owe.dueDate >= record.date ? record.owe.dueDate : null;
-                  oweItems.push(env.DB.prepare("INSERT INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note, Tx_ID) VALUES (?, ?, 'Loan', ?, ?, ?, ?, ?, ?)")
-                    .bind(crypto.randomUUID(), userId, String(record.owe.party).trim().slice(0, 120), Number(record.amount), record.date, due, String(record.description || '').slice(0, 300) || null, transId));
+                  oweItems.push(env.DB.prepare("INSERT OR IGNORE INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note, Tx_ID) VALUES (?, ?, 'Loan', ?, ?, ?, ?, ?, ?)")
+                    .bind('owe:' + transId, userId, String(record.owe.party).trim().slice(0, 120), Number(record.amount), record.date, due, String(record.description || '').slice(0, 300) || null, transId));
                 }
                 return insertStmt.bind(
                   transId, userId, record.date, record.type, record.group, 
