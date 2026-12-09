@@ -260,7 +260,26 @@ export const FinanceUI = {
             });
         }
 
-        document.getElementById('financeGroupsContainer').innerHTML = html || this.buildEmptyState();
+        // Re-rendering (after a save, an edit, a filter change...) must not fold the cards the person had open or jump the scroll
+        const box = document.getElementById('financeGroupsContainer');
+        const openBodies = [...box.querySelectorAll('[id^="body-"]:not(.hidden)')].map(e => e.id);
+        const openDays = [...box.querySelectorAll('details.fin-day[open]')].map(e => e.dataset.day);
+        let scroller = box.parentElement;
+        while (scroller && scroller !== document.body && scroller.scrollHeight <= scroller.clientHeight + 1) scroller = scroller.parentElement;
+        const scrollTop = scroller ? scroller.scrollTop : 0, winY = window.scrollY;
+
+        box.innerHTML = html || this.buildEmptyState();
+
+        openBodies.forEach(id => {
+            const body = document.getElementById(id);
+            if (!body) return;
+            body.classList.remove('hidden'); body.classList.add('flex');
+            const icon = document.getElementById(id.replace(/^body-/, 'icon-'));
+            if (icon) icon.style.transform = 'rotate(180deg)';
+        });
+        box.querySelectorAll('details.fin-day').forEach(d => { if (openDays.includes(d.dataset.day)) d.open = true; });
+        if (scroller && scroller !== document.body) scroller.scrollTop = scrollTop;
+        if (winY) window.scrollTo(0, winY);
     },
 
     // Shimmering placeholder cards while the first load is in flight
