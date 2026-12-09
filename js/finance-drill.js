@@ -1,4 +1,5 @@
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { dimValue, dimLabel } from './finance-insight-filters.js';
 const REG = ['Fixed', 'Regular', 'Occasional', 'One-time'];
 const NEC = ['Need', 'Want', 'Savings'];
 
@@ -9,6 +10,7 @@ const MATCH = {
     spnec: (r, v) => r.type === 'Expense' && (NEC.includes(r.necessity) ? r.necessity : 'Untagged') === v,
     increg: (r, v) => r.type === 'Income' && (REG.includes(r.regularity) ? r.regularity : 'Untagged') === v,
     group: (r, v) => r.type === 'Expense' && r.group === v,
+    dim: (r, v) => { const i = v.indexOf('|'); return r.type === 'Expense' && dimValue(r, v.slice(0, i)) === v.slice(i + 1); },
     rc: (r) => r.type === 'Expense' && ['Fixed', 'Regular'].includes(r.regularity),
     nrc: (r) => r.type === 'Expense' && !['Fixed', 'Regular'].includes(r.regularity),
     ri: (r) => r.type === 'Income' && ['Fixed', 'Regular'].includes(r.regularity),
@@ -16,6 +18,7 @@ const MATCH = {
 };
 const TITLES = {
     spreg: (v) => `Spending · ${v}`, spnec: (v) => `Spending · ${v}`, increg: (v) => `Income · ${v}`, group: (v) => v,
+    dim: (v) => { const i = v.indexOf('|'); const d = v.slice(0, i), x = v.slice(i + 1); return d === 'month' ? x : `${dimLabel(d)} · ${x}`; },
     rc: () => 'Recurring cost', nrc: () => 'Not recurring', ri: () => 'Regular income', nri: () => 'Irregular income'
 };
 

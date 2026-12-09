@@ -376,32 +376,7 @@ body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !i
     --viz-warning-text: #8a5a00;
     --viz-critical-text: #b42324;
 }
-@media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"])) .viz-root {
-        --viz-surface: #191919;
-        --viz-text: #efefef;
-        --viz-text-2: #9c9c9c;
-        --viz-grid: #303030;
-        --viz-axis: #474747;
-        --series-1: #338ced;
-        --series-2: #e76624;
-        --viz-track: #0e3d7e;
-        --viz-warning-text: #fbb315;
-        --viz-critical-text: #f2797a;
-    }
-}
-:root[data-theme="dark"] .viz-root {
-    --viz-surface: #191919;
-    --viz-text: #efefef;
-    --viz-text-2: #9c9c9c;
-    --viz-grid: #303030;
-    --viz-axis: #474747;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --viz-track: #0e3d7e;
-    --viz-warning-text: #fbb315;
-    --viz-critical-text: #f2797a;
-}
+/* The app and the full-screen charts window are light-only, so the chart text stays dark on white. */
 
 .viz-root { color: var(--viz-text); }
 .viz-muted { color: var(--viz-text-2); }

@@ -21,7 +21,7 @@ export const FinanceReports = {
     reportYear: null,      // number
 
     reportRows() {
-        return this.normalizeLedger(this.rawData.transactions, this.rawData.teachingHours, this.rawData.projects || [], this.includeNC());
+        return this.filterInsightRows(this.normalizeLedger(this.rawData.transactions, this.rawData.teachingHours, this.rawData.projects || [], this.includeNC()));
     },
 
     shiftKey(key, delta) {

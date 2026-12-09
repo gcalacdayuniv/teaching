@@ -1,3 +1,4 @@
+import { DIMS, dimValue, dimLabel } from './finance-insight-filters.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MONTHS_SHOWN = 6;
@@ -13,7 +14,7 @@ export const FinanceCharts = {
         // Charts open from the Net Balance card at the top of the Finance screen
 
         document.body.insertAdjacentHTML('beforeend', `
-            <div id="financeChartsModal" class="hidden fixed inset-0 z-[120] bg-white flex flex-col viz-root" role="dialog" aria-modal="true" aria-label="Charts">
+            <div id="financeChartsModal" class="hidden fixed inset-0 z-[120] bg-white flex flex-col viz-root" style="background:#fff" role="dialog" aria-modal="true" aria-label="Charts">
                 <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 sm:px-6 py-3 border-b border-slate-100" style="padding-top:max(0.75rem, env(safe-area-inset-top))">
                     <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2"><i class="fas fa-chart-column text-violet-500"></i> Charts &amp; reports</h2>
                     <button type="button" id="finChartsInclNc" style="display:none" aria-pressed="false" onclick="FinanceManager.toggleIncludeNC()" class="ml-auto" title="Add records marked 'Don't count' back into the charts and reports"></button>
@@ -24,6 +25,7 @@ export const FinanceCharts = {
                         <button type="button" role="tab" data-tab="budgets" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Budgets</button>
                         <button type="button" role="tab" data-tab="reports" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Reports</button>
                     </div>
+                    <div id="finInsightsTools" class="order-4 w-full"></div>
                 </div>
                 <div class="flex-1 overflow-y-auto custom-scrollbar px-3 sm:px-6 py-4" style="padding-bottom:max(1rem, env(safe-area-inset-bottom))">
                     <div id="finInsightsBody" class="max-w-3xl mx-auto"></div>
@@ -38,6 +40,7 @@ export const FinanceCharts = {
             });
         }
 
+        this.bindInsightTools();
         document.getElementById('finChartsCloseBtn').addEventListener('click', () => this.closeCharts());
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && this.chartsOpen()) this.closeCharts();
@@ -144,7 +147,10 @@ export const FinanceCharts = {
         const projects = this.rawData.projects || [];
         this.insightsAllRows = this.normalizeLedger(this.rawData.transactions, this.rawData.teachingHours, projects, this.includeNC());
         const f = this.filtered || { transactions: [], teachingHours: [] };
-        const rangeRows = this.normalizeLedger(f.transactions, f.teachingHours, projects, this.includeNC());
+        // The picked filters (regularity, necessity, project...) narrow Spending, Trend and Reports; Budgets always use everything
+        const rangeRows = this.filterInsightRows(this.normalizeLedger(f.transactions, f.teachingHours, projects, this.includeNC()));
+        this.insightsFilteredAll = this.filterInsightRows(this.insightsAllRows);
+        this.renderInsightTools();
 
         if (this.insightsTab === 'trend') this.renderTrend(body);
         else if (this.insightsTab === 'budgets') this.renderBudgets(body);
@@ -157,40 +163,46 @@ export const FinanceCharts = {
     // ---- spending by group: ranked horizontal bars --------------------------
     renderSpending(body, rows) {
         this._drillRows = rows;
+        const dim = this.insightsGroupBy || 'group';
         const totals = {};
         let total = 0;
         rows.filter(r => r.type === 'Expense').forEach(r => {
-            totals[r.group] = (totals[r.group] || 0) + r.amount;
+            const k = dimValue(r, dim);
+            totals[k] = (totals[k] || 0) + r.amount;
             total += r.amount;
         });
 
-        let entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+        const byMonth = dim === 'month';
+        let entries = Object.entries(totals).sort(byMonth ? (a, b) => a[0].localeCompare(b[0]) : (a, b) => b[1] - a[1]);
         if (!entries.length) {
-            body.innerHTML = '<p class="text-center text-slate-400 text-sm italic py-6">No expenses in this date range.</p>';
+            body.innerHTML = `<p class="text-center text-slate-400 text-sm italic py-6">${this.insightFilterCount() ? 'No expenses match these filters in this date range.' : 'No expenses in this date range.'}</p>`;
             return;
         }
 
-        if (entries.length > MAX_SPENDING_ROWS + 1) {
+        if (!byMonth && entries.length > MAX_SPENDING_ROWS + 1) {
             const rest = entries.slice(MAX_SPENDING_ROWS);
             entries = entries.slice(0, MAX_SPENDING_ROWS);
             entries.push([`Other (${rest.length})`, rest.reduce((s, e) => s + e[1], 0)]);
         }
 
         const max = Math.max(...entries.map(e => e[1]));
+        const kind = dim === 'group' ? 'group' : 'dim';
         const rowsHtml = entries.map(([name, amt]) => {
             const pct = total ? (amt / total) * 100 : 0;
-            const tip = `${name}\n₱${this.formatMoney(amt)} · ${pct.toFixed(1)}% of spending`;
+            const label = byMonth ? this.monthLabel(name, true) : name;
+            const tip = `${label}\n₱${this.formatMoney(amt)} · ${pct.toFixed(1)}% of spending`;
+            const val = kind === 'dim' ? `${dim}|${name}` : name;
             return `
-            <div class="viz-row" tabindex="0" ${/^Other \(\d+\)$/.test(name) ? '' : `data-drill="group" data-val="${esc(name)}" role="button" style="cursor:pointer"`} data-tip="${esc(tip)}" aria-label="${esc(tip.replace('\n', ', '))}">
-                <div class="viz-row-head"><span class="viz-label">${esc(name)}</span><span class="viz-value">₱${this.formatMoney(amt)} · ${pct.toFixed(0)}%</span></div>
+            <div class="viz-row" tabindex="0" ${/^Other \(\d+\)$/.test(name) ? '' : `data-drill="${kind}" data-val="${esc(val)}" role="button" style="cursor:pointer"`} data-tip="${esc(tip)}" aria-label="${esc(tip.replace('\n', ', '))}">
+                <div class="viz-row-head"><span class="viz-label">${esc(label)}</span><span class="viz-value">₱${this.formatMoney(amt)} · ${pct.toFixed(0)}%</span></div>
                 <div class="viz-bar" style="width:${Math.max((amt / max) * 100, 0.5)}%"></div>
             </div>`;
         }).join('');
 
         body.innerHTML = `
-            <div class="flex items-baseline justify-between mb-2">
-                <p class="text-xs viz-muted">Spending by group · ${esc(this.rangeLabel())}</p>
-                <p class="text-sm font-bold">₱${this.formatMoney(total)}</p>
+            <div class="flex items-baseline justify-between gap-3 mb-2">
+                <p class="text-xs viz-muted">Spending by ${esc(dimLabel(dim).toLowerCase())} · ${esc(this.rangeLabel())}${this.insightFilterCount() ? ' · filtered' : ''}</p>
+                <p class="text-sm font-bold whitespace-nowrap">₱${this.formatMoney(total)}</p>
             </div>
             <div>${rowsHtml}</div>`;
     },
@@ -219,7 +231,7 @@ export const FinanceCharts = {
         const data = months.map(key => ({ key, income: 0, expense: 0 }));
         const index = Object.fromEntries(data.map((d, i) => [d.key, i]));
 
-        this.insightsAllRows.forEach(r => {
+        (this.insightsFilteredAll || this.insightsAllRows).forEach(r => {
             const i = index[String(r.date).slice(0, 7)];
             if (i === undefined) return;
             if (r.type === 'Income') data[i].income += r.amount;

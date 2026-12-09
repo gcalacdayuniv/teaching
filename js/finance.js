@@ -11,6 +11,7 @@ import { FinanceDrill } from './finance-drill.js';
 import { FinanceNotCounted } from './finance-notcounted.js';
 import { FinanceExport } from './finance-export.js';
 import { FinanceCharts } from './finance-charts.js';
+import { FinanceInsightFilters } from './finance-insight-filters.js';
 import { FinanceBudgets } from './finance-budgets.js';
 import { FinanceViews } from './finance-views.js';
 import { FinanceHistory } from './finance-history.js';
@@ -45,6 +46,7 @@ export const FinanceManager = {
     ...FinanceNotCounted,
     ...FinanceExport,
     ...FinanceCharts,
+    ...FinanceInsightFilters,
     ...FinanceBudgets,
     ...FinanceViews,
     ...FinanceHistory,
