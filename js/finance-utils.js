@@ -64,6 +64,7 @@ export const FinanceUtils = {
             if (excluded && !includeExcluded) return;
             rows.push({
                 excluded, regularity: t.Regularity || '', necessity: t.Necessity || '',
+                rawId: (!t.isExternal && (t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id)) || null,
                 date: this.getGMT8Date(t.Date),
                 type: t.Type === 'Income' ? 'Income' : 'Expense',
                 group: t.Main_Group || projName.get(t.Project_ID) || 'Uncategorized',

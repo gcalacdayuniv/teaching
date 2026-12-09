@@ -354,6 +354,7 @@ export const FinanceManager = {
         this.updateSearchSummary();
         this.syncCollapse();
         this.renderInsights();
+        this.refreshDrillIfOpen?.();
     }
 };
 

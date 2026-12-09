@@ -55,7 +55,9 @@ export const FinanceForm = {
         this.currentProjectId = null;
         this.currentProjectName = null;
         this.currentPrefillGroup = null;
-        document.getElementById('financeRecordModal').classList.add('hidden');
+        const rm = document.getElementById('financeRecordModal');
+        rm.classList.add('hidden');
+        rm.style.zIndex = ''; // back to its normal layer after being raised over the Charts list
     },
 
     editRecord(id) {

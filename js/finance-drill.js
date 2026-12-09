@@ -46,10 +46,20 @@ export const FinanceDrill = {
             </div>`);
         document.getElementById('finDrillClose').addEventListener('click', () => this.closeDrill());
         document.getElementById('financeDrillModal').addEventListener('click', (e) => { if (e.target.id === 'financeDrillModal') this.closeDrill(); });
+        // Tapping a record opens it in the edit form, on top of the list
+        const list = document.getElementById('finDrillList');
+        const edit = (li) => {
+            if (!li?.dataset.rid) return;
+            this.editRecord(li.dataset.rid);
+            document.getElementById('financeRecordModal').style.zIndex = '150';
+        };
+        list.addEventListener('click', (e) => edit(e.target.closest('li[data-rid]')));
+        list.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const li = e.target.closest('li[data-rid]'); if (li) { e.preventDefault(); edit(li); } } });
     },
 
     openDrill(kind, val) {
         this.initDrill();
+        this._drillState = { kind, val };
         const rows = this.drillRows(kind, val);
         const total = rows.reduce((a, r) => a + r.amount, 0);
         const isInc = rows.length ? rows[0].type === 'Income' : (kind === 'increg' || kind === 'ri' || kind === 'nri');
@@ -59,7 +69,7 @@ export const FinanceDrill = {
         document.getElementById('finDrillList').innerHTML = rows.length ? rows.map(r => {
             const path = [r.group, ...(r.sub || []).filter(Boolean)].join(' › ');
             const tags = (r.regularity ? chip(r.regularity, 'bg-slate-100 text-slate-600') : '') + (r.necessity ? chip(r.necessity, 'bg-blue-50 text-blue-700') : '');
-            return `<li class="flex items-start gap-3 py-2.5">
+            return `<li ${r.rawId ? `data-rid="${esc(r.rawId)}" role="button" tabindex="0" aria-label="Edit ${esc(r.description || r.group)}"` : ''} class="flex items-start gap-3 py-2.5 ${r.rawId ? 'cursor-pointer active:bg-slate-50' : ''}">
                 <span class="w-12 shrink-0 text-[11px] text-slate-400 pt-0.5">${esc(String(r.date || '').slice(5))}<span class="block">${esc(String(r.date || '').slice(0, 4))}</span></span>
                 <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-700 break-words">${esc(r.description || r.group)}</span><span class="block text-[11px] text-slate-400 break-words">${esc(path)}${r.project ? ' · ' + esc(r.project) : ''}</span>${tags ? `<span class="flex gap-1 mt-1">${tags}</span>` : ''}</span>
                 <span class="text-sm font-bold whitespace-nowrap ${r.type === 'Income' ? 'text-green-600' : 'text-red-600'}">${r.type === 'Income' ? '+' : '-'}₱${this.formatMoney(r.amount)}</span>
@@ -69,5 +79,14 @@ export const FinanceDrill = {
         document.getElementById('finDrillList').scrollTop = 0;
     },
 
-    closeDrill() { document.getElementById('financeDrillModal')?.classList.add('hidden'); }
+    // After a save the list is rebuilt from fresh data, keeping the scroll place
+    refreshDrillIfOpen() {
+        const m = document.getElementById('financeDrillModal');
+        if (!m || m.classList.contains('hidden') || !this._drillState) return;
+        const top = document.getElementById('finDrillList').scrollTop;
+        this.openDrill(this._drillState.kind, this._drillState.val);
+        document.getElementById('finDrillList').scrollTop = top;
+    },
+
+    closeDrill() { this._drillState = null; document.getElementById('financeDrillModal')?.classList.add('hidden'); }
 };
