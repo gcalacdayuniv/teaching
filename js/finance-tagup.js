@@ -32,8 +32,9 @@ export const FinanceTagUp = {
 
     initTagUp() {
         if (document.getElementById('financeTagUpModal')) return;
-        document.getElementById('main-view').insertAdjacentHTML('beforeend', `
-            <div id="financeTagUpModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
+        // On the page itself (not the main view) so it also opens above the full-screen Charts window, where its button lives
+        document.body.insertAdjacentHTML('beforeend', `
+            <div id="financeTagUpModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
                 <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
                     <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center shrink-0">
                         <h2 class="text-slate-800 font-bold text-base"><i class="fas fa-tags mr-2 text-violet-500"></i>Tag cleanup</h2>
@@ -62,6 +63,7 @@ export const FinanceTagUp = {
     closeTagUp() {
         document.getElementById('financeTagUpModal')?.classList.add('hidden');
         this.applyFilter?.();
+        this.renderInsights?.(); // charts behind it show the new tags
     },
 
     groupState(g) {
