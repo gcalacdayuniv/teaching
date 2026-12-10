@@ -50,8 +50,8 @@ export const FinanceDrill = {
         const list = document.getElementById('finDrillList');
         const edit = (li) => {
             if (!li?.dataset.rid) return;
+            document.getElementById('financeRecordModal').style.zIndex = '150'; // above Charts (120) and this list (130)
             this.editRecord(li.dataset.rid);
-            document.getElementById('financeRecordModal').style.zIndex = '150';
         };
         list.addEventListener('click', (e) => edit(e.target.closest('li[data-rid]')));
         list.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const li = e.target.closest('li[data-rid]'); if (li) { e.preventDefault(); edit(li); } } });

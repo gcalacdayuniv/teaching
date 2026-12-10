@@ -131,7 +131,12 @@ export const FinanceUI = {
         <datalist id="dl_SubGroup5"></datalist>
         `;
 
+        document.querySelectorAll('#financeRecordModal').forEach(n => n.remove());
         mainView.insertAdjacentHTML('beforeend', financeHtml);
+        // iPhone Safari makes #main-view its own layer (-webkit-overflow-scrolling), so a window inside it can never rise
+        // above the Charts and list windows that sit on the page itself. Keep the edit form on the page too.
+        const rm = document.getElementById('financeRecordModal');
+        if (rm) document.body.appendChild(rm);
     },
 
     renderCards(transactions, teachingHours, projects) {
