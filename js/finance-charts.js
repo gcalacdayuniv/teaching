@@ -175,7 +175,7 @@ export const FinanceCharts = {
         const byMonth = dim === 'month';
         let entries = Object.entries(totals).sort(byMonth ? (a, b) => a[0].localeCompare(b[0]) : (a, b) => b[1] - a[1]);
         if (!entries.length) {
-            body.innerHTML = `<p class="text-center text-slate-400 text-sm italic py-6">${this.insightFilterCount() ? 'No expenses match these filters in this date range.' : 'No expenses in this date range.'}</p>`;
+            body.innerHTML = `<p class="text-center text-slate-400 text-sm italic py-6">${this.insightFilterCount() ? 'Everything is left out by the current filters.' : 'No expenses in this date range.'}</p>`;
             return;
         }
 
@@ -201,7 +201,7 @@ export const FinanceCharts = {
 
         body.innerHTML = `
             <div class="flex items-baseline justify-between gap-3 mb-2">
-                <p class="text-xs viz-muted">Spending by ${esc(dimLabel(dim).toLowerCase())} · ${esc(this.rangeLabel())}${this.insightFilterCount() ? ' · filtered' : ''}</p>
+                <p class="text-xs viz-muted">Spending by ${esc(dimLabel(dim).toLowerCase())} · ${esc(this.rangeLabel())}${this.insightFilterCount() ? ` · ${this.insightFilterCount()} left out` : ''}</p>
                 <p class="text-sm font-bold whitespace-nowrap">₱${this.formatMoney(total)}</p>
             </div>
             <div>${rowsHtml}</div>`;
