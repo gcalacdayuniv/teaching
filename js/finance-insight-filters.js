@@ -63,10 +63,15 @@ export const FinanceInsightFilters = {
                 this.renderInsights();
             }
         });
+        // Tapping the figures folds the panel away so it never sits over them
+        document.getElementById('finInsightsBody')?.addEventListener('click', () => {
+            if (this.insightsFilterOpen) { this.insightsFilterOpen = false; this.renderInsightTools(); }
+        });
         box.addEventListener('click', (e) => {
             const b = e.target.closest('[data-fact]');
             if (!b) return;
             if (b.dataset.fact === 'toggle') { this.insightsFilterOpen = !this.insightsFilterOpen; this.renderInsights(); }
+            else if (b.dataset.fact === 'done') { this.insightsFilterOpen = false; this.renderInsightTools(); }
             else if (b.dataset.fact === 'clear') { Object.values(this.insightsFilters).forEach(s => s.clear()); this.renderInsights(); }
             else if (b.dataset.fact === 'remove') { this.insightsFilters[b.dataset.fdim]?.delete(b.dataset.fval); this.renderInsights(); }
         });
@@ -92,8 +97,11 @@ export const FinanceInsightFilters = {
 
         const dims = FILTER_DIMS.filter(d => !d.tabs || d.tabs.includes(tab));
         const panel = open ? `
-            <div data-fpanel class="mt-2 max-h-[38vh] overflow-y-auto custom-scrollbar rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 space-y-3">
-                <p class="text-[11px] font-semibold text-slate-500">Tick what to <span class="text-rose-600">leave out</span> of the figures.</p>
+            <div data-fpanel class="mt-2 max-h-[32vh] overflow-y-auto custom-scrollbar rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 pt-0 space-y-3">
+                <div class="sticky top-0 z-10 -mx-2.5 px-2.5 py-2 bg-slate-50 flex items-center justify-between gap-2 border-b border-slate-200">
+                    <p class="text-[11px] font-semibold text-slate-500">Tick what to <span class="text-rose-600">leave out</span></p>
+                    <button type="button" data-fact="done" class="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">Done</button>
+                </div>
                 ${dims.map(d => {
                     const opts = this.insightOptions(d.key);
                     if (!opts.length) return '';
@@ -107,8 +115,8 @@ export const FinanceInsightFilters = {
             </div>` : '';
 
         const chips = n ? `
-            <div class="mt-2 flex flex-wrap gap-1.5">${Object.entries(this.insightsFilters).flatMap(([dim, set]) => [...set].map(v => `
-                <button type="button" data-fact="remove" data-fdim="${dim}" data-fval="${esc(v)}" class="inline-flex items-center gap-1 pl-2.5 pr-2 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold" aria-label="Stop leaving out ${esc(v)}"><i class="fas fa-eye-slash text-[9px]"></i>${esc(v)}<i class="fas fa-times text-[9px]"></i></button>`)).join('')}</div>` : '';
+            <div class="mt-2 flex flex-nowrap gap-1.5 overflow-x-auto pb-1" style="scrollbar-width:none" data-fchips>${Object.entries(this.insightsFilters).flatMap(([dim, set]) => [...set].map(v => `
+                <button type="button" data-fact="remove" data-fdim="${dim}" data-fval="${esc(v)}" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 pl-2.5 pr-2 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold" aria-label="Stop leaving out ${esc(v)}"><i class="fas fa-eye-slash text-[9px]"></i>${esc(v)}<i class="fas fa-times text-[9px]"></i></button>`)).join('')}</div>` : '';
 
         box.innerHTML = `
             <div class="flex items-center gap-2">
