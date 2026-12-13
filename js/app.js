@@ -6,6 +6,7 @@ import { LoggerManager } from './hours-logger.js';
 import { RecordsManager } from './records-viewer.js';
 import { ProfileManager } from './profile.js';
 import { FinanceManager } from './finance.js';
+import { LottoManager } from './lotto.js';
 import { PWA } from './pwa.js';
 import { Updater } from './updater.js';
 import { PushManagerUI } from './push.js';
@@ -19,6 +20,7 @@ function initApp() {
     try {
         injectComponents();
         FinanceManager.injectComponent();
+        LottoManager.injectComponent();
         
         setupUI();
 
@@ -61,7 +63,7 @@ function setupUI() {
     };
 
     // Header title follows the page. Profile is a normal page (#/profile) inside the main view, like Records, Finances and Resources.
-    const TITLES = { '#/records': 'My Records', '#/log': 'My Records', '#/finance': 'My Finances', '#/resources': 'My Resources', '#/profile': 'My Profile' };
+    const TITLES = { '#/records': 'My Records', '#/log': 'My Records', '#/finance': 'My Finances', '#/resources': 'My Resources', '#/lotto': 'My Lotto', '#/profile': 'My Profile' };
     window.syncHeader = function() {
         const t = document.getElementById('appTitle');
         const onProfile = window.location.hash === '#/profile';

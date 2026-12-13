@@ -25,6 +25,7 @@ export const AppRouter = {
             '#/records': 'viewPanel',
             '#/finance': 'financePanel',
             '#/resources': 'resourcePanel',
+            '#/lotto': 'lottoPanel',
             '#/profile': 'accountMenu'
         };
 
@@ -33,7 +34,7 @@ export const AppRouter = {
         
         if (targetElement) {
             targetElement.classList.remove('hidden');
-            if (targetId === 'viewPanel' || targetId === 'welcomePanel' || targetId === 'financePanel') {
+            if (targetId === 'viewPanel' || targetId === 'welcomePanel' || targetId === 'financePanel' || targetId === 'lottoPanel') {
                 targetElement.classList.add('flex');
             }
         }
@@ -42,6 +43,10 @@ export const AppRouter = {
             initResources(); 
         }
         
+        if (targetId === 'lottoPanel' && window.LottoManager) {
+            window.LottoManager.refresh();
+        }
+
         if (targetId === 'financePanel' && window.FinanceManager) {
             window.FinanceManager.refreshLedger();
         }

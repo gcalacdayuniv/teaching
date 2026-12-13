@@ -1,3 +1,4 @@
+import { LOTTO_ACTIONS, handleLotto, lottoCron } from './lotto.js';
 const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1007,6 +1008,11 @@ export default {
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
+        // ---------- Lotto (results + bets) ----------
+        if (LOTTO_ACTIONS.has(body.action)) {
+          return new Response(JSON.stringify(await handleLotto(env, body, userId)), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
         // ---------- Balance sheet (loans owed, credit given) ----------
         const balErr = (message) => new Response(JSON.stringify({ status: "error", message }), { headers: { "content-type": "application/json", ...corsHeaders } });
         const balOk = (o = {}) => new Response(JSON.stringify({ status: "success", ...o }), { headers: { "content-type": "application/json", ...corsHeaders } });
@@ -1134,5 +1140,6 @@ export default {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sendScheduledPushes(env).catch((e) => console.error('scheduled push failed', e)));
+    ctx.waitUntil(lottoCron(env).catch((e) => console.error('lotto fetch failed', e)));
   },
 };
