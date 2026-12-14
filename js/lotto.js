@@ -53,7 +53,8 @@ export const LottoManager = {
             <form id="lottoBetForm" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3 max-h-[92dvh] overflow-y-auto" novalidate>
                 <div class="flex justify-between items-center"><h3 id="lottoBetTitle" class="font-bold text-lg text-slate-800">Add bet</h3><button type="button" data-close class="text-slate-400 text-xl px-2" aria-label="Close">&times;</button></div>
                 <label class="block text-xs font-semibold text-slate-500">Game<select name="game" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 bg-white"></select></label>
-                <label class="block text-xs font-semibold text-slate-500">Draw date<select name="date" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 bg-white"></select></label>
+                <label class="block text-xs font-semibold text-slate-500">Draw date<input type="date" name="date" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 bg-white"></label>
+                <p id="lottoDrawDays" class="text-[11px] text-slate-400 -mt-2"></p>
                 <div><p class="text-xs font-semibold text-slate-500 mb-1">Your numbers (one line = 6 numbers)</p><div id="lottoBetInputs" class="space-y-2"></div>
                     <button type="button" id="lottoAddLine" class="mt-2 text-xs font-semibold text-red-700"><i class="fas fa-plus mr-1"></i>Add another line</button></div>
                 <label class="block text-xs font-semibold text-slate-500">Note (optional)<input name="note" maxlength="80" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800"></label>
@@ -76,7 +77,7 @@ export const LottoManager = {
         const $ = (id) => document.getElementById(id);
         const gameSel = $('lottoBetForm').elements.game;
         gameSel.innerHTML = ORDER.map((k) => `<option value="${k}">${GAMES[k].name}</option>`).join('');
-        gameSel.addEventListener('change', () => this.fillBetDates());
+        gameSel.addEventListener('change', () => { const f = $('lottoBetForm'); const cur = f.elements.date.value; if (cur && GAMES[f.elements.game.value].days.includes(wd(cur))) this.drawDaysHint(); else this.fillBetDates(); });
         $('lottoAddBtn').onclick = () => this.openBet();
         $('lottoFetchBtn').onclick = () => this.fetchNow();
         $('lottoAddLine').onclick = () => { this.addLine(); const r = document.querySelectorAll('#lottoBetInputs .lotto-line'); r[r.length - 1].querySelector('[data-n]').focus(); };
@@ -257,10 +258,15 @@ export const LottoManager = {
     close(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); },
     fillBetDates(sel) {
         const f = document.getElementById('lottoBetForm'), g = GAMES[f.elements.game.value];
-        const opts = []; let d = addDays(this.today, -6);
-        for (let i = 0; i < 21; i++, d = addDays(d, 1)) if (g.days.includes(wd(d))) opts.push(d);
-        const want = sel || opts.find((x) => x >= this.today) || opts[opts.length - 1];
-        f.elements.date.innerHTML = opts.map((x) => `<option value="${x}" ${x === want ? 'selected' : ''}>${fmtDate(x)}${x === this.today ? ' (today)' : ''}</option>`).join('');
+        let want = sel;
+        if (!want) { want = this.today; for (let i = 0; i < 8 && !g.days.includes(wd(want)); i++) want = addDays(want, 1); }
+        f.elements.date.value = want;
+        this.drawDaysHint();
+    },
+    drawDaysHint() {
+        const f = document.getElementById('lottoBetForm'), g = GAMES[f.elements.game.value], el = document.getElementById('lottoDrawDays');
+        const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        el.textContent = `${g.short} draws on ${g.days.map((d) => names[d]).join(', ')}`;
     },
     openBet(id) {
         const f = document.getElementById('lottoBetForm'), bet = id ? this.bets.find((b) => b.Bet_ID === id) : null;
@@ -283,7 +289,9 @@ export const LottoManager = {
         const f = document.getElementById('lottoBetForm'), err = document.getElementById('lottoBetErr');
         const game = f.elements.game.value, lines = this.readLines();
         const bad = lines.map((l, i) => { const m = this.check(l, GAMES[game].max); return m ? (lines.length > 1 ? `Line ${i + 1}: ${m}` : m) : null; }).find(Boolean);
-        if (bad) { err.textContent = bad; err.classList.remove('hidden'); return; }
+        const dv = f.elements.date.value;
+        const dateBad = !/^\d{4}-\d{2}-\d{2}$/.test(dv) ? 'Pick the draw date.' : (!GAMES[game].days.includes(wd(dv)) ? `${GAMES[game].short} has no draw on that day. ${document.getElementById('lottoDrawDays').textContent}.` : null);
+        if (bad || dateBad) { err.textContent = bad || dateBad; err.classList.remove('hidden'); return; }
         const bet = { id: this.editId || undefined, clientId: this.editId ? undefined : (crypto.randomUUID ? crypto.randomUUID() : undefined), game, drawDate: f.elements.date.value, lines, note: f.elements.note.value.trim() };
         try {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'save_lotto_bet', bet });
