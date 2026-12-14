@@ -26,24 +26,18 @@ export const LottoManager = {
         if (!main || document.getElementById('lottoPanel')) return;
         main.insertAdjacentHTML('beforeend', `
         <div id="lottoPanel" class="app-view hidden flex-col w-full max-w-4xl mx-auto space-y-3 pb-2">
-            <div class="rounded-3xl bg-gradient-to-br from-rose-700 via-red-700 to-amber-600 text-white px-5 py-4 shadow-md">
-                <p class="text-xs font-medium uppercase tracking-wider text-rose-100">Philippine Lotto</p>
-                <p id="lottoSummary" class="text-lg font-bold mt-1">Loading…</p>
-                <p id="lottoNext" class="text-xs text-rose-100 mt-1"></p>
-                <div class="flex gap-2 mt-3">
-                    <button type="button" id="lottoAddBtn" class="flex-1 bg-white text-red-700 font-bold text-sm rounded-xl py-2.5 active:scale-95 transition"><i class="fas fa-plus mr-1"></i>Add bet</button>
-                    <button type="button" id="lottoFetchBtn" class="flex-1 bg-white/20 text-white font-bold text-sm rounded-xl py-2.5 active:scale-95 transition"><i class="fas fa-rotate mr-1"></i>Fetch results</button>
-                </div>
-                <div class="grid grid-cols-2 gap-2 mt-2">
-                    <label class="text-[11px] text-rose-100">From<input type="date" id="lottoFrom" class="mt-0.5 w-full rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
-                    <label class="text-[11px] text-rose-100">To<input type="date" id="lottoTo" class="mt-0.5 w-full rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
-                </div>
-                <p class="text-[11px] text-rose-100 mt-1">Dates also filter the draw list. Fetch saves only draws not yet recorded.</p>
-            </div>
             <p id="lottoMsg" class="hidden text-xs rounded-xl px-3 py-2 bg-amber-50 text-amber-800 border border-amber-200"></p>
             <div class="flex bg-slate-100 rounded-xl p-1 text-sm font-semibold" role="tablist">
                 <button type="button" data-lt="bets" class="lotto-tab flex-1 rounded-lg py-2">My bets</button>
                 <button type="button" data-lt="draws" class="lotto-tab flex-1 rounded-lg py-2">Draw results</button>
+            </div>
+            <div id="lottoTools" class="hidden bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="text-[11px] font-semibold text-slate-500">From<input type="date" id="lottoFrom" class="mt-0.5 w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
+                    <label class="text-[11px] font-semibold text-slate-500">To<input type="date" id="lottoTo" class="mt-0.5 w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
+                </div>
+                <button type="button" id="lottoFetchBtn" class="w-full bg-red-700 text-white font-bold text-sm rounded-xl py-2.5 active:scale-95 transition"><i class="fas fa-rotate mr-1"></i>Fetch results</button>
+                <p class="text-[11px] text-slate-400">The dates also filter the list below. Fetch saves only draws not yet recorded.</p>
             </div>
             <div id="lottoList" class="space-y-2"></div>
         </div>`);
@@ -79,7 +73,6 @@ export const LottoManager = {
         const gameSel = $('lottoBetForm').elements.game;
         gameSel.innerHTML = ORDER.map((k) => `<option value="${k}">${GAMES[k].name}</option>`).join('');
         gameSel.addEventListener('change', () => { const f = $('lottoBetForm'); const cur = f.elements.date.value; if (cur && GAMES[f.elements.game.value].days.includes(wd(cur))) this.drawDaysHint(); else this.fillBetDates(); });
-        $('lottoAddBtn').onclick = () => this.openBet();
         $('lottoFetchBtn').onclick = () => this.fetchNow();
         $('lottoScanInput').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) this.scanTicket(f); });
         $('lottoAddLine').onclick = () => { this.addLine(); const r = document.querySelectorAll('#lottoBetInputs .lotto-line'); r[r.length - 1].querySelector('[data-n]').focus(); };
@@ -110,6 +103,26 @@ export const LottoManager = {
                 if (this.missingDraws().length && !this._autoTried) { this._autoTried = true; this.fetchNow(true); }
             } else this.say(res?.message || 'Could not load Lotto.');
         } catch { this.say('You are offline. Showing what was loaded last.'); }
+    },
+    async claimBet(id, claimed) {
+        try { const r = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'claim_lotto_bet', id, claimed }); if (r?.status !== 'success') { this.say(r?.message || 'Could not update.'); return; } }
+        catch { this.say('You are offline.'); return; }
+        const b = this.bets.find((x) => x.Bet_ID === id); if (b) b.Claimed_At = claimed ? new Date().toISOString() : null;
+        this.render();
+    },
+    // Loaded in the background at start-up so winning tickets reach the bell before the Lotto tab is opened
+    refreshQuiet() {
+        if (Date.now() - (this._qt || 0) < 60000) return;
+        this._qt = Date.now();
+        API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_lotto' }).then((res) => {
+            if (res?.status === 'success') { this.bets = res.bets || []; this.results = res.results || []; this.today = res.today || manilaToday(); this.render(); }
+        }).catch(() => {});
+    },
+    bellHtml() {
+        const w = this.winAlerts();
+        if (!w.length) return '';
+        const rows = w.map(({ bet, ev }) => `<li class="py-2.5 flex items-center gap-3"><span class="w-9 h-9 shrink-0 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fas fa-ticket"></i></span><button type="button" data-open-lotto class="flex-1 min-w-0 text-left"><span class="block text-sm font-semibold text-slate-800 truncate">${esc((GAMES[bet.Game] || { name: bet.Game }).name)}</span><span class="block text-[11px] text-slate-500">${fmtShort(bet.Draw_Date)} · ${ev.k === 6 ? 'JACKPOT!' : ev.k + ' of 6 matched'}</span></button><button type="button" data-lotto-claim="${esc(bet.Bet_ID)}" class="shrink-0 text-[11px] font-bold text-emerald-700 border border-emerald-200 rounded-lg px-2 py-1">Mark claimed</button></li>`).join('');
+        return `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">Lotto wins to claim · ${w.length}</p><ul class="divide-y divide-slate-100">${rows}</ul>`;
     },
     resultFor(game, date) { return this.results.find((r) => r.Game === game && r.Draw_Date === date); },
     // Past draws that have a bet but no result yet
@@ -171,12 +184,14 @@ export const LottoManager = {
             const on = b.dataset.lt === this.tab;
             b.className = `lotto-tab flex-1 rounded-lg py-2 ${on ? 'bg-white text-red-700 shadow-sm' : 'text-slate-500'}`;
         });
+        document.getElementById('lottoTools')?.classList.toggle('hidden', this.tab !== 'draws');
         const evs = this.bets.map((b) => [b, this.evaluate(b)]);
-        const wins = evs.filter(([, e]) => e.state === 'won');
-        const upcoming = evs.filter(([, e]) => e.state === 'upcoming').length;
-        document.getElementById('lottoSummary').textContent = wins.length ? `🎉 ${wins.length} winning bet${wins.length > 1 ? 's' : ''}!` : `${this.bets.length} bet${this.bets.length === 1 ? '' : 's'}`;
-        document.getElementById('lottoNext').textContent = this.nextDrawsText() + (upcoming ? ` · ${upcoming} waiting for the draw` : '');
         list.innerHTML = this.tab === 'bets' ? this.betsHtml(evs) : this.drawsHtml();
+        window.FinanceManager?.renderUpcoming?.();
+    },
+    // Winning tickets not yet marked claimed (shown in the header bell)
+    winAlerts() {
+        return this.bets.map((b) => ({ bet: b, ev: this.evaluate(b) })).filter((x) => x.ev.state === 'won' && !x.bet.Claimed_At);
     },
     nextDrawsText() {
         const out = [];
@@ -185,19 +200,21 @@ export const LottoManager = {
         return `Next draw ${first === this.today ? 'today 9 PM' : fmtDate(first)}: ${out.filter((o) => o[0] === first).map((o) => o[1]).join(', ')}`;
     },
     betsHtml(evs) {
-        if (!evs.length) return '<p class="text-center text-sm text-slate-400 py-10">No bets yet. Tap “Add bet” to record your numbers.</p>';
-        return evs.map(([b, e]) => {
+        const addBtn = `<button type="button" data-act="add" class="w-full bg-red-700 text-white font-bold text-sm rounded-xl py-3 active:scale-95 transition"><i class="fas fa-plus mr-1"></i>Add bet</button><p class="text-[11px] text-slate-400 text-center">${esc(this.nextDrawsText())}</p>`;
+        if (!evs.length) return addBtn + '<p class="text-center text-sm text-slate-400 py-8">No bets yet. Record your numbers or scan your ticket.</p>';
+        return addBtn + evs.map(([b, e]) => {
             const g = GAMES[b.Game] || { name: b.Game };
             const win = e.result ? new Set(nums(e.result.Numbers)) : null;
             const balls = e.lines.map((l, li) => `<div class="flex flex-wrap items-center gap-1.5">${e.lines.length > 1 ? `<span class="w-12 text-[10px] font-semibold text-slate-400">Line ${li + 1}${win ? ' · ' + e.per[li].length : ''}</span>` : ''}${l.map((n) => this.ball(n, win ? (win.has(n) ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400') : 'bg-rose-100 text-rose-700')).join('')}</div>`).join('');
-            const badge = { upcoming: ['Upcoming', 'bg-blue-50 text-blue-700'], waiting: ['Result pending', 'bg-amber-50 text-amber-700'], won: ['WON', 'bg-emerald-100 text-emerald-700'], lost: [e.k ? `${e.k} matched` : 'No match', 'bg-slate-100 text-slate-500'] }[e.state];
+            const badge = { upcoming: ['Upcoming', 'bg-blue-50 text-blue-700'], waiting: ['Result pending', 'bg-amber-50 text-amber-700'], won: b.Claimed_At ? ['CLAIMED', 'bg-slate-100 text-slate-500'] : ['WON', 'bg-emerald-100 text-emerald-700'], lost: [e.k ? `${e.k} matched` : 'No match', 'bg-slate-100 text-slate-500'] }[e.state];
             return `<div class="bg-white border ${e.state === 'won' ? 'border-emerald-300' : 'border-slate-200'} rounded-2xl p-3 shadow-sm">
                 <div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-800 truncate">${esc(g.name)}</p><p class="text-[11px] text-slate-500">${fmtDate(b.Draw_Date)}${e.lines.length > 1 ? ' · ' + e.lines.length + ' lines' : ''}${b.Note ? ' · ' + esc(b.Note) : ''}</p></div><span class="shrink-0 text-[11px] font-bold rounded-full px-2 py-1 ${badge[1]}">${badge[0]}</span></div>
                 <div class="space-y-1.5 mt-2">${balls}</div>
                 ${e.state === 'won' ? `<p class="text-xs font-semibold text-emerald-700 mt-2">${esc(this.tierLabel(e))}</p>` : ''}
                 <div class="flex gap-3 mt-2 text-[11px] font-semibold">
                     ${e.state === 'waiting' ? `<button type="button" data-act="enter" data-game="${esc(b.Game)}" data-date="${esc(b.Draw_Date)}" class="text-red-700">Enter result</button>` : ''}
-                    ${e.state === 'upcoming' ? `<button type="button" data-act="edit" data-id="${esc(b.Bet_ID)}" class="text-blue-700">Edit</button>` : ''}
+                    ${e.state === 'won' ? `<button type="button" data-act="claim" data-id="${esc(b.Bet_ID)}" data-claimed="${b.Claimed_At ? '0' : '1'}" class="${b.Claimed_At ? 'text-slate-500' : 'text-emerald-700'}">${b.Claimed_At ? 'Undo claimed' : 'Mark as claimed'}</button>` : ''}
+                    <button type="button" data-act="edit" data-id="${esc(b.Bet_ID)}" class="text-blue-700">Edit</button>
                     <button type="button" data-act="del" data-id="${esc(b.Bet_ID)}" class="text-slate-400">Delete</button>
                 </div></div>`;
         }).join('');
@@ -228,6 +245,8 @@ export const LottoManager = {
         if (gf) { this.gameFilter = gf.dataset.gameFilter; this.render(); return; }
         const b = e.target.closest('[data-act]'); if (!b) return;
         if (b.dataset.act === 'enter') this.openResult(b.dataset.game, b.dataset.date);
+        if (b.dataset.act === 'add') this.openBet();
+        if (b.dataset.act === 'claim') this.claimBet(b.dataset.id, b.dataset.claimed === '1');
         if (b.dataset.act === 'edit') this.openBet(b.dataset.id);
         if (b.dataset.act === 'del') this.delBet(b.dataset.id);
     },

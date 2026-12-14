@@ -45,6 +45,9 @@ export const FinanceUpcoming = {
         document.addEventListener('click', (e) => { if (!panel.classList.contains('hidden') && !e.target.closest('#finBellPanel, #finBellBtn')) this.toggleBell(false); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.toggleBell(false); });
         panel.addEventListener('click', (e) => {
+            const lc = e.target.closest('[data-lotto-claim]');
+            if (lc) { window.LottoManager?.claimBet(lc.dataset.lottoClaim, true); return; }
+            if (e.target.closest('[data-open-lotto]')) { this.toggleBell(false); location.hash = '#/lotto'; return; }
             if (e.target.closest('[data-open-balance]')) { this.toggleBell(false); return this.openBalance(); }
             const p = e.target.closest('button[data-post-now]');
             if (p) return this.postRecurringNow(p.dataset.postNow, p);
@@ -106,6 +109,7 @@ export const FinanceUpcoming = {
             this.recurringRules = this.upcomingRules;
         } catch (e) { return; }
         this.renderUpcoming();
+        window.LottoManager?.refreshQuiet?.();
     },
 
     // Occurrences up to WINDOW_DAYS ahead for every active rule. The pending one (the rule's next
@@ -161,7 +165,8 @@ export const FinanceUpcoming = {
 
         const badge = document.getElementById('finBellBadge');
         if (badge) {
-            const n = due.length + balOverdue;
+            const lw = window.LottoManager?.winAlerts?.().length || 0;
+            const n = due.length + balOverdue + lw;
             badge.textContent = n > 9 ? '9+' : n;
             badge.classList.toggle('hidden', !n);
             badge.classList.toggle('flex', !!n);
@@ -169,7 +174,8 @@ export const FinanceUpcoming = {
 
         const body = document.getElementById('finBellBody');
         if (!body) return;
-        if (!items.length && !bal.length) {
+        const lottoHtml = window.LottoManager?.bellHtml?.() || '';
+        if (!items.length && !bal.length && !lottoHtml) {
             body.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center"><i class="fas fa-circle-check text-green-500 mr-1.5"></i>You're all caught up.</p>`;
             return;
         }
@@ -183,7 +189,7 @@ export const FinanceUpcoming = {
                 <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(i.Party)}</span><span class="block text-[11px] text-slate-400">${loan ? 'You owe' : 'Owes you'}</span></span>
                 <span class="shrink-0 text-sm font-bold ${loan ? 'text-rose-600' : 'text-emerald-600'}">₱${this.formatMoney(left)}</span></button></li>`;
         }).join('');
-        body.innerHTML = section(`To confirm · ${due.length}`, due)
+        body.innerHTML = lottoHtml + section(`To confirm · ${due.length}`, due)
             + (bal.length ? `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">Loans &amp; credit · ${bal.length}</p><ul class="divide-y divide-slate-100">${balRows}</ul>` : '')
             + section(`Coming up · next ${WINDOW_DAYS} days`, soon);
     }

@@ -128,7 +128,14 @@ export function ensureLottoSchema(env) {
         Bet_ID TEXT PRIMARY KEY, User_ID TEXT NOT NULL, Game TEXT NOT NULL, Draw_Date TEXT NOT NULL, Numbers TEXT NOT NULL,
         Amount REAL, Note TEXT, Created_At TEXT DEFAULT CURRENT_TIMESTAMP)`),
       env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lotto_bets_user ON Lotto_Bets(User_ID, Draw_Date)')
-    ]).catch((e) => { schemaReady = null; throw e; });
+    ]).then(async () => {
+      // claimed prizes: Claimed_At is set when the person marks a winning ticket as claimed
+      const { results } = await env.DB.prepare('PRAGMA table_info(Lotto_Bets)').all();
+      if (!(results || []).some((c) => c.name === 'Claimed_At')) {
+        try { await env.DB.prepare('ALTER TABLE Lotto_Bets ADD COLUMN Claimed_At TEXT').run(); }
+        catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+      }
+    }).catch((e) => { schemaReady = null; throw e; });
   }
   return schemaReady;
 }
@@ -179,7 +186,7 @@ export async function lottoCron(env) {
 }
 
 // ---------- actions ----------
-export const LOTTO_ACTIONS = new Set(['get_lotto', 'save_lotto_bet', 'delete_lotto_bet', 'save_lotto_result', 'fetch_lotto_results']);
+export const LOTTO_ACTIONS = new Set(['get_lotto', 'save_lotto_bet', 'delete_lotto_bet', 'save_lotto_result', 'claim_lotto_bet', 'fetch_lotto_results']);
 
 export async function handleLotto(env, body, userId, fetcher = fetch) {
   await ensureLottoSchema(env);
@@ -223,6 +230,12 @@ export async function handleLotto(env, body, userId, fetcher = fetch) {
     return { status: 'success', id };
   }
 
+  if (body.action === 'claim_lotto_bet') {
+    if (!body.id) return err('Missing bet.');
+    const r = await env.DB.prepare('UPDATE Lotto_Bets SET Claimed_At = ? WHERE Bet_ID = ? AND User_ID = ?').bind(body.claimed === false ? null : new Date().toISOString(), body.id, userId).run();
+    if (!r.meta?.changes) return err('Bet not found.');
+    return { status: 'success' };
+  }
   if (body.action === 'delete_lotto_bet') {
     await env.DB.prepare('DELETE FROM Lotto_Bets WHERE Bet_ID = ? AND User_ID = ?').bind(body.id, userId).run();
     return { status: 'success' };
