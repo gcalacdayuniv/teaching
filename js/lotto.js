@@ -33,6 +33,11 @@ export const LottoManager = {
                     <button type="button" id="lottoAddBtn" class="flex-1 bg-white text-red-700 font-bold text-sm rounded-xl py-2.5 active:scale-95 transition"><i class="fas fa-plus mr-1"></i>Add bet</button>
                     <button type="button" id="lottoFetchBtn" class="flex-1 bg-white/20 text-white font-bold text-sm rounded-xl py-2.5 active:scale-95 transition"><i class="fas fa-rotate mr-1"></i>Fetch results</button>
                 </div>
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                    <label class="text-[11px] text-rose-100">From<input type="date" id="lottoFrom" class="mt-0.5 w-full rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
+                    <label class="text-[11px] text-rose-100">To<input type="date" id="lottoTo" class="mt-0.5 w-full rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
+                </div>
+                <p class="text-[11px] text-rose-100 mt-1">Fetch saves only draws not yet recorded.</p>
             </div>
             <p id="lottoMsg" class="hidden text-xs rounded-xl px-3 py-2 bg-amber-50 text-amber-800 border border-amber-200"></p>
             <div class="flex bg-slate-100 rounded-xl p-1 text-sm font-semibold" role="tablist">
@@ -85,6 +90,7 @@ export const LottoManager = {
         $('lottoPanel').addEventListener('click', (e) => this.panelClick(e));
         document.querySelectorAll('.lotto-tab').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.lt; this.render(); }));
         this.tab = 'bets';
+        $('lottoFrom').value = addDays(manilaToday(), -2); $('lottoTo').value = manilaToday();
         this.render();
     },
 
@@ -113,12 +119,13 @@ export const LottoManager = {
         const btn = document.getElementById('lottoFetchBtn');
         if (btn && !quiet) btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Fetching…';
         try {
-            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'fetch_lotto_results', days: 4 });
+            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'fetch_lotto_results', ...(quiet ? { days: 3 } : { from: document.getElementById('lottoFrom').value, to: document.getElementById('lottoTo').value }) });
+            if (res?.status === 'error' && !quiet) this.say(res.message);
             if (res?.status === 'success') {
                 const g = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_lotto' });
                 if (g?.status === 'success') { this.bets = g.bets; this.results = g.results; this.today = g.today; }
                 const still = this.missingDraws().length;
-                if (!quiet || res.added) this.say(res.added ? `Got ${res.added} new result${res.added > 1 ? 's' : ''}.` : (res.error ? `Could not reach the results site (${res.error}). You can enter results by hand.` : 'No new results yet. Draws are posted after 9 PM.'), res.added && !still);
+                if (!quiet || res.added) this.say(res.added ? `Got ${res.added} new result${res.added > 1 ? 's' : ''}.` : (res.error ? `Could not get results (${res.error}). You can enter results by hand.` : 'Nothing new. Those draws are already saved, or not posted yet (about 9 PM).'), res.added && !still);
             } else if (!quiet) this.say(res?.message || 'Fetch failed.');
         } catch { if (!quiet) this.say('You are offline.'); }
         this.busy = false;

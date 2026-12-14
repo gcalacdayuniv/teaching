@@ -24,50 +24,45 @@ export function validNumbers(game, nums) {
   return n;
 }
 
-// ---------- reading a results page ----------
+// ---------- reading a results page (lottomatik.com) ----------
+const BASE = 'https://lottomatik.com/lotto-results';
+const CARD = { UL58: 'ultra', GL55: 'grand', SL49: 'super', ML45: 'mega', LOTTO42: 'lotto' };
+
 export function htmlToText(html) {
   return String(html)
     .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<img\b[^>]*\balt\s*=\s*["']([^"']*)["'][^>]*>/gi, ' | $1 | ') // game cards are labelled by their image alt text
     .replace(/<[^>]+>/g, ' | ')
-    .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#8211;|&ndash;/g, '-').replace(/&#x2F;|&#47;/g, '/')
+    .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#8369;|&#x20B1;/gi, '₱')
     .replace(/\s+/g, ' ');
 }
 
-// Walks the page text in order: a date heading sets the date, a game name opens an entry, then its numbers, jackpot and winners.
-// Returns candidate entries; callers decide which dates to trust.
+// Each game card: image label (UL58...), winners count above "WINNERS", a long date, the jackpot in pesos, and six numbers.
+// Cards are cut at the next label, so digit games (6DL, 4DL, 3DL, 2DL) end a card and are ignored.
 export function parseLottoText(text) {
-  const gameAlt = Object.values(LOTTO_GAMES).map((g) => g.re.source).join('|');
-  const dateAlt = `(${MONTHS.join('|')})\\s+(\\d{1,2}),?\\s+(\\d{4})`;
-  const comboAlt = '(\\d{1,2})(?:\\s*-\\s*\\d{1,2}){5}(?![\\d-])';
-  const jackAlt = 'P(?:HP)?\\s*([\\d,]+(?:\\.\\d+)?)|₱\\s*([\\d,]+(?:\\.\\d+)?)';
-  const re = new RegExp(`(?<date>${dateAlt})|(?<game>${gameAlt})|(?<combo>${comboAlt})|(?<pdate>\\d{1,2}\\/\\d{1,2}\\/\\d{4})|(?<jack>${jackAlt})`, 'gi');
+  const label = /(?<![A-Za-z0-9])(UL58|GL55|SL49|ML45|LOTTO42|6DL|4DL|3DL|2DL)(?![A-Za-z0-9])/g;
+  const marks = [...text.matchAll(label)];
+  const dateRe = new RegExp(`(${MONTHS.join('|')})\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'i');
   const out = [];
-  let curDate = null, cur = null, m;
-  while ((m = re.exec(text))) {
-    const g = m.groups;
-    if (g.date) {
-      const mi = MONTHS.findIndex((x) => x.toLowerCase() === m[2].toLowerCase());
-      curDate = `${m[4]}-${String(mi + 1).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
-      cur = null;
-    } else if (g.game) {
-      const key = Object.keys(LOTTO_GAMES).find((k) => LOTTO_GAMES[k].re.test(g.game));
-      cur = key ? { game: key, date: curDate, numbers: null, jackpot: null, winners: null } : null;
-    } else if (g.combo && cur && !cur.numbers) {
-      cur.numbers = g.combo.split(/\s*-\s*/).map(Number);
-      out.push(cur);
-    } else if (g.pdate && cur && cur.numbers && !cur.pcso) {
-      // PCSO table row: game | combination | mm/dd/yyyy | jackpot | winners
-      const [mo, d, y] = g.pdate.split('/').map(Number);
-      cur.date = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cur.pcso = true;
-      const t = /^[\s|]*([\d,]+(?:\.\d+)?)[\s|]+(\d{1,6})(?![\d,.\/-])/.exec(text.slice(re.lastIndex, re.lastIndex + 60));
-      if (t) { cur.jackpot = Number(t[1].replace(/,/g, '')) || null; cur.winners = Number(t[2]); }
-    } else if (g.jack && cur && cur.numbers && cur.jackpot == null) {
-      cur.jackpot = Number(String(m[0]).replace(/[^\d.]/g, '')) || null;
-      const w = /^[\s|]*(\d{1,5})(?![\d\-\/,.])(?=[\s|]|$)/.exec(text.slice(re.lastIndex, re.lastIndex + 24));
-      if (w) cur.winners = Number(w[1]);
-    }
-  }
+  marks.forEach((m, i) => {
+    const game = CARD[m[1]];
+    if (!game) return;
+    let chunk = text.slice(m.index + m[0].length, marks[i + 1] ? marks[i + 1].index : m.index + 400);
+    chunk = chunk.slice(0, 400);
+    let date = null;
+    const dm = dateRe.exec(chunk);
+    if (dm) { date = `${dm[3]}-${String(MONTHS.findIndex((x) => x.toLowerCase() === dm[1].toLowerCase()) + 1).padStart(2, '0')}-${String(dm[2]).padStart(2, '0')}`; chunk = chunk.replace(dm[0], ' | '); }
+    let jackpot = null;
+    const jm = /(?:₱|P(?:HP)?\s)\s*([\d,]+(?:\.\d+)?)/.exec(chunk);
+    if (jm) { jackpot = Number(jm[1].replace(/,/g, '')) || null; chunk = chunk.replace(jm[0], ' | '); }
+    let winners = null;
+    const wm = /(\d{1,5})[\s|]*WINNERS?/i.exec(chunk);
+    if (wm) { winners = Number(wm[1]); chunk = chunk.replace(wm[0], ' | '); }
+    const nm = /(?<![\d,.])(\d{1,2})(?:[\s|,-]+(\d{1,2})){5}(?![\d,.])/.exec(chunk);
+    if (!nm) return;
+    const numbers = nm[0].split(/[^\d]+/).filter(Boolean).map(Number);
+    out.push({ game, date, numbers, jackpot, winners });
+  });
   return out;
 }
 
@@ -89,22 +84,24 @@ export function acceptEntries(entries, { pageDate, from, to }) {
   return res;
 }
 
-const pageUrl = (iso) => {
-  const [y, mo, d] = iso.split('-').map(Number);
-  return `https://www.inquirer.net/lotto-results/${MONTHS[mo - 1]}-${d}-${y}`;
-};
-
-// Official PCSO page: its default view already lists the last few days of every game.
-export async function fetchPcsoPage(fetcher = fetch) {
-  const res = await fetcher('https://www.pcso.gov.ph/searchlottoresult.aspx', { headers: { 'user-agent': 'Mozilla/5.0 (compatible; MyFinancesBot/1.0)', accept: 'text/html' }, cf: { cacheTtl: 120 } });
-  if (!res.ok) throw new Error(`PCSO site answered ${res.status}`);
+export async function fetchPage(url, fetcher = fetch) {
+  const res = await fetcher(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; MyFinancesBot/1.0)', accept: 'text/html' } });
+  if (!res.ok) throw new Error(`Results site answered ${res.status}`);
   return res.text();
 }
 
-export async function fetchResultsPage(iso, fetcher = fetch) {
-  const res = await fetcher(pageUrl(iso), { headers: { 'user-agent': 'Mozilla/5.0 (compatible; MyFinancesBot/1.0)', accept: 'text/html' }, cf: { cacheTtl: 300 } });
-  if (!res.ok) throw new Error(`Results site answered ${res.status}`);
-  return res.text();
+// Pages to read for a date range: the latest page, then one page per day (short ranges) or per month (long ranges).
+export function pagesFor(from, to) {
+  const days = Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
+  const pages = [];
+  if (to >= addDays(manilaTodayIso(), -2)) pages.push({ url: BASE, date: null });
+  if (days <= 14) {
+    for (let d = to; d >= from; d = addDays(d, -1)) if (gamesDrawnOn(d).length) pages.push({ url: `${BASE}/${d}`, date: d });
+  } else {
+    const seen = new Set();
+    for (let d = to; d >= from; d = addDays(d, -1)) { const ym = d.slice(0, 7); if (!seen.has(ym)) { seen.add(ym); pages.push({ url: `${BASE}/${ym.replace('-', '/')}`, date: null }); } }
+  }
+  return pages.slice(0, 12);
 }
 
 // ---------- storage ----------
@@ -132,34 +129,22 @@ async function upsertResult(env, r, source) {
     .bind(r.game, r.date, r.numbers.join('-'), r.jackpot, r.winners, source).run();
 }
 
-// Pull results for the given draw dates. Returns what was added and which draws are still missing.
+// Pull results for the given draw dates (a range). Only draws not yet saved from the web are added.
 export async function fetchLottoResults(env, dates, { force = false, fetcher = fetch } = {}) {
   await ensureLottoSchema(env);
   const today = manilaTodayIso();
-  const want = [...new Set(dates)].filter((d) => ISO.test(d) && d <= today).sort().reverse().slice(0, 8);
-  const have = new Set((await env.DB.prepare('SELECT Game, Draw_Date FROM Lotto_Results WHERE Source = \'web\' AND Draw_Date >= ?').bind(want[want.length - 1] || today).all()).results.map((r) => `${r.Game}|${r.Draw_Date}`));
+  const want = [...new Set(dates)].filter((d) => ISO.test(d) && d <= today).sort().reverse().slice(0, 93);
+  if (!want.length) return { added: 0, missing: [], error: null };
+  const from = want[want.length - 1], to = want[0];
+  const have = new Set((await env.DB.prepare("SELECT Game, Draw_Date FROM Lotto_Results WHERE Source = 'web' AND Draw_Date >= ?").bind(from).all()).results.map((r) => `${r.Game}|${r.Draw_Date}`));
   const missing = () => want.flatMap((d) => gamesDrawnOn(d).filter((g) => force || !have.has(`${g}|${d}`)).map((game) => ({ game, date: d })));
   let added = 0, error = null;
-  const from = want[want.length - 1], to = today;
-  // 1) official PCSO page, 2) inquirer.net page by date as a fallback
-  if (missing().length) {
-    try {
-      const html = await fetchPcsoPage(fetcher);
-      for (const e of acceptEntries(parseLottoText(htmlToText(html)), { pageDate: null, from: addDays(from, -1), to })) {
-        const k = `${e.game}|${e.date}`;
-        if (have.has(k) && !force) continue;
-        await upsertResult(env, e, 'web');
-        if (!have.has(k)) added++;
-        have.add(k);
-      }
-    } catch (e) { error = String(e.message || e); }
-  }
-  for (const d of want) {
+  for (const p of pagesFor(from, to)) {
     if (!missing().length) break;
-    if (!missing().some((x) => x.date <= d)) continue; // a page lists its own day and the days just before it
+    if (p.date && !missing().some((x) => x.date === p.date)) continue;
     try {
-      const html = await fetchResultsPage(d, fetcher);
-      for (const e of acceptEntries(parseLottoText(htmlToText(html)), { pageDate: d, from: addDays(from, -1), to })) {
+      const html = await fetchPage(p.url, fetcher);
+      for (const e of acceptEntries(parseLottoText(htmlToText(html)), { pageDate: p.date, from, to })) {
         const k = `${e.game}|${e.date}`;
         if (have.has(k) && !force) continue;
         await upsertResult(env, e, 'web');
@@ -240,10 +225,14 @@ export async function handleLotto(env, body, userId, fetcher = fetch) {
   }
 
   if (body.action === 'fetch_lotto_results') {
-    const days = Math.min(Math.max(parseInt(body.days, 10) || 2, 1), 8);
-    const dates = Array.from({ length: days }, (_, i) => addDays(today, -i));
-    const out = await fetchLottoResults(env, dates, { fetcher });
-    return { status: 'success', ...out };
+    let from = ISO.test(body.from || '') ? body.from : addDays(today, -(Math.min(Math.max(parseInt(body.days, 10) || 3, 1), 31) - 1));
+    let to = ISO.test(body.to || '') ? body.to : today;
+    if (to > today) to = today;
+    if (from > to) return err('The start date must be before the end date.');
+    if (from < addDays(to, -92)) return err('Pick a range of up to 3 months.');
+    const range = []; for (let d = from; d <= to; d = addDays(d, 1)) range.push(d);
+    const out = await fetchLottoResults(env, range, { fetcher });
+    return { status: 'success', ...out, range: { from, to } };
   }
   return err('Unknown lotto action');
 }
