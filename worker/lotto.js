@@ -187,9 +187,9 @@ export async function handleLotto(env, body, userId, fetcher = fetch) {
   const today = manilaTodayIso();
 
   if (body.action === 'get_lotto') {
-    const since = addDays(today, -120);
+    const since = ISO.test(body.from || '') && body.from >= addDays(today, -800) && body.from < addDays(today, -120) ? body.from : addDays(today, -120);
     const bets = (await env.DB.prepare('SELECT * FROM Lotto_Bets WHERE User_ID = ? ORDER BY Draw_Date DESC, Created_At DESC LIMIT 500').bind(userId).all()).results;
-    const results = (await env.DB.prepare('SELECT * FROM Lotto_Results WHERE Draw_Date >= ? ORDER BY Draw_Date DESC LIMIT 600').bind(since).all()).results;
+    const results = (await env.DB.prepare('SELECT * FROM Lotto_Results WHERE Draw_Date >= ? ORDER BY Draw_Date DESC LIMIT 1500').bind(since).all()).results;
     return { status: 'success', bets, results, today };
   }
 

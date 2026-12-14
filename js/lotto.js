@@ -14,11 +14,12 @@ const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH', { maximumFrac
 const wd = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
 const addDays = (iso, n) => new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
 const manilaToday = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
+const fmtShort = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const fmtDate = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const nums = (s) => String(s || '').split('-').filter(Boolean).map(Number);
 
 export const LottoManager = {
-    bets: [], results: [], today: manilaToday(), busy: false, editId: null,
+    gameFilter: 'all', bets: [], results: [], today: manilaToday(), busy: false, editId: null,
 
     injectComponent() {
         const main = document.getElementById('main-view');
@@ -37,7 +38,7 @@ export const LottoManager = {
                     <label class="text-[11px] text-rose-100">From<input type="date" id="lottoFrom" class="mt-0.5 w-full rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
                     <label class="text-[11px] text-rose-100">To<input type="date" id="lottoTo" class="mt-0.5 w-full rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
                 </div>
-                <p class="text-[11px] text-rose-100 mt-1">Fetch saves only draws not yet recorded.</p>
+                <p class="text-[11px] text-rose-100 mt-1">Dates also filter the draw list. Fetch saves only draws not yet recorded.</p>
             </div>
             <p id="lottoMsg" class="hidden text-xs rounded-xl px-3 py-2 bg-amber-50 text-amber-800 border border-amber-200"></p>
             <div class="flex bg-slate-100 rounded-xl p-1 text-sm font-semibold" role="tablist">
@@ -90,14 +91,15 @@ export const LottoManager = {
         $('lottoPanel').addEventListener('click', (e) => this.panelClick(e));
         document.querySelectorAll('.lotto-tab').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.lt; this.render(); }));
         this.tab = 'bets';
-        $('lottoFrom').value = addDays(manilaToday(), -2); $('lottoTo').value = manilaToday();
+        $('lottoFrom').value = manilaToday().slice(0, 8) + '01'; $('lottoTo').value = manilaToday();
+        ['lottoFrom', 'lottoTo'].forEach((id) => $(id).addEventListener('change', () => { this.render(); this.refresh(); }));
         this.render();
     },
 
     // ---- data ----
     async refresh() {
         try {
-            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_lotto' });
+            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_lotto', from: document.getElementById('lottoFrom')?.value || undefined });
             if (res?.status === 'success') {
                 this.bets = res.bets || []; this.results = res.results || []; this.today = res.today || manilaToday();
                 this.render();
@@ -122,7 +124,7 @@ export const LottoManager = {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'fetch_lotto_results', ...(quiet ? { days: 3 } : { from: document.getElementById('lottoFrom').value, to: document.getElementById('lottoTo').value }) });
             if (res?.status === 'error' && !quiet) this.say(res.message);
             if (res?.status === 'success') {
-                const g = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_lotto' });
+                const g = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_lotto', from: document.getElementById('lottoFrom')?.value || undefined });
                 if (g?.status === 'success') { this.bets = g.bets; this.results = g.results; this.today = g.today; }
                 const still = this.missingDraws().length;
                 if (!quiet || res.added) this.say(res.added ? `Got ${res.added} new result${res.added > 1 ? 's' : ''}.` : (res.error ? `Could not get results (${res.error}). You can enter results by hand.` : 'Nothing new. Those draws are already saved, or not posted yet (about 9 PM).'), res.added && !still);
@@ -198,21 +200,29 @@ export const LottoManager = {
         }).join('');
     },
     drawsHtml() {
-        const byDate = {};
-        this.results.forEach((r) => (byDate[r.Draw_Date] = byDate[r.Draw_Date] || []).push(r));
-        // include past draws we have bets for but no result
-        this.missingDraws().forEach((b) => (byDate[b.Draw_Date] = byDate[b.Draw_Date] || []));
-        const dates = Object.keys(byDate).sort().reverse().slice(0, 30);
-        if (!dates.length) return '<p class="text-center text-sm text-slate-400 py-10">No results yet. Tap “Fetch results”.</p>';
-        const myNums = (g, d) => new Set(this.bets.filter((b) => b.Game === g && b.Draw_Date === d).flatMap((b) => this.lines(b).flat()));
-        return dates.map((d) => `<div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm"><p class="text-xs font-bold text-slate-500 mb-2">${fmtDate(d)}</p>${ORDER.filter((g) => GAMES[g].days.includes(wd(d))).map((g) => {
-            const r = byDate[d].find((x) => x.Game === g);
-            if (!r) return d > this.today ? '' : `<div class="flex justify-between items-center py-1.5 border-t border-slate-100"><span class="text-xs text-slate-600">${GAMES[g].short}</span><button type="button" data-act="enter" data-game="${g}" data-date="${d}" class="text-[11px] font-semibold text-red-700">Enter result</button></div>`;
-            const mine = myNums(g, d);
-            return `<div class="py-2 border-t border-slate-100"><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-slate-700">${esc(GAMES[g].name)}</span><span class="text-slate-500">${r.Jackpot ? 'Pot ' + peso(r.Jackpot) : ''}${r.Winners != null ? ' · ' + r.Winners + (r.Winners === 1 ? ' winner' : ' winners') : ''}${r.Source === 'manual' ? ' · typed' : ''}</span></div><div class="flex flex-wrap gap-1.5">${nums(r.Numbers).map((n) => this.ball(n, mine.has(n) ? 'bg-emerald-500 text-white' : 'bg-rose-100 text-rose-700')).join('')}</div></div>`;
-        }).join('')}</div>`).join('');
+        const from = document.getElementById('lottoFrom')?.value || '', to = document.getElementById('lottoTo')?.value || '';
+        const inRange = (d) => (!from || d >= from) && (!to || d <= to);
+        const okGame = (g) => this.gameFilter === 'all' || g === this.gameFilter;
+        const rows = this.results.filter((r) => inRange(r.Draw_Date) && okGame(r.Game)).map((r) => ({ r, game: r.Game, date: r.Draw_Date }));
+        // past draws I have a bet on but no result for
+        this.missingDraws().forEach((b) => { if (inRange(b.Draw_Date) && okGame(b.Game) && !rows.some((x) => x.game === b.Game && x.date === b.Draw_Date)) rows.push({ r: null, game: b.Game, date: b.Draw_Date }); });
+        rows.sort((a, b) => b.date.localeCompare(a.date) || ORDER.indexOf(a.game) - ORDER.indexOf(b.game));
+        const chips = ['all', ...ORDER].map((k) => `<button type="button" data-game-filter="${k}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border ${this.gameFilter === k ? 'bg-red-700 text-white border-red-700' : 'bg-white text-slate-600 border-slate-200'}">${k === 'all' ? 'All games' : GAMES[k].short}</button>`).join('');
+        const head = `<div class="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">${chips}</div>`;
+        if (!rows.length) return head + '<p class="text-center text-sm text-slate-400 py-10">No draws in this range. Change the dates above, or tap “Fetch results”.</p>';
+        const mineFor = (g, d) => new Set(this.bets.filter((b) => b.Game === g && b.Draw_Date === d).flatMap((b) => this.lines(b).flat()));
+        const list = rows.map(({ r, game, date }) => {
+            const g = GAMES[game] || { name: game, short: game };
+            if (!r) return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div class="text-xs"><span class="font-bold text-slate-800">${esc(g.short)}</span> <span class="text-slate-500">${fmtShort(date)}</span></div><button type="button" data-act="enter" data-game="${esc(game)}" data-date="${esc(date)}" class="text-[11px] font-semibold text-red-700">Enter result</button></div>`;
+            const mine = mineFor(game, date);
+            const info = [r.Jackpot ? 'Pot ' + peso(r.Jackpot) : '', r.Winners != null ? r.Winners + (r.Winners === 1 ? ' winner' : ' winners') : '', r.Source === 'manual' ? 'typed' : ''].filter(Boolean).join(' · ');
+            return `<div class="px-3 py-2.5"><div class="flex justify-between items-baseline gap-2 text-xs"><span class="min-w-0"><span class="font-bold text-slate-800">${esc(g.short)}</span> <span class="text-slate-500">${fmtShort(date)}</span></span><span class="text-slate-500 text-right">${esc(info)}</span></div><div class="flex flex-wrap gap-1 mt-1.5">${nums(r.Numbers).map((n) => this.ball(n, mine.has(n) ? 'bg-emerald-500 text-white' : 'bg-rose-100 text-rose-700')).join('')}</div></div>`;
+        }).join('');
+        return head + `<p class="text-[11px] text-slate-400">${rows.length} draw${rows.length === 1 ? '' : 's'}</p><div class="bg-white border border-slate-200 rounded-2xl shadow-sm divide-y divide-slate-100">${list}</div>`;
     },
     panelClick(e) {
+        const gf = e.target.closest('[data-game-filter]');
+        if (gf) { this.gameFilter = gf.dataset.gameFilter; this.render(); return; }
         const b = e.target.closest('[data-act]'); if (!b) return;
         if (b.dataset.act === 'enter') this.openResult(b.dataset.game, b.dataset.date);
         if (b.dataset.act === 'edit') this.openBet(b.dataset.id);
