@@ -26,7 +26,6 @@ export function validNumbers(game, nums) {
 
 // ---------- reading a results page (lottomatik.com) ----------
 const BASE = 'https://lottomatik.com/lotto-results';
-const CARD = { UL58: 'ultra', GL55: 'grand', SL49: 'super', ML45: 'mega', LOTTO42: 'lotto' };
 
 export function htmlToText(html) {
   return String(html)
@@ -37,31 +36,48 @@ export function htmlToText(html) {
     .replace(/\s+/g, ' ');
 }
 
-// Each game card: image label (UL58...), winners count above "WINNERS", a long date, the jackpot in pesos, and six numbers.
-// Cards are cut at the next label, so digit games (6DL, 4DL, 3DL, 2DL) end a card and are ignored.
+// The monthly page lists draws newest first: a date heading ("December 13, 2026"), then one card per game with its name,
+// Jackpot, Winners and six balls. Walks the text in order; a card ends at the next game name or date heading.
 export function parseLottoText(text) {
-  const label = /(?<![A-Za-z0-9])(UL58|GL55|SL49|ML45|LOTTO42|6DL|4DL|3DL|2DL)(?![A-Za-z0-9])/g;
-  const marks = [...text.matchAll(label)];
-  const dateRe = new RegExp(`(${MONTHS.join('|')})\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'i');
+  const names = Object.entries(LOTTO_GAMES).map(([k, g]) => `(?<${k}>${g.re.source})`).join('|');
+  const dateSrc = `(?<date>(${MONTHS.join('|')})\\s+\\d{1,2},?\\s+\\d{4})`;
+  const re = new RegExp(`${dateSrc}|${names}|(?<skip>\\b[2-6]\\s*D\\s*Lotto)`, 'gi'); // digit games only mark where a card ends
+  const marks = [...text.matchAll(re)];
   const out = [];
+  let curDate = null;
   marks.forEach((m, i) => {
-    const game = CARD[m[1]];
+    if (m.groups.date) {
+      const d = /([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/.exec(m.groups.date);
+      curDate = `${d[3]}-${String(MONTHS.findIndex((x) => x.toLowerCase() === d[1].toLowerCase()) + 1).padStart(2, '0')}-${String(d[2]).padStart(2, '0')}`;
+      return;
+    }
+    if (m.groups.skip) return;
+    const game = Object.keys(LOTTO_GAMES).find((k) => m.groups[k]);
     if (!game) return;
-    let chunk = text.slice(m.index + m[0].length, marks[i + 1] ? marks[i + 1].index : m.index + 400);
-    chunk = chunk.slice(0, 400);
-    let date = null;
-    const dm = dateRe.exec(chunk);
-    if (dm) { date = `${dm[3]}-${String(MONTHS.findIndex((x) => x.toLowerCase() === dm[1].toLowerCase()) + 1).padStart(2, '0')}-${String(dm[2]).padStart(2, '0')}`; chunk = chunk.replace(dm[0], ' | '); }
+    let chunk = text.slice(m.index + m[0].length, marks[i + 1] ? marks[i + 1].index : m.index + 400).slice(0, 400);
     let jackpot = null;
-    const jm = /(?:₱|P(?:HP)?\s)\s*([\d,]+(?:\.\d+)?)/.exec(chunk);
+    const jm = /(?:₱|\bP(?:HP)?\s)\s*([\d,]+(?:\.\d+)?)/.exec(chunk);
     if (jm) { jackpot = Number(jm[1].replace(/,/g, '')) || null; chunk = chunk.replace(jm[0], ' | '); }
-    let winners = null;
-    const wm = /(\d{1,5})[\s|]*WINNERS?/i.exec(chunk);
-    if (wm) { winners = Number(wm[1]); chunk = chunk.replace(wm[0], ' | '); }
-    const nm = /(?<![\d,.])(\d{1,2})(?:[\s|,-]+(\d{1,2})){5}(?![\d,.])/.exec(chunk);
-    if (!nm) return;
-    const numbers = nm[0].split(/[^\d]+/).filter(Boolean).map(Number);
-    out.push({ game, date, numbers, jackpot, winners });
+    const wl = /winners?/i.exec(chunk);
+    // a card holds six balls plus (when shown) the winners count; anything after that is page furniture such as a footer year
+    const toks = [...chunk.matchAll(/(?<![\d,.])\d{1,6}(?![\d,.])/g)].slice(0, wl ? 7 : 6).map((t) => ({ n: Number(t[0]), at: t.index, end: t.index + t[0].length }));
+    let numbers = null, winners = null;
+    if (toks.length === 6) { const six = toks.map((t) => t.n); if (validNumbers(game, six)) numbers = six; }
+    else if (toks.length === 7) {
+      // one extra number: the winners count, next to the word "Winners" (or at either end)
+      const cands = [];
+      if (wl) {
+        const before = toks.filter((t) => t.end <= wl.index).pop(), after = toks.find((t) => t.at >= wl.index);
+        [before, after].forEach((t) => { if (t && (t === toks[0] || t === toks[6])) cands.push(t); });
+      }
+      [toks[0], toks[6]].forEach((t) => { if (!cands.includes(t)) cands.push(t); });
+      for (const c of cands) {
+        const rest = toks.filter((t) => t !== c).map((t) => t.n);
+        if (validNumbers(game, rest)) { numbers = rest; winners = c.n; break; }
+      }
+    }
+    if (!numbers) return;
+    out.push({ game, date: curDate, numbers, jackpot, winners });
   });
   return out;
 }
@@ -90,18 +106,14 @@ export async function fetchPage(url, fetcher = fetch) {
   return res.text();
 }
 
-// Pages to read for a date range: the latest page, then one page per day (short ranges) or per month (long ranges).
+// Pages to read for a date range: one monthly page (YYYY/MM) per month, newest first.
 export function pagesFor(from, to) {
-  const days = Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
-  const pages = [];
-  if (to >= addDays(manilaTodayIso(), -2)) pages.push({ url: BASE, date: null });
-  if (days <= 14) {
-    for (let d = to; d >= from; d = addDays(d, -1)) if (gamesDrawnOn(d).length) pages.push({ url: `${BASE}/${d}`, date: d });
-  } else {
-    const seen = new Set();
-    for (let d = to; d >= from; d = addDays(d, -1)) { const ym = d.slice(0, 7); if (!seen.has(ym)) { seen.add(ym); pages.push({ url: `${BASE}/${ym.replace('-', '/')}`, date: null }); } }
+  const pages = [], seen = new Set();
+  for (let d = to; d >= from; d = addDays(d, -1)) {
+    const ym = d.slice(0, 7);
+    if (!seen.has(ym)) { seen.add(ym); pages.push({ url: `${BASE}/${ym.replace('-', '/')}`, date: null }); }
   }
-  return pages.slice(0, 12);
+  return pages.slice(0, 5);
 }
 
 // ---------- storage ----------

@@ -208,7 +208,7 @@ export const LottoManager = {
             const r = byDate[d].find((x) => x.Game === g);
             if (!r) return d > this.today ? '' : `<div class="flex justify-between items-center py-1.5 border-t border-slate-100"><span class="text-xs text-slate-600">${GAMES[g].short}</span><button type="button" data-act="enter" data-game="${g}" data-date="${d}" class="text-[11px] font-semibold text-red-700">Enter result</button></div>`;
             const mine = myNums(g, d);
-            return `<div class="py-2 border-t border-slate-100"><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-slate-700">${esc(GAMES[g].name)}</span><span class="text-slate-500">${r.Jackpot ? peso(r.Jackpot) : ''}${r.Source === 'manual' ? ' · typed' : ''}</span></div><div class="flex flex-wrap gap-1.5">${nums(r.Numbers).map((n) => this.ball(n, mine.has(n) ? 'bg-emerald-500 text-white' : 'bg-rose-100 text-rose-700')).join('')}</div></div>`;
+            return `<div class="py-2 border-t border-slate-100"><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-slate-700">${esc(GAMES[g].name)}</span><span class="text-slate-500">${r.Jackpot ? 'Pot ' + peso(r.Jackpot) : ''}${r.Winners != null ? ' · ' + r.Winners + (r.Winners === 1 ? ' winner' : ' winners') : ''}${r.Source === 'manual' ? ' · typed' : ''}</span></div><div class="flex flex-wrap gap-1.5">${nums(r.Numbers).map((n) => this.ball(n, mine.has(n) ? 'bg-emerald-500 text-white' : 'bg-rose-100 text-rose-700')).join('')}</div></div>`;
         }).join('')}</div>`).join('');
     },
     panelClick(e) {
