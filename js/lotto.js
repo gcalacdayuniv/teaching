@@ -52,6 +52,7 @@ export const LottoManager = {
         <div id="lottoBetModal" class="fixed inset-0 z-[120] hidden items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
             <form id="lottoBetForm" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3 max-h-[92dvh] overflow-y-auto" novalidate>
                 <div class="flex justify-between items-center"><h3 id="lottoBetTitle" class="font-bold text-lg text-slate-800">Add bet</h3><button type="button" data-close class="text-slate-400 text-xl px-2" aria-label="Close">&times;</button></div>
+                <div id="lottoScanBox"><label class="flex items-center justify-center gap-2 w-full border-2 border-dashed border-red-200 bg-red-50 text-red-700 font-bold text-sm rounded-xl py-3 cursor-pointer active:scale-[0.98] transition"><i class="fas fa-camera"></i><span id="lottoScanLabel">Scan ticket</span><input id="lottoScanInput" type="file" accept="image/*" capture="environment" class="hidden"></label><p id="lottoScanMsg" class="hidden text-xs mt-1.5"></p></div>
                 <label class="block text-xs font-semibold text-slate-500">Game<select name="game" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 bg-white"></select></label>
                 <label class="block text-xs font-semibold text-slate-500">Draw date<input type="date" name="date" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800 bg-white"></label>
                 <p id="lottoDrawDays" class="text-[11px] text-slate-400 -mt-2"></p>
@@ -80,6 +81,7 @@ export const LottoManager = {
         gameSel.addEventListener('change', () => { const f = $('lottoBetForm'); const cur = f.elements.date.value; if (cur && GAMES[f.elements.game.value].days.includes(wd(cur))) this.drawDaysHint(); else this.fillBetDates(); });
         $('lottoAddBtn').onclick = () => this.openBet();
         $('lottoFetchBtn').onclick = () => this.fetchNow();
+        $('lottoScanInput').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) this.scanTicket(f); });
         $('lottoAddLine').onclick = () => { this.addLine(); const r = document.querySelectorAll('#lottoBetInputs .lotto-line'); r[r.length - 1].querySelector('[data-n]').focus(); };
         $('lottoBetInputs').addEventListener('click', (e) => { const x = e.target.closest('[data-rm]'); if (x) { x.closest('.lotto-line').remove(); this.syncLines(); } });
         $('lottoBetForm').addEventListener('submit', (e) => { e.preventDefault(); this.saveBet(e.submitter?.dataset.again === '1'); });
@@ -277,7 +279,32 @@ export const LottoManager = {
         if (bet) { f.elements.game.value = bet.Game; this.fillBetDates(bet.Draw_Date); document.getElementById('lottoBetInputs').innerHTML = ''; this.lines(bet).forEach((l) => this.addLine(l)); f.elements.note.value = bet.Note || ''; }
         else { f.elements.game.value = this._lastGame || 'super'; this.fillBetDates(); f.elements.note.value = ''; }
         document.getElementById('lottoBetErr').classList.add('hidden');
+        document.getElementById('lottoScanMsg').classList.add('hidden');
+        document.getElementById('lottoScanBox').classList.toggle('hidden', !!bet);
         this.show('lottoBetModal');
+    },
+    async scanTicket(file) {
+        const msg = document.getElementById('lottoScanMsg'), lab = document.getElementById('lottoScanLabel');
+        const show = (t, bad) => { msg.textContent = t; msg.className = `text-xs mt-1.5 ${bad ? 'text-amber-700' : 'text-slate-500'}`; };
+        lab.textContent = 'Reading ticket…'; show('The first scan downloads the reader (a few MB).');
+        try {
+            const { TicketScan } = await import('./lotto-scan.js');
+            const r = await TicketScan.scan(file, { onProgress: (t) => show(t) });
+            const f = document.getElementById('lottoBetForm'), notes = [];
+            if (!r.lines.length) { show('No numbers found. Retake the photo flat, in good light, with the numbers filling the frame.', true); return; }
+            if (r.game) { f.elements.game.value = r.game; }
+            else if (r.candidates && r.candidates.length) notes.push(`Confirm the game (could be ${r.candidates.map((k) => GAMES[k].short).join(', ')}).`);
+            else notes.push('Choose the game; it is not readable from the photo.');
+            if (r.date) f.elements.date.value = r.date; else { notes.push('Check the draw date.'); }
+            document.getElementById('lottoBetInputs').innerHTML = '';
+            r.lines.forEach((l) => this.addLine(l.numbers || []));
+            this.drawDaysHint();
+            const unread = r.lines.filter((l) => !l.numbers).length;
+            if (unread) notes.push(`${unread} line${unread > 1 ? 's' : ''} could not be read. Fill them in.`);
+            notes.push('Check the numbers against your ticket, then save.');
+            show(`Found ${r.lines.length} line${r.lines.length > 1 ? 's' : ''}. ${notes.join(' ')}`, unread || !r.game || !r.date);
+        } catch (e) { show(String(e.message || 'Could not read the ticket.') + ' You can still type the numbers.', true); }
+        finally { lab.textContent = 'Scan ticket'; }
     },
     check(arr, max) {
         if (arr.some((n) => !Number.isInteger(n))) return 'Fill in all 6 numbers.';
