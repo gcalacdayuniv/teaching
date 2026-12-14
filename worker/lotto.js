@@ -40,7 +40,7 @@ export function parseLottoText(text) {
   const dateAlt = `(${MONTHS.join('|')})\\s+(\\d{1,2}),?\\s+(\\d{4})`;
   const comboAlt = '(\\d{1,2})(?:\\s*-\\s*\\d{1,2}){5}(?![\\d-])';
   const jackAlt = 'P(?:HP)?\\s*([\\d,]+(?:\\.\\d+)?)|₱\\s*([\\d,]+(?:\\.\\d+)?)';
-  const re = new RegExp(`(?<date>${dateAlt})|(?<game>${gameAlt})|(?<combo>${comboAlt})|(?<jack>${jackAlt})`, 'gi');
+  const re = new RegExp(`(?<date>${dateAlt})|(?<game>${gameAlt})|(?<combo>${comboAlt})|(?<pdate>\\d{1,2}\\/\\d{1,2}\\/\\d{4})|(?<jack>${jackAlt})`, 'gi');
   const out = [];
   let curDate = null, cur = null, m;
   while ((m = re.exec(text))) {
@@ -55,6 +55,13 @@ export function parseLottoText(text) {
     } else if (g.combo && cur && !cur.numbers) {
       cur.numbers = g.combo.split(/\s*-\s*/).map(Number);
       out.push(cur);
+    } else if (g.pdate && cur && cur.numbers && !cur.pcso) {
+      // PCSO table row: game | combination | mm/dd/yyyy | jackpot | winners
+      const [mo, d, y] = g.pdate.split('/').map(Number);
+      cur.date = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      cur.pcso = true;
+      const t = /^[\s|]*([\d,]+(?:\.\d+)?)[\s|]+(\d{1,6})(?![\d,.\/-])/.exec(text.slice(re.lastIndex, re.lastIndex + 60));
+      if (t) { cur.jackpot = Number(t[1].replace(/,/g, '')) || null; cur.winners = Number(t[2]); }
     } else if (g.jack && cur && cur.numbers && cur.jackpot == null) {
       cur.jackpot = Number(String(m[0]).replace(/[^\d.]/g, '')) || null;
       const w = /^[\s|]*(\d{1,5})(?![\d\-\/,.])(?=[\s|]|$)/.exec(text.slice(re.lastIndex, re.lastIndex + 24));
@@ -86,6 +93,13 @@ const pageUrl = (iso) => {
   const [y, mo, d] = iso.split('-').map(Number);
   return `https://www.inquirer.net/lotto-results/${MONTHS[mo - 1]}-${d}-${y}`;
 };
+
+// Official PCSO page: its default view already lists the last few days of every game.
+export async function fetchPcsoPage(fetcher = fetch) {
+  const res = await fetcher('https://www.pcso.gov.ph/searchlottoresult.aspx', { headers: { 'user-agent': 'Mozilla/5.0 (compatible; MyFinancesBot/1.0)', accept: 'text/html' }, cf: { cacheTtl: 120 } });
+  if (!res.ok) throw new Error(`PCSO site answered ${res.status}`);
+  return res.text();
+}
 
 export async function fetchResultsPage(iso, fetcher = fetch) {
   const res = await fetcher(pageUrl(iso), { headers: { 'user-agent': 'Mozilla/5.0 (compatible; MyFinancesBot/1.0)', accept: 'text/html' }, cf: { cacheTtl: 300 } });
@@ -127,6 +141,19 @@ export async function fetchLottoResults(env, dates, { force = false, fetcher = f
   const missing = () => want.flatMap((d) => gamesDrawnOn(d).filter((g) => force || !have.has(`${g}|${d}`)).map((game) => ({ game, date: d })));
   let added = 0, error = null;
   const from = want[want.length - 1], to = today;
+  // 1) official PCSO page, 2) inquirer.net page by date as a fallback
+  if (missing().length) {
+    try {
+      const html = await fetchPcsoPage(fetcher);
+      for (const e of acceptEntries(parseLottoText(htmlToText(html)), { pageDate: null, from: addDays(from, -1), to })) {
+        const k = `${e.game}|${e.date}`;
+        if (have.has(k) && !force) continue;
+        await upsertResult(env, e, 'web');
+        if (!have.has(k)) added++;
+        have.add(k);
+      }
+    } catch (e) { error = String(e.message || e); }
+  }
   for (const d of want) {
     if (!missing().length) break;
     if (!missing().some((x) => x.date <= d)) continue; // a page lists its own day and the days just before it
@@ -141,7 +168,8 @@ export async function fetchLottoResults(env, dates, { force = false, fetcher = f
       }
     } catch (e) { error = String(e.message || e); }
   }
-  return { added, missing: missing(), error };
+  const stillMissing = missing();
+  return { added, missing: stillMissing, error: stillMissing.length ? error : null };
 }
 
 // Cron helper: after the 9 PM draw, keep trying until today's results are in.
