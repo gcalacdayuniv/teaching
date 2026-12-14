@@ -196,13 +196,21 @@ export async function handleLotto(env, body, userId, fetcher = fetch) {
   if (body.action === 'save_lotto_bet') {
     const b = body.bet || {};
     if (!LOTTO_GAMES[b.game]) return err('Pick a game.');
-    const nums = validNumbers(b.game, b.numbers);
-    if (!nums) return err(`Enter 6 different numbers from 1 to ${LOTTO_GAMES[b.game].max}.`);
+    // One bet card can hold several lines (each a set of 6), stored as "1-2-3-4-5-6|7-8-9-10-11-12"
+    const rawLines = Array.isArray(b.lines) ? b.lines : [b.numbers];
+    if (!rawLines.length || rawLines.length > 20) return err('Add 1 to 20 lines.');
+    const lineSet = [];
+    for (const ln of rawLines) {
+      const nums = validNumbers(b.game, ln);
+      if (!nums) return err(`Each line needs 6 different numbers from 1 to ${LOTTO_GAMES[b.game].max}.`);
+      const key = [...nums].sort((a, c) => a - c).join('-');
+      if (!lineSet.includes(key)) lineSet.push(key);
+    }
     if (!ISO.test(b.drawDate || '')) return err('Pick the draw date.');
     if (!LOTTO_GAMES[b.game].days.includes(weekdayOf(b.drawDate))) return err(`${LOTTO_GAMES[b.game].name} has no draw on that day.`);
     const amount = b.amount === '' || b.amount == null ? null : Number(b.amount);
     if (amount != null && (!Number.isFinite(amount) || amount < 0)) return err('Enter a valid amount.');
-    const sorted = [...nums].sort((a, c) => a - c).join('-');
+    const sorted = lineSet.join('|');
     const note = String(b.note || '').trim().slice(0, 200) || null;
     if (b.id) {
       const r = await env.DB.prepare('UPDATE Lotto_Bets SET Game = ?, Draw_Date = ?, Numbers = ?, Amount = ?, Note = ? WHERE Bet_ID = ? AND User_ID = ?').bind(b.game, b.drawDate, sorted, amount, note, b.id, userId).run();
