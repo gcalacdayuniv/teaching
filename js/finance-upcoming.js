@@ -165,7 +165,7 @@ export const FinanceUpcoming = {
 
         const badge = document.getElementById('finBellBadge');
         if (badge) {
-            const lw = window.LottoManager?.winAlerts?.().length || 0;
+            const lw = window.LottoManager?.winCount?.() || 0;
             const n = due.length + balOverdue + lw;
             badge.textContent = n > 9 ? '9+' : n;
             badge.classList.toggle('hidden', !n);
