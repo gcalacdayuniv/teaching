@@ -26,10 +26,11 @@ export const LottoManager = {
         if (!main || document.getElementById('lottoPanel')) return;
         main.insertAdjacentHTML('beforeend', `
         <div id="lottoPanel" class="app-view hidden flex-col w-full max-w-4xl mx-auto space-y-3 pb-2">
-            <div id="lottoRange" class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-end">
-                <label class="text-[11px] font-semibold text-slate-500">From<input type="date" id="lottoFrom" class="mt-0.5 w-full min-w-0 border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
-                <label class="text-[11px] font-semibold text-slate-500">To<input type="date" id="lottoTo" class="mt-0.5 w-full min-w-0 border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-slate-800 bg-white"></label>
-                <button type="button" id="lottoRangeReset" class="text-[11px] font-semibold text-slate-500 pb-2" aria-label="Reset dates">Reset</button>
+            <div id="lottoRange" class="bg-white border border-slate-200 rounded-2xl px-3 py-2 shadow-sm flex items-center gap-1 sm:gap-2 w-full">
+                <input type="date" id="lottoFrom" aria-label="From date" class="border p-1.5 rounded text-xs outline-none flex-1 bg-gray-50 text-gray-700 min-w-0">
+                <span class="text-[10px] sm:text-xs font-bold text-gray-400 text-center">to</span>
+                <input type="date" id="lottoTo" aria-label="To date" class="border p-1.5 rounded text-xs outline-none flex-1 bg-gray-50 text-gray-700 min-w-0">
+                <button type="button" id="lottoRangeReset" class="text-gray-400 hover:text-red-500 px-2 py-1.5 transition outline-none" title="Show all dates" aria-label="Show all dates"><i class="fas fa-times"></i></button>
             </div>
             <p id="lottoMsg" class="hidden text-xs rounded-xl px-3 py-2 bg-amber-50 text-amber-800 border border-amber-200"></p>
             <div class="flex bg-slate-100 rounded-xl p-1 text-sm font-semibold" role="tablist">
@@ -38,7 +39,7 @@ export const LottoManager = {
             </div>
             <div id="lottoTools" class="hidden">
                 <button type="button" id="lottoFetchBtn" class="w-full bg-red-700 text-white font-bold text-sm rounded-xl py-2.5 active:scale-95 transition"><i class="fas fa-rotate mr-1"></i>Fetch results</button>
-                <p class="text-[11px] text-slate-400 mt-1">Fetches the dates above (blank To = today). Saves only draws not yet recorded.</p>
+                <p class="text-[11px] text-slate-400 mt-1">Fetches the dates above (blank To = today, blank From = last 3 days). Saves only draws not yet recorded.</p>
             </div>
             <div id="lottoList" class="space-y-2"></div>
         </div>`);
@@ -90,7 +91,7 @@ export const LottoManager = {
         document.querySelectorAll('.lotto-tab').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.lt; this.render(); }));
         this.tab = 'bets';
         $('lottoFrom').value = manilaToday().slice(0, 8) + '01'; $('lottoTo').value = '';
-        $('lottoRangeReset').onclick = () => { $('lottoFrom').value = manilaToday().slice(0, 8) + '01'; $('lottoTo').value = ''; this.render(); this.refresh(); };
+        $('lottoRangeReset').onclick = () => { $('lottoFrom').value = ''; $('lottoTo').value = ''; this.render(); this.refresh(); };
         ['lottoFrom', 'lottoTo'].forEach((id) => $(id).addEventListener('change', () => { this.render(); this.refresh(); }));
         this.render();
     },

@@ -473,3 +473,7 @@ body:has(.fixed.inset-0[id$="Modal"]:not(.hidden)) #bottomNavContainer * { point
 /* the :not(#id) chain only raises specificity above the bottom-sheet rules */
 body.kb-open .fixed.inset-0[id$="Modal"]:not(.hidden):not(#kbA):not(#kbB):not(#kbC):not(#kbD):not(#kbE) > div { max-height: 100% !important; }
 body.kb-open #bottomNavContainer { display: none; }
+
+/* Lotto date filters: iOS gives date inputs a fixed intrinsic width; force them to fit their column */
+.lotto-date { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; height: 38px; -webkit-appearance: none; appearance: none; display: block; text-align: left; }
+.lotto-date::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
