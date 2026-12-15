@@ -2,6 +2,7 @@ import { CONFIG, Utils, API } from './globals.js';
 
 export const RecordsManager = {
     cachedData: [],
+    openGroups: {},
     view: (() => { try { return localStorage.getItem('teachRecView') === 'subject' ? 'subject' : 'week'; } catch (e) { return 'week'; } })(),
 
     init: () => {
@@ -52,6 +53,23 @@ export const RecordsManager = {
             chip.setAttribute('aria-expanded', String(open));
         });
         document.getElementById('recSearch')?.addEventListener('input', () => RecordsManager.render());
+        document.getElementById('recSearchBtn')?.addEventListener('click', () => {
+            const row = document.getElementById('recSearchRow'), btn = document.getElementById('recSearchBtn'), input = document.getElementById('recSearch');
+            const open = row.style.display === 'none';
+            row.style.display = open ? 'block' : 'none';
+            btn.setAttribute('aria-expanded', String(open));
+            if (open) input.focus(); else if (input.value) { input.value = ''; RecordsManager.render(); }
+        });
+        // Group cards fold like the Finances groups
+        document.getElementById('dataTableBody')?.addEventListener('click', (e) => {
+            const h = e.target.closest('[data-group-toggle]'); if (!h) return;
+            const key = h.dataset.groupToggle, sec = h.closest('section'), body = sec.querySelector('[data-group-body]');
+            const open = body.classList.contains('hidden');
+            body.classList.toggle('hidden', !open);
+            h.setAttribute('aria-expanded', String(open));
+            h.querySelector('.fa-chevron-down')?.classList.toggle('rotate-180', open);
+            RecordsManager.openGroups[key] = open;
+        });
         document.getElementById('recViewToggle')?.addEventListener('click', () => {
             RecordsManager.view = RecordsManager.view === 'subject' ? 'week' : 'subject';
             try { localStorage.setItem('teachRecView', RecordsManager.view); } catch (e) { /* optional */ }
@@ -636,8 +654,8 @@ export const RecordsManager = {
         document.getElementById('summaryPaidSub').textContent = lastPaid ? `Last ${RecordsManager.fmtDate(lastPaid)}` : ' ';
         document.getElementById('summaryUnpaid').innerText = RecordsManager.money(unpaid);
         const us = document.getElementById('summaryUnpaidSub');
-        if (oldest) { const dd = RecordsManager.daysSince(oldest); us.textContent = `Oldest ${dd}d`; us.className = `text-[10px] mt-0.5 truncate font-semibold ${dd > 30 ? 'text-red-600' : 'text-amber-600'}`; }
-        else { us.textContent = unpaid > 0 ? 'Upcoming only' : (scoped.length ? 'All settled' : ' '); us.className = 'text-[10px] mt-0.5 truncate text-slate-400'; }
+        if (oldest) { const dd = RecordsManager.daysSince(oldest); us.textContent = `Oldest ${dd}d`; us.className = `text-[10px] leading-none mt-1 truncate font-semibold ${dd > 30 ? 'text-red-300' : 'text-amber-300'}`; }
+        else { us.textContent = unpaid > 0 ? 'Upcoming only' : (scoped.length ? 'All settled' : ' '); us.className = 'text-[10px] leading-none mt-1 truncate text-slate-400'; }
         document.getElementById('recMonthText').textContent = RecordsManager.monthLabel(start, end);
 
         const rows = scoped.filter(r => !q || `${r.Subject_Code} ${r.University} ${r.College}`.toLowerCase().includes(q))
@@ -659,18 +677,30 @@ export const RecordsManager = {
         if (RecordsManager.view === 'subject') keys.sort((a, b) => a.localeCompare(b)); else keys.sort((a, b) => b.localeCompare(a));
         document.getElementById('recViewText').textContent = RecordsManager.view === 'subject' ? 'By subject' : 'By week';
 
-        body.innerHTML = keys.map(k => {
+        body.innerHTML = keys.map((k, idx) => {
             const list = groups.get(k);
             const gh = list.reduce((a, r) => a + parseFloat(r.Total_Hours || 0), 0);
             const ge = list.reduce((a, r) => a + Utils.parseCurrency(r.Total_Earnings), 0);
             const gu = list.filter(r => r.Payment_Status !== 'Paid').reduce((a, r) => a + Utils.parseCurrency(r.Total_Earnings), 0);
-            const title = RecordsManager.view === 'subject' ? esc(k) : `Week of ${RecordsManager.fmtDate(k)}`;
+            const bySubject = RecordsManager.view === 'subject';
+            const title = bySubject ? esc(k) : `Week of ${RecordsManager.fmtDate(k)}`;
+            const gk = RecordsManager.view + ':' + k;
+            // open: what the person chose, else groups that still have unpaid sessions (and always the first one)
+            const open = gk in RecordsManager.openGroups ? RecordsManager.openGroups[gk] : (gu > 0 || idx === 0);
+            const settled = gu === 0;
             return `<section class="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden">
-                <header class="px-3.5 pt-3 pb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-slate-50">
-                    <h3 class="font-extrabold text-[13px] text-slate-700">${title}</h3>
-                    <p class="text-[11px] text-slate-400 text-right">${list.length} session${list.length === 1 ? '' : 's'} · ${gh % 1 ? gh.toFixed(1) : gh} hrs · <span class="font-bold text-slate-600">${RecordsManager.money(ge)}</span>${gu > 0 && gu !== ge ? ` · <span class="text-amber-600 font-semibold">${RecordsManager.money(gu)} unpaid</span>` : ''}</p>
+                <header>
+                    <button type="button" data-group-toggle="${esc(gk)}" aria-expanded="${open}" class="w-full px-3.5 py-3 flex items-center gap-3 text-left active:bg-slate-50 transition">
+                        <span class="w-10 h-10 shrink-0 rounded-full ${settled ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'} flex items-center justify-center"><i class="fas ${bySubject ? 'fa-book-open' : 'fa-calendar-week'}"></i></span>
+                        <span class="flex-1 min-w-0">
+                            <span class="block font-extrabold text-sm text-slate-800 truncate">${title}</span>
+                            <span class="block text-[11px] text-slate-400 truncate">${list.length} session${list.length === 1 ? '' : 's'} · ${gh % 1 ? gh.toFixed(1) : gh} hrs${gu > 0 ? ` · <span class="text-amber-600 font-semibold">${RecordsManager.money(gu)} unpaid</span>` : ''}</span>
+                        </span>
+                        <span class="shrink-0 font-bold text-sm ${settled ? 'text-emerald-600' : 'text-slate-700'}">${RecordsManager.money(ge)}</span>
+                        <i class="fas fa-chevron-down text-[11px] text-slate-400 transition-transform ${open ? 'rotate-180' : ''}"></i>
+                    </button>
                 </header>
-                <div class="p-1 divide-y divide-slate-50">${list.map(RecordsManager.rowHtml).join('')}</div>
+                <div data-group-body class="${open ? '' : 'hidden'} p-1 divide-y divide-slate-50 border-t border-slate-50">${list.map(RecordsManager.rowHtml).join('')}</div>
             </section>`;
         }).join('');
         RecordsManager.updateSelection();
