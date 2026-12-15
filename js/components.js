@@ -363,22 +363,22 @@ export function injectComponents() {
         <div id="viewPanel" class="app-view hidden max-w-3xl mx-auto flex-col space-y-2 pb-28">
             <div class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
-                <div id="cardRendered" role="button" tabindex="0" aria-label="Rendered hours summary" class="relative min-w-0 cursor-pointer active:scale-[.98] transition">
-                    <p class="text-xs font-medium text-slate-300 uppercase tracking-wider"><i class="fas fa-clock mr-1 text-[10px]"></i>Rendered</p>
-                    <p class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight truncate"><span id="summaryHours">0</span><span class="text-sm font-bold text-slate-300"> hrs</span></p>
-                    <p class="mt-1.5 text-[11px] text-slate-300 truncate" id="summarySessions">0 sessions</p>
+                <div class="relative grid grid-cols-2 gap-3 flex-1 min-w-0">
+                    <div id="cardPaid" role="button" tabindex="0" aria-label="Paid summary" class="min-w-0 cursor-pointer active:scale-[.98] transition">
+                        <p class="text-xs font-medium text-emerald-300 uppercase tracking-wider"><i class="fas fa-circle-check mr-1 text-[10px]"></i>Paid</p>
+                        <p class="text-xl sm:text-3xl font-extrabold mt-1 tracking-tight truncate" id="summaryPaid">₱0.00</p>
+                        <p class="mt-1 text-[11px] text-slate-300 truncate" id="summaryPaidSub">&nbsp;</p>
+                    </div>
+                    <div id="cardUnpaid" role="button" tabindex="0" aria-label="Unpaid summary" class="min-w-0 cursor-pointer active:scale-[.98] transition">
+                        <p class="text-xs font-medium text-amber-300 uppercase tracking-wider"><i class="fas fa-hourglass-half mr-1 text-[10px]"></i>Unpaid</p>
+                        <p class="text-xl sm:text-3xl font-extrabold mt-1 tracking-tight truncate" id="summaryUnpaid">₱0.00</p>
+                        <p class="mt-1 text-[11px] truncate text-slate-400" id="summaryUnpaidSub">&nbsp;</p>
+                    </div>
                 </div>
-                <div class="relative shrink-0 text-right space-y-1.5">
-                    <div id="cardPaid" role="button" tabindex="0" aria-label="Paid summary" class="cursor-pointer active:scale-[.98] transition">
-                        <p class="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider leading-none"><i class="fas fa-circle-check mr-1"></i>Paid</p>
-                        <p class="text-xs font-bold leading-none mt-1" id="summaryPaid">₱0.00</p>
-                        <p class="text-[10px] text-slate-400 leading-none mt-1 truncate" id="summaryPaidSub">&nbsp;</p>
-                    </div>
-                    <div id="cardUnpaid" role="button" tabindex="0" aria-label="Unpaid summary" class="cursor-pointer active:scale-[.98] transition pt-1">
-                        <p class="text-[10px] font-semibold text-amber-300 uppercase tracking-wider leading-none"><i class="fas fa-hourglass-half mr-1"></i>Unpaid</p>
-                        <p class="text-xs font-bold leading-none mt-1" id="summaryUnpaid">₱0.00</p>
-                        <p class="text-[10px] leading-none mt-1 truncate text-slate-400" id="summaryUnpaidSub">&nbsp;</p>
-                    </div>
+                <div id="cardRendered" role="button" tabindex="0" aria-label="Rendered hours summary" class="relative shrink-0 text-right cursor-pointer active:scale-[.98] transition">
+                    <p class="text-[10px] font-semibold text-sky-300 uppercase tracking-wider leading-none"><i class="fas fa-clock mr-1"></i>Rendered</p>
+                    <p class="text-xs font-bold leading-none mt-1"><span id="summaryHours">0</span> hrs</p>
+                    <p class="text-[10px] text-slate-400 leading-none mt-1" id="summarySessions">0 sessions</p>
                 </div>
             </div>
 

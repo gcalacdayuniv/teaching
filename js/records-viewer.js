@@ -654,8 +654,8 @@ export const RecordsManager = {
         document.getElementById('summaryPaidSub').textContent = lastPaid ? `Last ${RecordsManager.fmtDate(lastPaid)}` : ' ';
         document.getElementById('summaryUnpaid').innerText = RecordsManager.money(unpaid);
         const us = document.getElementById('summaryUnpaidSub');
-        if (oldest) { const dd = RecordsManager.daysSince(oldest); us.textContent = `Oldest ${dd}d`; us.className = `text-[10px] leading-none mt-1 truncate font-semibold ${dd > 30 ? 'text-red-300' : 'text-amber-300'}`; }
-        else { us.textContent = unpaid > 0 ? 'Upcoming only' : (scoped.length ? 'All settled' : ' '); us.className = 'text-[10px] leading-none mt-1 truncate text-slate-400'; }
+        if (oldest) { const dd = RecordsManager.daysSince(oldest); us.textContent = `Oldest ${dd}d`; us.className = `mt-1 text-[11px] truncate font-semibold ${dd > 30 ? 'text-red-300' : 'text-amber-300'}`; }
+        else { us.textContent = unpaid > 0 ? 'Upcoming only' : (scoped.length ? 'All settled' : ' '); us.className = 'mt-1 text-[11px] truncate text-slate-400'; }
         document.getElementById('recMonthText').textContent = RecordsManager.monthLabel(start, end);
 
         const rows = scoped.filter(r => !q || `${r.Subject_Code} ${r.University} ${r.College}`.toLowerCase().includes(q))
