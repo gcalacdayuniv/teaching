@@ -141,28 +141,27 @@ export function ensureLottoSchema(env) {
 }
 
 async function upsertResult(env, r, source) {
-  // An official (web) result may replace a hand-typed one, never the other way round.
-  // A saved web result that still lacks the pot or the winners count stays open: a later fetch fills the gaps
-  // (a value already saved is never replaced by an empty one).
   await env.DB.prepare(`INSERT INTO Lotto_Results (Game, Draw_Date, Numbers, Jackpot, Winners, Source) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(Game, Draw_Date) DO UPDATE SET Numbers = excluded.Numbers,
-      Jackpot = CASE WHEN excluded.Jackpot IS NOT NULL AND excluded.Jackpot > 0 THEN excluded.Jackpot ELSE Lotto_Results.Jackpot END,
-      Winners = COALESCE(excluded.Winners, Lotto_Results.Winners), Source = excluded.Source, Fetched_At = CURRENT_TIMESTAMP
-    WHERE excluded.Source = 'web' AND (Lotto_Results.Source = 'manual' OR Lotto_Results.Jackpot IS NULL OR Lotto_Results.Jackpot <= 0 OR Lotto_Results.Winners IS NULL)`)
+    ON CONFLICT(Game, Draw_Date) DO UPDATE SET Numbers = excluded.Numbers, Jackpot = excluded.Jackpot, Winners = excluded.Winners, Source = excluded.Source, Fetched_At = CURRENT_TIMESTAMP`)
     .bind(r.game, r.date, r.numbers.join('-'), r.jackpot, r.winners, source).run();
 }
 
-// Pull results for the given draw dates (a range). Only draws not yet saved from the web are added.
+// Pull results for the given draw dates (a range). Draws already saved from the web are left alone, except those
+// still missing the pot or winners count, and draws of the last 3 days (the site fills these in after the draw):
+// those are re-read and updated when the site shows something different. A value already saved is never blanked.
 export async function fetchLottoResults(env, dates, { force = false, fetcher = fetch } = {}) {
   await ensureLottoSchema(env);
   const today = manilaTodayIso();
   const want = [...new Set(dates)].filter((d) => ISO.test(d) && d <= today).sort().reverse().slice(0, 93);
   if (!want.length) return { added: 0, updated: 0, missing: [], error: null };
   const from = want[want.length - 1], to = want[0];
-  // "have" = official results that are complete. One with no pot or no winners count yet stays open for updating.
-  const have = new Set((await env.DB.prepare("SELECT Game, Draw_Date FROM Lotto_Results WHERE Source = 'web' AND Draw_Date >= ? AND Jackpot > 0 AND Winners IS NOT NULL").bind(from).all()).results.map((r) => `${r.Game}|${r.Draw_Date}`));
-  const saved = new Set((await env.DB.prepare("SELECT Game, Draw_Date FROM Lotto_Results WHERE Source = 'web' AND Draw_Date >= ?").bind(from).all()).results.map((r) => `${r.Game}|${r.Draw_Date}`));
-  const missing = () => want.flatMap((d) => gamesDrawnOn(d).filter((g) => force || !have.has(`${g}|${d}`)).map((game) => ({ game, date: d })));
+  const recent = addDays(today, -3);
+  const rows = (await env.DB.prepare("SELECT Game, Draw_Date, Numbers, Jackpot, Winners, Source FROM Lotto_Results WHERE Draw_Date >= ?").bind(from).all()).results;
+  const saved = new Map(rows.map((r) => [`${r.Game}|${r.Draw_Date}`, r]));
+  // "have" = official, complete and settled. No pot, no winners count, or a very recent draw stays open.
+  const have = new Set(rows.filter((r) => r.Source === 'web' && r.Jackpot > 0 && r.Winners != null && r.Draw_Date < recent).map((r) => `${r.Game}|${r.Draw_Date}`));
+  const seen = new Set();
+  const missing = () => want.flatMap((d) => gamesDrawnOn(d).filter((g) => force || !(have.has(`${g}|${d}`) || seen.has(`${g}|${d}`))).map((game) => ({ game, date: d })));
   let added = 0, updated = 0, error = null;
   for (const p of pagesFor(from, to)) {
     if (!missing().length) break;
@@ -172,10 +171,12 @@ export async function fetchLottoResults(env, dates, { force = false, fetcher = f
       for (const e of acceptEntries(parseLottoText(htmlToText(html)), { pageDate: p.date, from, to })) {
         const k = `${e.game}|${e.date}`;
         if (have.has(k) && !force) continue;
-        await upsertResult(env, e, 'web');
-        if (!saved.has(k)) added++; else if (!have.has(k)) updated++;
-        saved.add(k);
-        if (e.jackpot > 0 && e.winners != null) have.add(k);
+        const old = saved.get(k);
+        const merged = { game: e.game, date: e.date, numbers: e.numbers, jackpot: e.jackpot > 0 ? e.jackpot : (old && old.Jackpot > 0 ? old.Jackpot : e.jackpot), winners: e.winners != null ? e.winners : (old ? old.Winners : null) };
+        if (!old) { await upsertResult(env, merged, 'web'); added++; }
+        else if (old.Source === 'manual' || old.Numbers !== merged.numbers.join('-') || old.Jackpot !== merged.jackpot || old.Winners !== merged.winners) { await upsertResult(env, merged, 'web'); updated++; }
+        saved.set(k, { ...merged, Numbers: merged.numbers.join('-'), Jackpot: merged.jackpot, Winners: merged.winners, Source: 'web' });
+        seen.add(k);
       }
     } catch (e) { error = String(e.message || e); }
   }
