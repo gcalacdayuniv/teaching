@@ -146,7 +146,7 @@ export const FinanceManager = {
                 this._rangeInit = true;
                 if (firstLoad && this.restoreDateRange()) {
                     // saved range applied
-                } else if (!fromInput.value) {
+                } else if (firstLoad && !fromInput.value) {
                     const now = new Date();
                     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
                     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
