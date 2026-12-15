@@ -29,11 +29,8 @@ export const FinanceViews = {
 
         if (!document.getElementById('finViewSwitch')) {
             document.getElementById('financeGroupsContainer')?.insertAdjacentHTML('beforebegin', `
-                <div class="shrink-0 flex items-center gap-2">
-                    <div id="finViewSwitch" role="tablist" aria-label="Ledger view" class="flex-1 flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">
-                        ${VIEWS.map(v => `<button type="button" role="tab" data-view="${v.id}" class="flex-1 px-2 py-1 rounded-[10px] transition flex items-center justify-center gap-1.5"><i class="fas ${v.icon}"></i><span>${v.label}</span></button>`).join('')}
-                    </div>
-                    <button type="button" id="finLevelBtn" title="Group order settings" aria-label="Group order settings" aria-expanded="false" class="w-8 h-8 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-lg shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-sliders"></i></button>
+                <div id="finViewRow" class="shrink-0 flex items-center gap-2">
+                    <div id="finViewSwitch" class="shrink-0"></div>
                 </div>
                 <div id="finLevelPanel" class="hidden shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-3"></div>
             `);
@@ -41,7 +38,6 @@ export const FinanceViews = {
                 const btn = e.target.closest('button[data-view]');
                 if (btn) this.setLedgerView(btn.dataset.view);
             });
-            document.getElementById('finLevelBtn').addEventListener('click', () => this.toggleLevelPanel());
             const panel = document.getElementById('finLevelPanel');
             panel.addEventListener('click', (e) => {
                 const b = e.target.closest('button[data-move]');
@@ -85,19 +81,17 @@ export const FinanceViews = {
         const panel = document.getElementById('finLevelPanel');
         const open = force ?? panel.classList.contains('hidden');
         panel.classList.toggle('hidden', !open);
-        document.getElementById('finLevelBtn')?.setAttribute('aria-expanded', String(open));
-        if (open) this.renderLevelPanel();
+                if (open) this.renderLevelPanel();
     },
 
+    // One two-state button: shows the current view, tap to switch to the other
     paintViewSwitch() {
-        document.querySelectorAll('#finViewSwitch button').forEach(btn => {
-            const on = btn.dataset.view === this.ledgerView;
-            btn.setAttribute('aria-selected', on ? 'true' : 'false');
-            btn.className = `flex-1 px-2 py-1 rounded-[10px] transition flex items-center justify-center gap-1.5 ${on ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`;
-        });
-        // Group order only applies to the grouped view
-        const gear = document.getElementById('finLevelBtn');
-        if (gear) gear.style.display = this.ledgerView === 'grouped' ? '' : 'none';
+        const cur = VIEWS.find(x => x.id === this.ledgerView) || VIEWS[0], next = VIEWS.find(x => x.id !== cur.id);
+        const host = document.getElementById('finViewSwitch');
+        if (host) host.innerHTML = `<button type="button" data-view="${next.id}" aria-label="Showing ${cur.label}. Switch to ${next.label}" title="Switch to ${next.label}" class="h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shadow-sm flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition"><i class="fas ${cur.icon} text-blue-500"></i><span>${cur.label}</span><i class="fas fa-right-left text-[9px] text-slate-300"></i></button>`;
+        // Group order (in the More menu) only applies to the grouped view
+        const item = document.querySelector('#finMoreMenu [data-more="order"]');
+        if (item) item.style.display = this.ledgerView === 'grouped' ? '' : 'none';
         if (this.ledgerView !== 'grouped') this.toggleLevelPanel(false);
     },
 
@@ -124,8 +118,9 @@ export const FinanceViews = {
 
         bar.insertAdjacentHTML('afterbegin', `
             <div class="relative">
-                <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-8 h-8 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg shadow-sm flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
+                <button id="finMoreBtn" type="button" title="More" aria-haspopup="menu" aria-expanded="false" class="w-8 h-8 bg-gray-50 border border-gray-200 hover:border-gray-300 text-slate-600 rounded-xl flex items-center justify-center"><i class="fas fa-ellipsis-vertical"></i></button>
                 <div id="finMoreMenu" role="menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-30">
+                    ${makeItem('fa-arrow-down-1-9', 'text-slate-500', 'Group order', 'data-more="order"')}
                     ${makeItem('fa-scale-balanced', 'text-blue-500', 'Balance sheet', 'data-more="balance"')}
                     ${makeItem('fa-tags', 'text-violet-500', 'Tag cleanup', 'data-more="tagup"')}
                     ${makeItem('fa-rotate', 'text-amber-500', 'Recurring', 'data-more="recurring"')}
@@ -139,7 +134,7 @@ export const FinanceViews = {
         ['finRecurringBtn', 'finImportBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
 
         // Undo / redo: two small icons in the card header, greyed out when there is nothing to do
-        const hbtn = 'w-8 h-8 bg-white border border-slate-200 text-slate-600 rounded-lg shadow-sm flex items-center justify-center disabled:opacity-35 text-sm';
+        const hbtn = 'w-8 h-8 bg-gray-50 border border-gray-200 text-slate-600 rounded-xl flex items-center justify-center disabled:opacity-35 text-xs';
         bar.insertAdjacentHTML('afterbegin', `
             <button type="button" id="finUndoBtn" class="${hbtn}" aria-label="Undo" title="Undo" disabled><i class="fas fa-rotate-left"></i></button>
             <button type="button" id="finRedoBtn" class="${hbtn}" aria-label="Redo" title="Redo" disabled><i class="fas fa-rotate-right"></i></button>`);
@@ -164,7 +159,8 @@ export const FinanceViews = {
             if (!it) return;
             close();
             const a = it.dataset.more;
-            if (a === 'balance') this.openBalance();
+            if (a === 'order') this.toggleLevelPanel(true);
+            else if (a === 'balance') this.openBalance();
             else if (a === 'tagup') this.openTagUp();
             else if (a === 'recurring') this.openRecurringModal();
             else if (a === 'import') this.openImportModal();

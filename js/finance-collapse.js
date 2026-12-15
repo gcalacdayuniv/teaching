@@ -40,19 +40,19 @@ export const FinanceCollapse = {
         };
         wire('finDateChip', 'finDateRow', 'dates', 'finDateChevron', 'flex');
 
-        // Search: an icon at the far right of the view row (after the group-order button) reveals the search box
-        const levelBtn = document.getElementById('finLevelBtn');
-        const wrap = document.getElementById('finSearchWrap');
-        if (levelBtn && wrap && !document.getElementById('finSearchToggle')) {
-            levelBtn.insertAdjacentHTML('afterend', `<button type="button" id="finSearchToggle" title="Search and filters" aria-label="Search and filters" aria-expanded="false" class="relative w-8 h-8 bg-white border border-slate-200 text-slate-500 hover:text-slate-800 rounded-lg shadow-sm flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass"></i><span id="finSearchDot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-blue-600 ring-2 ring-white"></span></button>`);
-            this._setSearchOpen = (open) => {
-                wrap.style.display = open ? '' : 'none';
-                document.getElementById('finSearchToggle').setAttribute('aria-expanded', String(open));
-                if (open) document.getElementById('finSearchInput')?.focus();
-            };
-            document.getElementById('finSearchToggle').addEventListener('click', () => this._setSearchOpen(wrap.style.display === 'none'));
-            wrap.style.display = 'none';
+        // Search sits on the same row as the view switch: the input and filter button move up next to it
+        const row = document.getElementById('finViewRow'), wrap = document.getElementById('finSearchWrap');
+        const inputRow = wrap?.firstElementChild;
+        if (row && inputRow && !row.contains(inputRow)) {
+            inputRow.classList.add('flex-1', 'min-w-0');
+            inputRow.classList.replace('gap-2', 'gap-1.5');
+            row.appendChild(inputRow);
+            const input = document.getElementById('finSearchInput');
+            if (input) { input.placeholder = 'Search records'; input.className = input.className.replace('py-2', 'py-1.5').replace('rounded-xl', 'rounded-xl h-9'); }
+            const fb = document.getElementById('finFilterBtn');
+            if (fb) fb.className = fb.className.replace('w-10 h-10', 'w-9 h-9');
         }
+        this._setSearchOpen = (open) => { if (open) document.getElementById('finSearchInput')?.focus(); };
         this.syncCollapse();
     },
 

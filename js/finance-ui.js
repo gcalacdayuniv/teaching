@@ -22,16 +22,16 @@ export const FinanceUI = {
         const financeHtml = `
         <div id="financePanel" class="app-view hidden flex-col w-full max-w-4xl mx-auto space-y-2 pb-2">
 
-            <div id="finSummary" role="button" tabindex="0" aria-label="Open charts and reports" onclick="FinanceManager.openCharts()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" class="shrink-0 cursor-pointer active:scale-[0.99] transition rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4">
+            <div id="finSummary" role="button" tabindex="0" aria-label="Open charts and reports" onclick="FinanceManager.openCharts()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" class="shrink-0 cursor-pointer active:scale-[0.99] transition rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-4 py-3 shadow-md relative overflow-hidden flex items-center justify-between gap-3">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
                 <div class="relative min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <p class="text-xs font-medium text-slate-300 uppercase tracking-wider"><span id="finNetLabel">Net Income</span> <i class="fas fa-chart-column ml-1 text-[10px] opacity-70"></i></p>
                     </div>
-                    <p class="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight truncate" id="finNetBalance">₱0.00</p>
-                    <button type="button" id="finCashLine" class="mt-1.5 -ml-1 px-1 py-1 text-[11px] text-slate-300 hover:text-white flex items-center" aria-label="Open balance sheet"></button>
+                    <p class="text-2xl sm:text-3xl font-extrabold mt-0.5 tracking-tight truncate" id="finNetBalance">₱0.00</p>
+                    <button type="button" id="finCashLine" class="mt-0.5 -ml-1 px-1 py-0.5 text-[11px] text-slate-300 hover:text-white flex items-center" aria-label="Open balance sheet"></button>
                 </div>
-                <div class="relative shrink-0 text-right space-y-1.5">
+                <div class="relative shrink-0 text-right space-y-1">
                     <p class="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider leading-none"><i class="fas fa-arrow-down mr-1"></i>Income</p>
                     <p class="text-xs font-bold leading-none" id="finTotalIncome">₱0.00</p>
                     <p class="text-[10px] font-semibold text-rose-300 uppercase tracking-wider leading-none pt-1"><i class="fas fa-arrow-up mr-1"></i>Expense</p>
@@ -39,15 +39,8 @@ export const FinanceUI = {
                 </div>
             </div>
 
-            <div class="shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-2.5">
-                <div class="flex justify-between items-center">
-                    <h3 class="font-bold text-gray-800 text-sm sm:text-base flex items-center gap-2">
-                        <i class="fas fa-book text-blue-500"></i> Ledgers & Categories
-                    </h3>
-                    <div id="finToolbar" class="flex gap-2 items-center"></div>
-                </div>
-
-                <div class="flex items-center gap-2 mt-2">
+            <div class="shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-2">
+                <div class="flex items-center gap-1.5">
                     <button id="finPrevMonthBtn" class="w-8 h-8 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Previous Month" aria-label="Previous month">
                         <i class="fas fa-chevron-left"></i>
                     </button>
@@ -57,6 +50,7 @@ export const FinanceUI = {
                     <button id="finNextMonthBtn" class="w-8 h-8 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Next Month" aria-label="Next month">
                         <i class="fas fa-chevron-right"></i>
                     </button>
+                    <div id="finToolbar" class="flex gap-1.5 items-center shrink-0 pl-1"></div>
                 </div>
 
                 <div id="finDateRow" class="hidden items-center gap-1 sm:gap-2 w-full pt-2">
