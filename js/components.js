@@ -361,18 +361,18 @@ export function injectComponents() {
         </div>
 
         <div id="viewPanel" class="app-view hidden max-w-3xl mx-auto flex-col space-y-2 pb-28">
-            <div class="shrink-0 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-5 py-5 shadow-md relative overflow-hidden flex items-center justify-between gap-4">
+            <div class="shrink-0 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 text-white px-4 py-3 shadow-md relative overflow-hidden flex items-center justify-between gap-3">
                 <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-blue-500/20 blur-2xl pointer-events-none"></div>
                 <div class="relative grid grid-cols-2 gap-3 flex-1 min-w-0">
                     <div id="cardPaid" role="button" tabindex="0" aria-label="Paid summary" class="min-w-0 cursor-pointer active:scale-[.98] transition">
                         <p class="text-xs font-medium text-emerald-300 uppercase tracking-wider"><i class="fas fa-circle-check mr-1 text-[10px]"></i>Paid</p>
-                        <p class="text-xl sm:text-3xl font-extrabold mt-1 tracking-tight truncate" id="summaryPaid">₱0.00</p>
-                        <p class="mt-1 text-[11px] text-slate-300 truncate" id="summaryPaidSub">&nbsp;</p>
+                        <p class="text-xl sm:text-2xl font-extrabold mt-0.5 tracking-tight truncate" id="summaryPaid">₱0.00</p>
+                        <p class="mt-0.5 text-[11px] text-slate-300 truncate" id="summaryPaidSub">&nbsp;</p>
                     </div>
                     <div id="cardUnpaid" role="button" tabindex="0" aria-label="Unpaid summary" class="min-w-0 cursor-pointer active:scale-[.98] transition">
                         <p class="text-xs font-medium text-amber-300 uppercase tracking-wider"><i class="fas fa-hourglass-half mr-1 text-[10px]"></i>Unpaid</p>
-                        <p class="text-xl sm:text-3xl font-extrabold mt-1 tracking-tight truncate" id="summaryUnpaid">₱0.00</p>
-                        <p class="mt-1 text-[11px] truncate text-slate-400" id="summaryUnpaidSub">&nbsp;</p>
+                        <p class="text-xl sm:text-2xl font-extrabold mt-0.5 tracking-tight truncate" id="summaryUnpaid">₱0.00</p>
+                        <p class="mt-0.5 text-[11px] truncate text-slate-400" id="summaryUnpaidSub">&nbsp;</p>
                     </div>
                 </div>
                 <div id="cardRendered" role="button" tabindex="0" aria-label="Rendered hours summary" class="relative shrink-0 text-right cursor-pointer active:scale-[.98] transition">
@@ -382,14 +382,8 @@ export function injectComponents() {
                 </div>
             </div>
 
-            <div class="shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-2.5">
-                <div class="flex justify-between items-center">
-                    <h3 class="font-bold text-gray-800 text-sm sm:text-base flex items-center gap-2"><i class="fas fa-chalkboard-user text-blue-500"></i> Teaching Sessions</h3>
-                    <div class="flex gap-2 items-center">
-                        <button id="recSearchBtn" type="button" aria-expanded="false" class="w-8 h-8 rounded-xl bg-gray-100 text-gray-500 hover:text-blue-600 border border-gray-200 flex items-center justify-center" title="Search" aria-label="Search sessions"><i class="fas fa-magnifying-glass text-xs"></i></button>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 mt-2">
+            <div class="shrink-0 bg-white rounded-2xl shadow-sm border border-gray-100 p-2">
+                <div class="flex items-center gap-1.5">
                     <button id="prevMonthBtn" type="button" class="w-8 h-8 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Previous month" aria-label="Previous month"><i class="fas fa-chevron-left"></i></button>
                     <button id="recMonthChip" type="button" aria-expanded="false" class="flex-1 min-w-0 h-8 px-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-calendar-days text-blue-500 text-xs"></i><span id="recMonthText" class="truncate">This month</span><i class="fas fa-chevron-down text-[10px] text-slate-400"></i></button>
                     <button id="nextMonthBtn" type="button" class="w-8 h-8 text-gray-500 hover:text-blue-600 transition outline-none bg-gray-100 hover:bg-blue-50 rounded-xl border border-gray-200 shrink-0" title="Next month" aria-label="Next month"><i class="fas fa-chevron-right"></i></button>
@@ -402,10 +396,6 @@ export function injectComponents() {
                         <button id="clearDatesBtn" type="button" class="text-gray-400 hover:text-red-500 px-2 py-1.5 transition outline-none" title="Show all time" aria-label="Show all time"><i class="fas fa-times"></i></button>
                     </div>
                 </div>
-                <div id="recSearchRow" style="display:none" class="relative pt-2">
-                    <i class="fas fa-magnifying-glass absolute left-3 top-1/2 mt-1 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
-                    <input id="recSearch" type="search" autocomplete="off" aria-label="Search sessions" placeholder="Search subject or school" class="w-full h-9 pl-8 pr-3 rounded-xl bg-gray-50 border border-gray-200 text-sm outline-none focus:border-blue-400">
-                </div>
             </div>
 
             <div class="flex items-center gap-2">
@@ -415,7 +405,12 @@ export function injectComponents() {
                     <button class="record-tab py-2 rounded-[10px] text-xs font-bold text-slate-500" data-type="Paid" role="tab">Paid</button>
                 </div>
                 <input type="hidden" id="filterType" value="Rendered">
-                <button id="recViewToggle" type="button" class="h-9 px-3 shrink-0 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 flex items-center gap-1.5" title="Group by week or subject"><i class="fas fa-layer-group text-[10px]"></i><span id="recViewText">By week</span></button>
+                <button id="recViewToggle" type="button" class="h-9 px-3 shrink-0 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shadow-sm flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition" title="Switch between week and subject"><i class="fas fa-layer-group text-blue-500"></i><span id="recViewText">By week</span><i class="fas fa-right-left text-[9px] text-slate-300"></i></button>
+            </div>
+
+            <div class="relative">
+                <i class="fas fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                <input id="recSearch" type="search" autocomplete="off" aria-label="Search sessions" placeholder="Search subject or school" class="w-full h-9 pl-8 pr-3 rounded-xl bg-white border border-slate-200 text-sm outline-none focus:border-blue-400">
             </div>
 
             <div id="recSelBar" style="display:none" class="sticky top-2 z-20 rounded-2xl bg-slate-800 text-white shadow-lg px-3 py-2 flex items-center gap-2">

@@ -53,13 +53,6 @@ export const RecordsManager = {
             chip.setAttribute('aria-expanded', String(open));
         });
         document.getElementById('recSearch')?.addEventListener('input', () => RecordsManager.render());
-        document.getElementById('recSearchBtn')?.addEventListener('click', () => {
-            const row = document.getElementById('recSearchRow'), btn = document.getElementById('recSearchBtn'), input = document.getElementById('recSearch');
-            const open = row.style.display === 'none';
-            row.style.display = open ? 'block' : 'none';
-            btn.setAttribute('aria-expanded', String(open));
-            if (open) input.focus(); else if (input.value) { input.value = ''; RecordsManager.render(); }
-        });
         // Group cards fold like the Finances groups
         document.getElementById('dataTableBody')?.addEventListener('click', (e) => {
             const h = e.target.closest('[data-group-toggle]'); if (!h) return;
