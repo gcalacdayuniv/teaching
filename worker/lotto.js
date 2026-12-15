@@ -198,7 +198,7 @@ export async function lottoCron(env) {
 }
 
 // ---------- actions ----------
-export const LOTTO_ACTIONS = new Set(['get_lotto', 'save_lotto_bet', 'delete_lotto_bet', 'save_lotto_result', 'claim_lotto_bet', 'fetch_lotto_results']);
+export const LOTTO_ACTIONS = new Set(['get_lotto', 'save_lotto_bet', 'delete_lotto_bet', 'save_lotto_result', 'delete_lotto_result', 'claim_lotto_bet', 'fetch_lotto_results']);
 
 export async function handleLotto(env, body, userId, fetcher = fetch) {
   await ensureLottoSchema(env);
@@ -250,6 +250,12 @@ export async function handleLotto(env, body, userId, fetcher = fetch) {
   }
   if (body.action === 'delete_lotto_bet') {
     await env.DB.prepare('DELETE FROM Lotto_Bets WHERE Bet_ID = ? AND User_ID = ?').bind(body.id, userId).run();
+    return { status: 'success' };
+  }
+
+  if (body.action === 'delete_lotto_result') {
+    if (!LOTTO_GAMES[body.game] || !ISO.test(body.date || '')) return err('Pick a draw.');
+    await env.DB.prepare('DELETE FROM Lotto_Results WHERE Game = ? AND Draw_Date = ?').bind(body.game, body.date).run();
     return { status: 'success' };
   }
 

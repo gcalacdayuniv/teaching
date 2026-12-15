@@ -251,7 +251,7 @@ export const LottoManager = {
             if (!r) return `<div class="px-3 py-2 flex justify-between items-center gap-2"><div class="text-xs"><span class="font-bold text-slate-800">${esc(g.short)}</span> <span class="text-slate-500">${fmtShort(date)}</span></div><button type="button" data-act="enter" data-game="${esc(game)}" data-date="${esc(date)}" class="text-[11px] font-semibold text-red-700">Enter result</button></div>`;
             const mine = mineFor(game, date);
             const info = [r.Jackpot ? 'Pot ' + peso(r.Jackpot) : '', r.Winners != null ? r.Winners + (r.Winners === 1 ? ' winner' : ' winners') : '', r.Source === 'manual' ? 'typed' : ''].filter(Boolean).join(' · ');
-            return `<div class="px-3 py-2"><div class="flex justify-between items-baseline gap-2 text-xs"><span class="min-w-0"><span class="font-bold text-slate-800">${esc(g.short)}</span> <span class="text-slate-500">${fmtShort(date)}</span></span><span class="text-slate-500 text-right">${esc(info)}</span></div><div class="flex flex-wrap gap-1 mt-1">${nums(r.Numbers).map((n) => this.ball(n, mine.has(n) ? 'bg-emerald-500 text-white' : 'bg-rose-100 text-rose-700')).join('')}</div></div>`;
+            return `<div class="px-3 py-2"><div class="flex justify-between items-baseline gap-2 text-xs"><span class="min-w-0"><span class="font-bold text-slate-800">${esc(g.short)}</span> <span class="text-slate-500">${fmtShort(date)}</span></span><span class="text-slate-500 text-right">${esc(info)}</span></div><div class="flex flex-wrap gap-1 mt-1">${nums(r.Numbers).map((n) => this.ball(n, mine.has(n) ? 'bg-emerald-500 text-white' : 'bg-rose-100 text-rose-700')).join('')}<button type="button" data-act="delres" data-game="${esc(game)}" data-date="${esc(date)}" class="ml-auto self-center text-slate-300 hover:text-red-500 px-2 py-1" aria-label="Delete this result"><i class="fas fa-trash-can text-xs"></i></button></div></div>`;
         }).join('');
         return head + `<p class="text-[11px] text-slate-500">${rows.length} draw${rows.length === 1 ? '' : 's'}</p><div class="bg-white border border-slate-200 rounded-2xl shadow-sm divide-y divide-slate-100">${list}</div>`;
     },
@@ -266,6 +266,7 @@ export const LottoManager = {
         if (b.dataset.act === 'claim') this.claimBet(b.dataset.id, b.dataset.claimed === '1');
         if (b.dataset.act === 'edit') this.openBet(b.dataset.id);
         if (b.dataset.act === 'del') this.delBet(b.dataset.id);
+        if (b.dataset.act === 'delres') this.delResult(b.dataset.game, b.dataset.date);
     },
 
     // ---- forms ----
@@ -368,6 +369,13 @@ export const LottoManager = {
         if (!confirm('Delete this bet?')) return;
         try { await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'delete_lotto_bet', id }); } catch { this.say('You are offline.'); return; }
         await this.refresh();
+    },
+    async delResult(game, date) {
+        if (!confirm('Delete this draw result? Fetching again can bring an official one back.')) return;
+        try { const r = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'delete_lotto_result', game, date }); if (r?.status !== 'success') { this.say(r?.message || 'Could not delete.'); return; } }
+        catch { this.say('You are offline.'); return; }
+        this.results = this.results.filter((x) => !(x.Game === game && x.Draw_Date === date));
+        this.render();
     },
     openResult(game, date) {
         this._res = { game, date };
