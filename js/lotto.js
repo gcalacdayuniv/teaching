@@ -141,13 +141,13 @@ export const LottoManager = {
         const btn = document.getElementById('lottoFetchBtn');
         if (btn && !quiet) btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Fetching…';
         try {
-            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'fetch_lotto_results', ...(quiet ? { days: 3 } : { from: document.getElementById('lottoFrom').value, to: document.getElementById('lottoTo').value }) });
+            const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'fetch_lotto_results', ...(quiet ? { days: 5 } : { from: document.getElementById('lottoFrom').value, to: document.getElementById('lottoTo').value }) });
             if (res?.status === 'error' && !quiet) this.say(res.message);
             if (res?.status === 'success') {
                 const g = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_lotto', from: document.getElementById('lottoFrom')?.value || undefined });
                 if (g?.status === 'success') { this.bets = g.bets; this.results = g.results; this.today = g.today; }
                 const still = this.missingDraws().length;
-                if (!quiet || res.added) this.say(res.added ? `Got ${res.added} new result${res.added > 1 ? 's' : ''}.` : (res.error ? `Could not get results (${res.error}). You can enter results by hand.` : 'Nothing new. Those draws are already saved, or not posted yet (about 9 PM).'), res.added && !still);
+                if (!quiet || res.added || res.updated) this.say((res.added || res.updated) ? `${res.added ? `Got ${res.added} new result${res.added > 1 ? 's' : ''}` : ''}${res.added && res.updated ? ', ' : ''}${res.updated ? `${res.updated} updated with pot or winners` : ''}.` : (res.error ? `Could not get results (${res.error}). You can enter results by hand.` : 'Nothing new. Those draws are already saved, or not posted yet (about 9 PM).'), res.added && !still);
             } else if (!quiet) this.say(res?.message || 'Fetch failed.');
         } catch { if (!quiet) this.say('You are offline.'); }
         this.busy = false;

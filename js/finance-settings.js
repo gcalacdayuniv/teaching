@@ -23,6 +23,10 @@ export const FinanceSettings = {
         proto.removeItem = function (k) { origRemove.call(this, k); if (this === localStorage && SYNCED.includes(k)) self.queueSettingsPush(); };
         this._rawSet = (k, v) => origSet.call(localStorage, k, v);
         window.addEventListener('pagehide', () => this.pushSettingsNow(true));
+        // iPhone often skips pagehide when the app is swiped away; going to the background is the reliable signal
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.pushSettingsNow(true); });
+        // Coming back to the app picks up settings changed on another device
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !this._settingsReady) this.ensureSettings(); });
     },
 
     currentUserId() {
@@ -41,11 +45,14 @@ export const FinanceSettings = {
     async ensureSettings() {
         const uid = this.currentUserId();
         if (!uid || this._settingsUser === uid) return;
-        this._settingsUser = uid;
+        if (this._settingsLoading) return;
+        this._settingsLoading = true;
         this._settingsReady = false;
+        let loaded = false;
         try {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'get_settings' });
             if (res.status === 'success') {
+                loaded = true;
                 const remote = res.settings || {};
                 if (Object.keys(remote).length) {
                     for (const k of SYNCED) if (typeof remote[k] === 'string') this._rawSet(k, remote[k]);
@@ -55,6 +62,11 @@ export const FinanceSettings = {
                 }
             }
         } catch (e) { /* offline: local values stay in use */ }
+        this._settingsLoading = false;
+        // Not reached the account (offline, cold start): stay "not ready" so this device's defaults are never
+        // pushed over the saved settings, and try again on the next refresh.
+        if (!loaded) return;
+        this._settingsUser = uid;
         this._settingsReady = true;
         if (this._dirty) this.queueSettingsPush();
     },

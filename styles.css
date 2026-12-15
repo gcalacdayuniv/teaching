@@ -244,8 +244,6 @@ input, textarea, select, [contenteditable], td, .select-text {
     color: #1d4ed8;
 }
 .tab-item:active { background: #eef2f9; }
-/* Profile open (from the header avatar): no tab is active */
-body.profile-open .menu-link.tab-item.text-blue-700 { background: transparent !important; color: #64748b; }
 .tab-item:hover { color: inherit; }
 
 /* Floating action button, sitting above the tab bar at the right */

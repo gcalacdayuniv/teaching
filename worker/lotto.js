@@ -141,10 +141,14 @@ export function ensureLottoSchema(env) {
 }
 
 async function upsertResult(env, r, source) {
-  // An official (web) result may replace a hand-typed one, never the other way round
+  // An official (web) result may replace a hand-typed one, never the other way round.
+  // A saved web result that still lacks the pot or the winners count stays open: a later fetch fills the gaps
+  // (a value already saved is never replaced by an empty one).
   await env.DB.prepare(`INSERT INTO Lotto_Results (Game, Draw_Date, Numbers, Jackpot, Winners, Source) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(Game, Draw_Date) DO UPDATE SET Numbers = excluded.Numbers, Jackpot = excluded.Jackpot, Winners = excluded.Winners, Source = excluded.Source, Fetched_At = CURRENT_TIMESTAMP
-    WHERE Lotto_Results.Source = 'manual' AND excluded.Source = 'web'`)
+    ON CONFLICT(Game, Draw_Date) DO UPDATE SET Numbers = excluded.Numbers,
+      Jackpot = CASE WHEN excluded.Jackpot IS NOT NULL AND excluded.Jackpot > 0 THEN excluded.Jackpot ELSE Lotto_Results.Jackpot END,
+      Winners = COALESCE(excluded.Winners, Lotto_Results.Winners), Source = excluded.Source, Fetched_At = CURRENT_TIMESTAMP
+    WHERE excluded.Source = 'web' AND (Lotto_Results.Source = 'manual' OR Lotto_Results.Jackpot IS NULL OR Lotto_Results.Jackpot <= 0 OR Lotto_Results.Winners IS NULL)`)
     .bind(r.game, r.date, r.numbers.join('-'), r.jackpot, r.winners, source).run();
 }
 
@@ -153,11 +157,13 @@ export async function fetchLottoResults(env, dates, { force = false, fetcher = f
   await ensureLottoSchema(env);
   const today = manilaTodayIso();
   const want = [...new Set(dates)].filter((d) => ISO.test(d) && d <= today).sort().reverse().slice(0, 93);
-  if (!want.length) return { added: 0, missing: [], error: null };
+  if (!want.length) return { added: 0, updated: 0, missing: [], error: null };
   const from = want[want.length - 1], to = want[0];
-  const have = new Set((await env.DB.prepare("SELECT Game, Draw_Date FROM Lotto_Results WHERE Source = 'web' AND Draw_Date >= ?").bind(from).all()).results.map((r) => `${r.Game}|${r.Draw_Date}`));
+  // "have" = official results that are complete. One with no pot or no winners count yet stays open for updating.
+  const have = new Set((await env.DB.prepare("SELECT Game, Draw_Date FROM Lotto_Results WHERE Source = 'web' AND Draw_Date >= ? AND Jackpot > 0 AND Winners IS NOT NULL").bind(from).all()).results.map((r) => `${r.Game}|${r.Draw_Date}`));
+  const saved = new Set((await env.DB.prepare("SELECT Game, Draw_Date FROM Lotto_Results WHERE Source = 'web' AND Draw_Date >= ?").bind(from).all()).results.map((r) => `${r.Game}|${r.Draw_Date}`));
   const missing = () => want.flatMap((d) => gamesDrawnOn(d).filter((g) => force || !have.has(`${g}|${d}`)).map((game) => ({ game, date: d })));
-  let added = 0, error = null;
+  let added = 0, updated = 0, error = null;
   for (const p of pagesFor(from, to)) {
     if (!missing().length) break;
     if (p.date && !missing().some((x) => x.date === p.date)) continue;
@@ -167,22 +173,27 @@ export async function fetchLottoResults(env, dates, { force = false, fetcher = f
         const k = `${e.game}|${e.date}`;
         if (have.has(k) && !force) continue;
         await upsertResult(env, e, 'web');
-        if (!have.has(k)) added++;
-        have.add(k);
+        if (!saved.has(k)) added++; else if (!have.has(k)) updated++;
+        saved.add(k);
+        if (e.jackpot > 0 && e.winners != null) have.add(k);
       }
     } catch (e) { error = String(e.message || e); }
   }
   const stillMissing = missing();
-  return { added, missing: stillMissing, error: stillMissing.length ? error : null };
+  return { added, updated, missing: stillMissing, error: stillMissing.length ? error : null };
 }
 
 // Cron helper: after the 9 PM draw, keep trying until today's results are in.
 export async function lottoCron(env) {
   const nowM = new Date(Date.now() + 8 * 3600e3);
-  if (nowM.getUTCHours() < 21) return;
   const today = manilaTodayIso();
-  if (!gamesDrawnOn(today).length) return;
-  await fetchLottoResults(env, [today]);
+  // After the 9 PM draw keep trying for today; earlier (once an hour) only re-check the last 3 days
+  // for results that are still missing a pot or winners count.
+  const late = nowM.getUTCHours() >= 21;
+  if (!late && nowM.getUTCMinutes() >= 15) return;
+  const days = [addDays(today, -3), addDays(today, -2), addDays(today, -1)];
+  if (late) days.push(today);
+  await fetchLottoResults(env, days);
 }
 
 // ---------- actions ----------
