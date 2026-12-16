@@ -425,9 +425,8 @@ export function injectComponents() {
 
             <div id="dataTableBody" class="space-y-3"><p class="py-10 text-center text-sm text-slate-400">Loading…</p></div>
 
-            <div class="flex gap-2 pt-1 pb-2" data-log-actions>
-                <button type="button" onclick="window.FinanceManager?.openRecordForm()" class="flex-1 h-10 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm active:scale-95 transition"><i class="fas fa-wallet mr-1.5"></i>Log transaction</button>
-                <a href="#/log" class="flex-1 h-10 rounded-xl bg-violet-600 text-white text-sm font-bold shadow-sm active:scale-95 transition flex items-center justify-center"><i class="fas fa-pen-to-square mr-1.5"></i>Teaching load</a>
+            <div class="flex justify-center pt-1 pb-2" data-log-actions>
+                <a href="#/log" class="px-4 py-2 rounded-full text-sm font-bold bg-blue-600 text-white shadow-sm active:scale-95 transition"><i class="fas fa-plus mr-1.5"></i>Teaching load</a>
             </div>
         </div>
 
