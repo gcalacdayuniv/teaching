@@ -614,6 +614,12 @@ export const RecordsManager = {
         return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86400000);
     },
 
+    // Pay schedule: teaching on the 1st-15th is paid on the 25th of that month, the 16th-end on the 10th of the next month
+    payDate: (v) => {
+        const [y, m, d] = RecordsManager.day(v).split('-').map(Number);
+        return d <= 15 ? Utils.formatDateYYYYMMDD(new Date(y, m - 1, 25)) : Utils.formatDateYYYYMMDD(new Date(y, m, 10));
+    },
+
     weekStart: (v) => {
         const [y, m, d] = RecordsManager.day(v).split('-').map(Number);
         const dt = new Date(y, m - 1, d);
@@ -645,7 +651,12 @@ export const RecordsManager = {
         let chip;
         if (paid) chip = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-700"><i class="fas fa-check mr-0.5"></i>Paid${r.Date_Paid ? ' ' + RecordsManager.fmtDate(r.Date_Paid) : ''}</span>`;
         else if (days < 0) chip = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Upcoming</span>';
-        else chip = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${days > 30 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">Unpaid${days > 0 ? ' · ' + days + 'd' : ''}</span>`;
+        else {
+            const pd = RecordsManager.payDate(r.Date), late = RecordsManager.daysSince(pd);
+            chip = late > 0
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Overdue · ${late}d</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Pay ${RecordsManager.fmtDate(pd)}</span>`;
+        }
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         return `
             <label data-row class="flex items-start gap-3 px-3 py-2.5 ${paid ? '' : 'cursor-pointer'} rounded-xl transition">
@@ -675,12 +686,19 @@ export const RecordsManager = {
             return true;
         });
 
-        let hours = 0, paid = 0, unpaid = 0, lastPaid = '', oldest = null;
+        let hours = 0, paid = 0, unpaid = 0, lastPaid = '', maxLate = 0, nextPay = '';
         scoped.forEach(r => {
             hours += parseFloat(r.Total_Hours || 0);
             const earn = Utils.parseCurrency(r.Total_Earnings);
             if (r.Payment_Status === 'Paid') { paid += earn; const dp = RecordsManager.day(r.Date_Paid); if (dp > lastPaid) lastPaid = dp; }
-            else { unpaid += earn; const dd = RecordsManager.day(r.Date); if (RecordsManager.daysSince(dd) >= 0 && (oldest === null || dd < oldest)) oldest = dd; }
+            else {
+                unpaid += earn;
+                const dd = RecordsManager.day(r.Date);
+                if (RecordsManager.daysSince(dd) >= 0) {
+                    const pd = RecordsManager.payDate(dd), late = RecordsManager.daysSince(pd);
+                    if (late > 0) maxLate = Math.max(maxLate, late); else if (!nextPay || pd < nextPay) nextPay = pd;
+                }
+            }
         });
         document.getElementById('summaryHours').innerText = hours % 1 ? hours.toFixed(1) : hours;
         document.getElementById('summarySessions').textContent = `${scoped.length} session${scoped.length === 1 ? '' : 's'}`;
@@ -688,8 +706,9 @@ export const RecordsManager = {
         document.getElementById('summaryPaidSub').textContent = lastPaid ? `Last ${RecordsManager.fmtDate(lastPaid)}` : ' ';
         document.getElementById('summaryUnpaid').innerText = RecordsManager.money(unpaid);
         const us = document.getElementById('summaryUnpaidSub');
-        if (oldest) { const dd = RecordsManager.daysSince(oldest); us.textContent = `Oldest ${dd}d`; us.className = `mt-1 text-[11px] truncate font-semibold ${dd > 30 ? 'text-red-300' : 'text-amber-300'}`; }
-        else { us.textContent = unpaid > 0 ? 'Upcoming only' : (scoped.length ? 'All settled' : ' '); us.className = 'mt-1 text-[11px] truncate text-slate-400'; }
+        if (maxLate) { us.textContent = `Overdue ${maxLate}d`; us.className = 'mt-0.5 text-[11px] truncate font-semibold text-red-300'; }
+        else if (nextPay) { us.textContent = `Pay ${RecordsManager.fmtDate(nextPay)}`; us.className = 'mt-0.5 text-[11px] truncate font-semibold text-amber-300'; }
+        else { us.textContent = unpaid > 0 ? 'Upcoming only' : (scoped.length ? 'All settled' : ' '); us.className = 'mt-0.5 text-[11px] truncate text-slate-400'; }
         document.getElementById('recMonthText').textContent = RecordsManager.monthLabel(start, end);
 
         const rows = scoped.filter(r => !q || `${r.Subject_Code} ${r.University} ${r.College}`.toLowerCase().includes(q))
