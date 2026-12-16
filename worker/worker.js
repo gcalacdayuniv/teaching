@@ -1,5 +1,5 @@
 import { LOTTO_ACTIONS, handleLotto, lottoCron } from './lotto.js';
-import { CIRCLE_ACTIONS, handleCircle } from './circle.js';
+import { CIRCLE_ACTIONS, handleCircle, prepareSplits, ensureCircleSchema } from './circle.js';
 const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -252,6 +252,8 @@ const SCHEMA_GUARDS = {
   save_settings: ensureSettingsSchema,
   get_budgets: ensureBudgetsSchema,
   get_balance: ensureBalanceSchema,
+  respond_split: ensureBalanceSchema,
+  cancel_split: ensureBalanceSchema,
   save_balance_item: ensureBalanceSchema,
   delete_balance_item: ensureBalanceSchema,
   add_balance_payment: ensureBalanceSchema,
@@ -793,6 +795,20 @@ export default {
 
           const createdIds = [];
           const oweItems = [];
+          // Ids are fixed up front so a split can be tied to its expense (and a retry is harmless)
+          const transIds = body.records.map((r) => r.id ? null : (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r.clientId || '') ? r.clientId.toLowerCase() : crypto.randomUUID()));
+          const splitStatements = [];
+          if (body.records.some((r) => !r.id && r.split)) {
+            await ensureBalanceSchema(env);
+            await ensureCircleSchema(env);
+            for (let ri = 0; ri < body.records.length; ri++) {
+              const r = body.records[ri];
+              if (r.id || !r.split) continue;
+              const sp = await prepareSplits(env, userId, r, transIds[ri]);
+              if (sp.error) return new Response(JSON.stringify({ status: "error", message: sp.error }), { headers: { "content-type": "application/json", ...corsHeaders } });
+              splitStatements.push(...sp.statements);
+            }
+          }
           for (const r of body.records) {
             if (!r.id && r.owe) {
               if (r.type !== 'Expense') return new Response(JSON.stringify({ status: "error", message: "Only an expense can be marked as something you owe." }), { headers: { "content-type": "application/json", ...corsHeaders } });
@@ -800,7 +816,7 @@ export default {
             }
           }
           if (body.records.some(r => !r.id && r.owe)) await ensureBalanceSchema(env);
-          const batchList = body.records.map(record => {
+          const batchList = body.records.map((record, ri) => {
             if (record.id) {
                 return updateStmt.bind(
                   record.date, record.type, record.group, 
@@ -811,7 +827,7 @@ export default {
                 );
             } else {
                 // A client-made id (records saved offline) makes a retry harmless: the same record is never stored twice
-                const transId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(record.clientId || '') ? record.clientId.toLowerCase() : crypto.randomUUID();
+                const transId = transIds[ri];
                 createdIds.push(transId);
                 if (record.owe && record.type === 'Expense') {
                   const due = ISO_DATE.test(record.owe.dueDate || '') && record.owe.dueDate >= record.date ? record.owe.dueDate : null;
@@ -827,7 +843,7 @@ export default {
             }
           });
 
-          await env.DB.batch([...batchList, ...oweItems]);
+          await env.DB.batch([...batchList, ...oweItems, ...splitStatements]);
           return new Response(JSON.stringify({ status: "success", count: batchList.length, createdIds }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 

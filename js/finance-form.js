@@ -358,6 +358,7 @@ export const FinanceForm = {
                     <input id="finOweParty_${idx}" class="hidden fin-sel flex-1" maxlength="120" autocomplete="off" placeholder="Who do you owe?" aria-label="Who you owe">
                     <input id="finOweDue_${idx}" type="date" class="hidden fin-sel w-[8.5rem] shrink-0" aria-label="Due date (optional)" title="Due date (optional)">
                 </div>
+                ${window.CircleManager?.splitHtml(idx) || ''}
                 <input type="hidden" id="finReg_${idx}"><input type="hidden" id="finNec_${idx}">
             </div>
             <input type="hidden" id="finId_${idx}">
@@ -366,6 +367,7 @@ export const FinanceForm = {
         this.decorateEntry(div, idx);
         this.enhanceEntry(div, idx);
         this.wireOwe(div, idx);
+        window.CircleManager?.wireSplit(div, idx);
     },
 
     // "I owe this": only for a new Expense; shows lender + due date and files a linked loan on save.
@@ -498,6 +500,12 @@ export const FinanceForm = {
             }
 
             if (!date || !type || !desc || !amt || isNaN(amt)) continue;
+
+            let split = null;
+            if (!recordId && type === 'Expense') {
+                split = window.CircleManager?.collectSplit(idx, amt) || null;
+                if (split?.error) { alert(split.error); btn.innerHTML = origText; btn.disabled = false; return; }
+            }
             if (!recordId && type === 'Expense' && document.getElementById(`finOwe_${idx}`)?.checked && !(document.getElementById(`finOweParty_${idx}`)?.value || '').trim()) {
                 document.getElementById(`finOweParty_${idx}`)?.focus();
                 btn.innerHTML = origText; btn.disabled = false;
@@ -536,6 +544,7 @@ export const FinanceForm = {
                 regularity: document.getElementById(`finReg_${idx}`)?.value || null,
                 necessity: type === 'Expense' ? (document.getElementById(`finNec_${idx}`)?.value || null) : null,
                 excluded: !!document.getElementById(`finExcl_${idx}`)?.checked,
+                ...(split ? { split } : {}),
                 ...(!recordId && type === 'Expense' && document.getElementById(`finOwe_${idx}`)?.checked
                     ? { owe: { party: (document.getElementById(`finOweParty_${idx}`)?.value || '').trim(), dueDate: document.getElementById(`finOweDue_${idx}`)?.value || null } } : {})
             });

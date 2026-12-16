@@ -45,6 +45,8 @@ export const FinanceUpcoming = {
         document.addEventListener('click', (e) => { if (!panel.classList.contains('hidden') && !e.target.closest('#finBellPanel, #finBellBtn')) this.toggleBell(false); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.toggleBell(false); });
         panel.addEventListener('click', (e) => {
+            const sa = e.target.closest('[data-split-accept],[data-split-decline]');
+            if (sa) { window.CircleManager?.respondSplit(sa.dataset.splitAccept || sa.dataset.splitDecline, 'splitAccept' in sa.dataset); return; }
             const ca = e.target.closest('[data-circle-accept],[data-circle-decline]');
             if (ca) { window.CircleManager?.respond(Number(ca.dataset.circleAccept || ca.dataset.circleDecline), 'circleAccept' in ca.dataset); return; }
             const lc = e.target.closest('[data-lotto-claim]');
