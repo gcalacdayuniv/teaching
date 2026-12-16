@@ -47,6 +47,10 @@ export const AppRouter = {
             window.RecordsManager.show();
         }
 
+        if (targetId === 'accountMenu' && window.CircleManager) {
+            window.CircleManager.load();
+        }
+
         if (targetId === 'lottoPanel' && window.LottoManager) {
             window.LottoManager.refresh();
         }

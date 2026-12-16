@@ -45,6 +45,8 @@ export const FinanceUpcoming = {
         document.addEventListener('click', (e) => { if (!panel.classList.contains('hidden') && !e.target.closest('#finBellPanel, #finBellBtn')) this.toggleBell(false); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.toggleBell(false); });
         panel.addEventListener('click', (e) => {
+            const ca = e.target.closest('[data-circle-accept],[data-circle-decline]');
+            if (ca) { window.CircleManager?.respond(Number(ca.dataset.circleAccept || ca.dataset.circleDecline), 'circleAccept' in ca.dataset); return; }
             const lc = e.target.closest('[data-lotto-claim]');
             if (lc) { window.LottoManager?.claimBet(lc.dataset.lottoClaim, true); return; }
             if (e.target.closest('[data-open-lotto]')) { this.toggleBell(false); location.hash = '#/lotto'; return; }
@@ -110,6 +112,7 @@ export const FinanceUpcoming = {
         } catch (e) { return; }
         this.renderUpcoming();
         window.LottoManager?.refreshQuiet?.();
+        window.CircleManager?.refreshQuiet?.();
     },
 
     // Occurrences up to WINDOW_DAYS ahead for every active rule. The pending one (the rule's next
@@ -166,7 +169,7 @@ export const FinanceUpcoming = {
         const badge = document.getElementById('finBellBadge');
         if (badge) {
             const lw = window.LottoManager?.winCount?.() || 0;
-            const n = due.length + balOverdue + lw;
+            const n = due.length + balOverdue + lw + (window.CircleManager?.count?.() || 0);
             badge.textContent = n > 9 ? '9+' : n;
             badge.classList.toggle('hidden', !n);
             badge.classList.toggle('flex', !!n);
@@ -174,7 +177,7 @@ export const FinanceUpcoming = {
 
         const body = document.getElementById('finBellBody');
         if (!body) return;
-        const lottoHtml = window.LottoManager?.bellHtml?.() || '';
+        const lottoHtml = (window.CircleManager?.bellHtml?.() || '') + (window.LottoManager?.bellHtml?.() || '');
         if (!items.length && !bal.length && !lottoHtml) {
             body.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center"><i class="fas fa-circle-check text-green-500 mr-1.5"></i>You're all caught up.</p>`;
             return;

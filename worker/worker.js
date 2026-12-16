@@ -1,4 +1,5 @@
 import { LOTTO_ACTIONS, handleLotto, lottoCron } from './lotto.js';
+import { CIRCLE_ACTIONS, handleCircle } from './circle.js';
 const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1006,6 +1007,11 @@ export default {
         if (body.action === 'delete_budget') {
           await env.DB.prepare("DELETE FROM Budgets WHERE Budget_ID = ? AND User_ID = ?").bind(body.id, userId).run();
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        // ---------- Circle (friends, by request and acceptance) ----------
+        if (CIRCLE_ACTIONS.has(body.action)) {
+          return new Response(JSON.stringify(await handleCircle(env, body, userId)), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         // ---------- Lotto (results + bets) ----------

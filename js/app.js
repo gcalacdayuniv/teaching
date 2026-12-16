@@ -7,6 +7,7 @@ import { RecordsManager } from './records-viewer.js';
 import { ProfileManager } from './profile.js';
 import { FinanceManager } from './finance.js';
 import { LottoManager } from './lotto.js';
+import { CircleManager } from './circle.js';
 import { PWA } from './pwa.js';
 import { Updater } from './updater.js';
 import { PushManagerUI } from './push.js';
@@ -21,6 +22,7 @@ function initApp() {
         injectComponents();
         FinanceManager.injectComponent();
         LottoManager.injectComponent();
+        CircleManager.injectComponent();
         
         setupUI();
 
