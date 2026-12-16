@@ -715,7 +715,7 @@ export const RecordsManager = {
             .sort((a, b) => RecordsManager.day(type === 'Paid' ? b.Date_Paid : b.Date).localeCompare(RecordsManager.day(type === 'Paid' ? a.Date_Paid : a.Date)) || String(a.Start_Time || '').localeCompare(String(b.Start_Time || '')));
 
         if (!rows.length) {
-            body.innerHTML = `<div class="py-12 text-center"><span class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 inline-flex items-center justify-center mb-3"><i class="far fa-calendar-xmark text-xl"></i></span><p class="font-bold text-slate-700 text-sm">${q ? 'No sessions match your search' : 'No sessions here'}</p><p class="text-xs text-slate-400 mt-1">${q ? 'Try another subject or school.' : 'Try another month, or add your teaching load.'}</p>${q ? '' : '<a href="#/log" class="inline-block mt-3 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Add teaching load</a>'}</div>`;
+            body.innerHTML = `<div data-empty class="py-12 text-center"><span class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 inline-flex items-center justify-center mb-3"><i class="far fa-calendar-xmark text-xl"></i></span><p class="font-bold text-slate-700 text-sm">${q ? 'No sessions match your search' : 'No sessions here'}</p><p class="text-xs text-slate-400 mt-1">${q ? 'Try another subject or school.' : 'Try another month, or add your teaching load.'}</p>${q ? '' : '<a href="#/log" class="inline-block mt-3 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Add teaching load</a>'}</div>`;
             RecordsManager.updateSelection();
             return;
         }

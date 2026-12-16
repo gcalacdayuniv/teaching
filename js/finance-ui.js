@@ -308,7 +308,7 @@ export const FinanceUI = {
     buildEmptyState() {
         const total = (this.rawData.transactions || []).length + (this.rawData.teachingHours || []).length;
         if (total > 0 && this.filtersActive?.()) {
-            return `<div class="text-center py-12 px-4">
+            return `<div data-empty class="text-center py-12 px-4">
                 <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-2xl"><i class="fas fa-magnifying-glass"></i></div>
                 <p class="font-bold text-slate-700">No matches</p>
                 <p class="text-sm text-slate-400 mt-1">Nothing fits this search in the selected dates.</p>
@@ -319,7 +319,7 @@ export const FinanceUI = {
         }
         const btn = (cls, onclick, icon, label) => `<button type="button" onclick="${onclick}" class="px-4 py-2 rounded-full text-sm font-bold ${cls}"><i class="fas ${icon} mr-1.5"></i>${label}</button>`;
         if (total === 0) {
-            return `<div class="text-center py-12 px-4">
+            return `<div data-empty class="text-center py-12 px-4">
                 <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center text-2xl"><i class="fas fa-wallet"></i></div>
                 <p class="font-bold text-slate-700 text-lg">Start your ledger</p>
                 <p class="text-sm text-slate-400 mt-1">Log your first income or expense, or bring in a spreadsheet.</p>
@@ -328,7 +328,7 @@ export const FinanceUI = {
                     ${btn('bg-white border border-slate-200 text-slate-700', "document.getElementById('finMoreBtn')?.click()", 'fa-file-import', 'Import file')}
                 </div></div>`;
         }
-        return `<div class="text-center py-12 px-4">
+        return `<div data-empty class="text-center py-12 px-4">
             <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-2xl"><i class="fas fa-magnifying-glass"></i></div>
             <p class="font-bold text-slate-700">Nothing in this date range</p>
             <p class="text-sm text-slate-400 mt-1">Pick other dates, or add a record for this period.</p>
