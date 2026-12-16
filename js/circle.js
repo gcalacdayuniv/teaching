@@ -22,14 +22,14 @@ export const CircleManager = {
         const form = document.getElementById('profileInlineForm');
         if (!form || document.getElementById('circleCard')) return;
         form.insertAdjacentHTML('afterend', `
-        <div id="circleCard" class="mt-5 bg-white border border-slate-200 rounded-2xl p-4">
+        <div id="circleCard" data-ptab="circle" class="mt-5 bg-white border border-slate-200 rounded-2xl p-4">
             <div class="flex items-center justify-between">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400"><i class="fas fa-user-group mr-1.5"></i>My circle</h3>
                 <span id="circleCount" class="text-[11px] font-bold text-slate-400"></span>
             </div>
             <form id="circleAddForm" class="mt-3 relative" autocomplete="off">
                 <i class="fas fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
-                <input id="circleAddInput" type="search" aria-label="Search people" placeholder="Search people by name or username" class="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-200 bg-gray-50 text-sm outline-none focus:border-blue-400">
+                <input id="circleAddInput" type="search" aria-label="Search people" placeholder="Search by name or username" class="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-200 bg-gray-50 text-sm outline-none focus:border-blue-400">
             </form>
             <div id="circleResults" class="mt-1"></div>
             <p id="circleMsg" class="hidden mt-2 text-xs font-semibold"></p>
@@ -52,7 +52,22 @@ export const CircleManager = {
         document.getElementById('circleList').addEventListener('click', (e) => this.onClick(e));
         document.getElementById('circleCopyBtn').addEventListener('click', () => this.copy(this.code));
         document.getElementById('circleShareBtn').addEventListener('click', () => this.share());
+        document.querySelectorAll('[data-ptab-btn]').forEach((b) => b.addEventListener('click', () => this.showTab(b.dataset.ptabBtn)));
+        this.showTab(this.ptab);
         this.render();
+    },
+
+    ptab: 'account',
+    // Profile is split in three tabs: Account, Circle, Settings
+    showTab(name) {
+        this.ptab = name;
+        document.querySelectorAll('[data-ptab]').forEach((el) => el.classList.toggle('hidden', el.dataset.ptab !== name));
+        document.querySelectorAll('[data-ptab-btn]').forEach((b) => {
+            const on = b.dataset.ptabBtn === name;
+            b.className = `flex-1 py-2 rounded-lg ${on ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`;
+            b.setAttribute('aria-selected', String(on));
+        });
+        if (name === 'circle') this.load();
     },
 
     onClick(e) {
@@ -163,6 +178,8 @@ export const CircleManager = {
     render() {
         const list = document.getElementById('circleList');
         if (!list) return;
+        const pb = document.getElementById('profCircleBadge');
+        if (pb) { pb.textContent = this.incoming.length; pb.classList.toggle('hidden', !this.incoming.length); }
         const code = document.getElementById('circleCode'); if (code && this.code) code.textContent = this.code;
         const cnt = document.getElementById('circleCount'); if (cnt) cnt.textContent = this.friends.length ? `${this.friends.length} friend${this.friends.length > 1 ? 's' : ''}` : '';
         const sect = (title, rows) => rows ? `<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2">${title}</p><ul class="divide-y divide-slate-100">${rows}</ul>` : '';

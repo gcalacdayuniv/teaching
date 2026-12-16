@@ -255,13 +255,19 @@ export function injectComponents() {
             <p id="menuUsername" class="text-slate-500 font-medium"></p>
         </div>
 
-        <div class="mt-5 grid grid-cols-3 text-center border-b border-slate-200 pb-4">
+        <div id="profTabs" role="tablist" class="mt-4 flex bg-slate-100 rounded-xl p-1 text-sm font-bold">
+            <button type="button" role="tab" data-ptab-btn="account" class="flex-1 py-2 rounded-lg">Account</button>
+            <button type="button" role="tab" data-ptab-btn="circle" class="flex-1 py-2 rounded-lg">Circle<span id="profCircleBadge" class="hidden ml-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] leading-[18px] align-middle"></span></button>
+            <button type="button" role="tab" data-ptab-btn="settings" class="flex-1 py-2 rounded-lg">Settings</button>
+        </div>
+
+        <div data-ptab="account" class="mt-5 grid grid-cols-3 text-center border-b border-slate-200 pb-4">
             <div><p id="menuStatTx" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Transactions</p></div>
             <div class="border-x border-slate-200"><p id="menuStatProj" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Projects</p></div>
             <div><p id="menuStatDb" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Databases</p></div>
         </div>
 
-        <form id="profileInlineForm" class="mt-5" autocomplete="off">
+        <form id="profileInlineForm" data-ptab="account" class="mt-5" autocomplete="off">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Details</h3>
                 <div class="flex items-center gap-2">
@@ -280,12 +286,12 @@ export function injectComponents() {
             <label id="profPassRow" class="hidden block mt-3"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Confirm password to save the new photo</span><input id="profAvatarPass" type="password" autocomplete="current-password" class="prof-field" style="background:#fff;border-color:#93c5fd"></label>
         </form>
 
-        <div class="mt-5 space-y-2.5">
+        <div data-ptab="settings" class="mt-5 space-y-2.5">
             <button type="button" onclick="window.openImportDbModal()" class="w-full bg-white border border-slate-200 rounded-xl py-3 font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-database text-slate-400"></i> Import Databases</button>
             <button type="button" onclick="window.openChangePasswordModal()" class="w-full bg-white border border-slate-200 rounded-xl py-3 font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-lock text-slate-400"></i> Change Password</button>
         </div>
 
-        <div class="mt-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div data-ptab="settings" class="mt-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
             <div class="px-4 py-3">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-slate-400"></i> Notifications</span>
@@ -300,7 +306,7 @@ export function injectComponents() {
             </div>
         </div>
 
-        <button type="button" data-logout class="mt-5 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2"><i class="fas fa-power-off"></i> Log Out</button>
+        <button type="button" data-logout data-ptab="settings" class="mt-5 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2"><i class="fas fa-power-off"></i> Log Out</button>
     </section>
         <div id="welcomePanel" class="app-view hidden h-full flex-col items-center justify-center py-10 pb-28">
             <div class="w-full max-w-md mx-auto text-center">
