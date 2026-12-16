@@ -43,6 +43,10 @@ export const AppRouter = {
             initResources(); 
         }
         
+        if (targetId === 'viewPanel' && window.RecordsManager) {
+            window.RecordsManager.show();
+        }
+
         if (targetId === 'lottoPanel' && window.LottoManager) {
             window.LottoManager.refresh();
         }

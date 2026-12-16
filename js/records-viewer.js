@@ -2,6 +2,7 @@ import { CONFIG, Utils, API } from './globals.js';
 
 export const RecordsManager = {
     cachedData: [],
+    _loaded: false,
     openGroups: {},
     view: (() => { try { return localStorage.getItem('teachRecView') === 'subject' ? 'subject' : 'week'; } catch (e) { return 'week'; } })(),
 
@@ -10,13 +11,11 @@ export const RecordsManager = {
         const endInput = document.getElementById('filterEnd');
         const clearDatesBtn = document.getElementById('clearDatesBtn');
 
-        // Automatically default filter strictly to the current month when the module initializes
-        const now = new Date();
-        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-        const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-        
-        if (startInput) startInput.value = Utils.formatDateYYYYMMDD(firstDay);
-        if (endInput) endInput.value = Utils.formatDateYYYYMMDD(lastDay);
+        window.RecordsManager = RecordsManager;
+        // Same rule as My Finances: the saved range comes back (follows the account); "this month" is a rule that
+        // moves to the current month; the first time ever it starts on the current month.
+        if (!RecordsManager.restoreRange()) RecordsManager.setMonthRange();
+        RecordsManager._rangeReady = true;
 
         if (startInput) startInput.addEventListener('change', RecordsManager.fetchData);
         if (endInput) endInput.addEventListener('change', RecordsManager.fetchData);
@@ -119,6 +118,48 @@ export const RecordsManager = {
         
         const cardUnpaid = document.getElementById('cardUnpaid');
         if (cardUnpaid) cardUnpaid.addEventListener('click', () => RecordsManager.openSummaryModal('Unpaid'));
+    },
+
+    monthBounds: () => {
+        const now = new Date();
+        return [Utils.formatDateYYYYMMDD(new Date(now.getFullYear(), now.getMonth(), 1)), Utils.formatDateYYYYMMDD(new Date(now.getFullYear(), now.getMonth() + 1, 0))];
+    },
+    setMonthRange: () => {
+        const [a, b] = RecordsManager.monthBounds();
+        const s = document.getElementById('filterStart'), e = document.getElementById('filterEnd');
+        if (s) s.value = a; if (e) e.value = b;
+    },
+    // "month" = follows the current month; anything else is kept as exact dates (all dates = both empty)
+    saveRange: () => {
+        if (!RecordsManager._rangeReady) return;
+        const from = document.getElementById('filterStart')?.value || '', to = document.getElementById('filterEnd')?.value || '';
+        const [a, b] = RecordsManager.monthBounds();
+        const str = JSON.stringify(from === a && to === b ? { mode: 'month' } : { mode: 'custom', from, to });
+        try { if (localStorage.getItem('finRecRange') !== str) localStorage.setItem('finRecRange', str); } catch (e) { /* optional */ }
+    },
+    restoreRange: () => {
+        let o = null;
+        try { o = JSON.parse(localStorage.getItem('finRecRange') || 'null'); } catch (e) { return false; }
+        const s = document.getElementById('filterStart'), e = document.getElementById('filterEnd');
+        if (!o || !s || !e) return false;
+        if (o.mode === 'month') { RecordsManager.setMonthRange(); return true; }
+        if (o.mode === 'custom') { s.value = o.from || ''; e.value = o.to || ''; return true; }
+        return false;
+    },
+    // Settings arrived from the account (new device / another device changed them)
+    applySettings: () => {
+        const s = document.getElementById('filterStart'), e = document.getElementById('filterEnd');
+        const before = (s?.value || '') + '|' + (e?.value || '');
+        if (!RecordsManager.restoreRange()) return;
+        if (before !== (s.value || '') + '|' + (e.value || '')) { if (RecordsManager._loaded) RecordsManager.render(); RecordsManager.syncRangeUi?.(); }
+    },
+    // Opening the Records tab: a "this month" rule rolls over to the new month; load the data the first time
+    show: () => {
+        window.FinanceManager?.ensureSettings?.().catch?.(() => {});
+        const s = document.getElementById('filterStart'), e = document.getElementById('filterEnd');
+        const before = (s?.value || '') + '|' + (e?.value || '');
+        RecordsManager.restoreRange();
+        if (!RecordsManager._loaded || before !== (s?.value || '') + '|' + (e?.value || '')) RecordsManager.fetchData();
     },
 
     shiftMonth: (offset) => {
@@ -700,10 +741,12 @@ export const RecordsManager = {
     },
 
     fetchData: async () => {
+        RecordsManager.saveRange();
         const body = document.getElementById('dataTableBody');
         body.innerHTML = '<p class="py-12 text-center text-blue-500"><i class="fas fa-spinner fa-spin text-xl"></i></p>';
         try {
             RecordsManager.cachedData = await API.get(CONFIG.ENDPOINTS.GET_DATA);
+            RecordsManager._loaded = true;
             RecordsManager.render();
         } catch (e) {
             body.innerHTML = '<p class="py-12 text-center text-red-500 font-bold text-sm">Failed to load data. Pull to refresh or try again.</p>';
