@@ -63,7 +63,12 @@ export const FinanceUI = {
                 </div>
             </div>
 
-            <div id="financeGroupsContainer" class="space-y-3 pb-4 pr-1">
+            <div id="financeGroupsContainer" class="space-y-3 pb-1 pr-1">
+            </div>
+
+            <div class="flex gap-2 pt-1 pb-2" data-log-actions>
+                <button type="button" onclick="window.FinanceManager?.openRecordForm()" class="flex-1 h-10 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm active:scale-95 transition"><i class="fas fa-wallet mr-1.5"></i>Log transaction</button>
+                <a href="#/log" class="flex-1 h-10 rounded-xl bg-violet-600 text-white text-sm font-bold shadow-sm active:scale-95 transition flex items-center justify-center"><i class="fas fa-pen-to-square mr-1.5"></i>Teaching load</a>
             </div>
         </div>
 

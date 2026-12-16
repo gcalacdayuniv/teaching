@@ -424,6 +424,11 @@ export function injectComponents() {
             <label id="recSelectRow" style="display:none" class="flex items-center gap-2 px-1 text-xs font-semibold text-slate-500 select-none"><input type="checkbox" id="selectAllRecords" class="w-4 h-4 rounded text-blue-600"> Select all unpaid</label>
 
             <div id="dataTableBody" class="space-y-3"><p class="py-10 text-center text-sm text-slate-400">Loading…</p></div>
+
+            <div class="flex gap-2 pt-1 pb-2" data-log-actions>
+                <button type="button" onclick="window.FinanceManager?.openRecordForm()" class="flex-1 h-10 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm active:scale-95 transition"><i class="fas fa-wallet mr-1.5"></i>Log transaction</button>
+                <a href="#/log" class="flex-1 h-10 rounded-xl bg-violet-600 text-white text-sm font-bold shadow-sm active:scale-95 transition flex items-center justify-center"><i class="fas fa-pen-to-square mr-1.5"></i>Teaching load</a>
+            </div>
         </div>
 
         <div id="resourcePanel" class="app-view hidden max-w-3xl mx-auto pb-24">
