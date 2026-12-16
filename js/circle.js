@@ -27,10 +27,11 @@ export const CircleManager = {
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400"><i class="fas fa-user-group mr-1.5"></i>My circle</h3>
                 <span id="circleCount" class="text-[11px] font-bold text-slate-400"></span>
             </div>
-            <form id="circleAddForm" class="mt-3 flex gap-2" autocomplete="off">
-                <input id="circleAddInput" type="text" aria-label="Username, email or invite code" placeholder="Username, email or invite code" class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-200 bg-gray-50 text-sm outline-none focus:border-blue-400">
-                <button type="submit" class="h-10 px-4 rounded-xl bg-blue-600 text-white text-sm font-bold shrink-0 active:scale-95 transition">Add</button>
+            <form id="circleAddForm" class="mt-3 relative" autocomplete="off">
+                <i class="fas fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+                <input id="circleAddInput" type="search" aria-label="Search people" placeholder="Search people by name or username" class="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-200 bg-gray-50 text-sm outline-none focus:border-blue-400">
             </form>
+            <div id="circleResults" class="mt-1"></div>
             <p id="circleMsg" class="hidden mt-2 text-xs font-semibold"></p>
             <div id="circleList" class="mt-3"></div>
             <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
@@ -41,7 +42,13 @@ export const CircleManager = {
                 </div>
             </div>
         </div>`);
-        document.getElementById('circleAddForm').addEventListener('submit', (e) => { e.preventDefault(); this.request(document.getElementById('circleAddInput').value); });
+        const input = document.getElementById('circleAddInput');
+        document.getElementById('circleAddForm').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(this._t); this.search(input.value); });
+        input.addEventListener('input', () => { clearTimeout(this._t); this._t = setTimeout(() => this.search(input.value), 300); });
+        document.getElementById('circleResults').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-circle-add]');
+            if (b) this.request(b.dataset.circleAdd);
+        });
         document.getElementById('circleList').addEventListener('click', (e) => this.onClick(e));
         document.getElementById('circleCopyBtn').addEventListener('click', () => this.copy(this.code));
         document.getElementById('circleShareBtn').addEventListener('click', () => this.share());
@@ -87,13 +94,30 @@ export const CircleManager = {
         if (confirm('You opened an invite link. Send a circle request to that person?')) this.request(code);
     },
 
+    // Facebook-style: results appear while typing. A full email or invite code works too.
+    async search(text) {
+        const q = String(text || '').trim();
+        const box = document.getElementById('circleResults');
+        if (!box) return;
+        const mine = ++this._seq || (this._seq = 1);
+        if (q.length < 2) { box.innerHTML = ''; return; }
+        let people = [];
+        try { const r = await post({ action: 'circle_search', q }); if (r?.status === 'success') people = r.people || []; } catch (e) { box.innerHTML = '<p class="text-xs text-slate-400 py-2">You are offline.</p>'; return; }
+        if (mine !== this._seq) return; // a newer search is running
+        const state = { friend: '<span class="text-[11px] font-bold text-emerald-700"><i class="fas fa-check mr-1"></i>Friends</span>', sent: '<span class="text-[11px] font-bold text-slate-400">Requested</span>', incoming: '<span class="text-[11px] font-bold text-blue-600">Sent you a request</span>' };
+        const rows = people.map((p) => this.row(p, p.relation === 'none' ? `<button type="button" data-circle-add="${esc(p.username)}" class="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold shrink-0"><i class="fas fa-user-plus mr-1"></i>Add</button>` : state[p.relation])).join('');
+        const direct = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q) || /^[A-Za-z0-9-]{8,9}$/.test(q) && /\d|[A-Z]/.test(q) && q.replace('-', '').length === 8
+            ? `<li class="py-2"><button type="button" data-circle-add="${esc(q)}" class="w-full text-left text-sm font-semibold text-blue-700"><i class="fas fa-user-plus mr-2"></i>Send a request to “${esc(q)}”</button></li>` : '';
+        box.innerHTML = rows || direct ? `<ul class="divide-y divide-slate-100 border border-slate-100 rounded-xl px-3 bg-white shadow-sm">${rows}${direct}</ul>` : '<p class="text-xs text-slate-400 px-1 py-2">No one found. Try their username, or paste their email or invite code.</p>';
+    },
+
     async request(text) {
         const to = String(text || '').trim();
         if (!to || this.busy) return;
         this.busy = true; this.say('');
         try {
             const r = await post({ action: 'circle_request', to });
-            if (r?.status === 'success') { this.say(r.message); const i = document.getElementById('circleAddInput'); if (i) i.value = ''; await this.load(); }
+            if (r?.status === 'success') { this.say(r.message); const i = document.getElementById('circleAddInput'); if (i) i.value = ''; const rb = document.getElementById('circleResults'); if (rb) rb.innerHTML = ''; await this.load(); }
             else this.say(r?.message || 'Could not send the request.', true);
         } catch (e) { this.say('You are offline.', true); }
         this.busy = false;

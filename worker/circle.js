@@ -1,7 +1,7 @@
 // worker/circle.js - "My circle": add other users as friends. Every link starts as a request and only
 // becomes a friendship when the other person accepts.
 
-export const CIRCLE_ACTIONS = new Set(['get_circle', 'circle_request', 'circle_respond', 'circle_remove']);
+export const CIRCLE_ACTIONS = new Set(['get_circle', 'circle_search', 'circle_request', 'circle_respond', 'circle_remove']);
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const CODE_RE = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -95,6 +95,27 @@ export async function handleCircle(env, body, userId) {
     }
     out.friends.sort((a, b) => String(a.name).localeCompare(String(b.name)));
     return { status: 'success', code: await myCode(env, userId), ...out };
+  }
+
+  if (body.action === 'circle_search') {
+    // Find people by name or username as you type (not by email/phone: those only match when typed in full)
+    const q = String(body.q || '').trim().toLowerCase().replace(/^@/, '').slice(0, 40);
+    if (q.length < 2) return { status: 'success', people: [] };
+    const like = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+    const rows = (await env.DB.prepare(`SELECT User_ID as id, Username as username, Name as name, Avatar as avatar FROM Users
+      WHERE User_ID != ? AND (LOWER(Name) LIKE ? ESCAPE '\\' OR LOWER(Username) LIKE ? ESCAPE '\\')
+      ORDER BY (LOWER(Username) = ?) DESC, (LOWER(Username) LIKE ? ESCAPE '\\') DESC, (LOWER(Name) LIKE ? ESCAPE '\\') DESC, Name LIMIT 10`)
+      .bind(userId, like, like, q, like.slice(1), like.slice(1)).all()).results;
+    if (!rows.length) return { status: 'success', people: [] };
+    const ids = rows.map((r) => String(r.id));
+    const ph = ids.map(() => '?').join(',');
+    const links = (await env.DB.prepare(`SELECT * FROM Circle_Links WHERE (Requester = ? AND Addressee IN (${ph})) OR (Addressee = ? AND Requester IN (${ph}))`).bind(userId, ...ids, userId, ...ids).all()).results;
+    const rel = new Map();
+    for (const l of links) {
+      const mine = String(l.Requester) === userId;
+      rel.set(mine ? String(l.Addressee) : String(l.Requester), l.Status === 'accepted' ? 'friend' : mine ? 'sent' : 'incoming');
+    }
+    return { status: 'success', people: rows.map((r) => ({ ...person(r), relation: rel.get(String(r.id)) || 'none' })) };
   }
 
   if (body.action === 'circle_request') {
