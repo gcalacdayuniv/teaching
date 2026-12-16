@@ -91,9 +91,10 @@ async function findUser(env, text) {
 export async function prepareSplits(env, userId, record, baseId) {
   await ensureCircleSchema(env);
   const shares = Array.isArray(record.split?.shares) ? record.split.shares : [];
-  if (!shares.length) return { statements: [] };
+  const guests = Array.isArray(record.split?.guests) ? record.split.guests : [];
+  if (!shares.length && !guests.length) return { statements: [] };
   if (record.type !== 'Expense') return { error: 'Only an expense can be split.' };
-  if (shares.length > 20) return { error: 'Too many people in one split.' };
+  if (shares.length + guests.length > 20) return { error: 'Too many people in one split.' };
   const total = Number(record.amount);
   const seen = new Set();
   let sum = 0;
@@ -103,10 +104,17 @@ export async function prepareSplits(env, userId, record, baseId) {
     if (!fid || seen.has(fid) || !(amt > 0)) return { error: 'Each friend needs a share above zero.' };
     seen.add(fid); sum += amt;
   }
+  const guestRows = [];
+  for (const g of guests) {
+    const name = String(g.name || '').trim().slice(0, 120);
+    const amt = Math.round(Number(g.amount) * 100) / 100;
+    if (!name || !(amt > 0)) return { error: 'Each guest needs a name and a share above zero.' };
+    sum += amt; guestRows.push({ name, amt });
+  }
   if (!(total > 0) || sum > total + 0.005) return { error: 'The shares add up to more than the expense.' };
   const ids = [...seen];
   const ph = ids.map(() => '?').join(',');
-  const links = (await env.DB.prepare(`SELECT Requester, Addressee FROM Circle_Links WHERE Status = 'accepted' AND ((Requester = ? AND Addressee IN (${ph})) OR (Addressee = ? AND Requester IN (${ph})))`).bind(userId, ...ids, userId, ...ids).all()).results;
+  const links = ids.length ? (await env.DB.prepare(`SELECT Requester, Addressee FROM Circle_Links WHERE Status = 'accepted' AND ((Requester = ? AND Addressee IN (${ph})) OR (Addressee = ? AND Requester IN (${ph})))`).bind(userId, ...ids, userId, ...ids).all()).results : [];
   const friends = new Set(links.map((l) => (String(l.Requester) === userId ? String(l.Addressee) : String(l.Requester))));
   if (ids.some((i) => !friends.has(i))) return { error: 'You can only split with people in your circle.' };
   const users = await usersByIds(env, ids);
@@ -120,6 +128,9 @@ export async function prepareSplits(env, userId, record, baseId) {
     statements.push(env.DB.prepare("INSERT OR IGNORE INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note) VALUES (?, ?, 'Receivable', ?, ?, ?, NULL, ?)")
       .bind('splito:' + sid, userId, u ? (u.name || u.username) : 'Friend', amt, record.date, ('Split: ' + note).slice(0, 300)));
   }
+  // A guest has no account: only the payer's "owes you" entry is kept, no request is sent
+  guestRows.forEach((g, i) => statements.push(env.DB.prepare("INSERT OR IGNORE INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note) VALUES (?, ?, 'Receivable', ?, ?, ?, NULL, ?)")
+    .bind(`splitg:${baseId}:${i}`, userId, g.name, g.amt, record.date, ('Split: ' + note).slice(0, 300))));
   return { statements };
 }
 

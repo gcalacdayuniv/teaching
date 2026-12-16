@@ -213,6 +213,8 @@ export const CircleManager = {
             <div id="finSplitBox_${idx}" class="hidden mt-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2">
                 <div class="flex gap-1 text-[11px] font-bold mb-1.5"><button type="button" data-split-mode="equal" class="px-2.5 py-1 rounded-lg">Equal</button><button type="button" data-split-mode="custom" class="px-2.5 py-1 rounded-lg">Custom</button></div>
                 <div id="finSplitList_${idx}" class="space-y-1"></div>
+                <div id="finSplitGuests_${idx}" class="space-y-1 mt-1"></div>
+                <button type="button" data-split-guest class="mt-1.5 text-[11px] font-bold text-violet-700"><i class="fas fa-user-plus mr-1"></i>Add a guest (no account)</button>
                 <p id="finSplitSum_${idx}" class="mt-1.5 text-[11px] text-slate-500"></p>
             </div>
         </div>`;
@@ -224,17 +226,18 @@ export const CircleManager = {
         let mode = 'equal';
         const total = () => Number($('finAmt')?.value) || 0;
         const r2 = (n) => Math.round(n * 100) / 100;
-        const rows = () => [...list.querySelectorAll('[data-friend]')];
-        const picked = () => rows().filter((r) => r.querySelector('input[type=checkbox]').checked);
+        const gbox = $('finSplitGuests');
+        const rows = () => [...list.querySelectorAll('[data-friend]'), ...gbox.querySelectorAll('[data-guest]')];
+        const picked = () => rows().filter((r) => r.dataset.guest !== undefined || r.querySelector('input[type=checkbox]').checked);
         const refresh = () => {
             const sel = picked();
             if (mode === 'equal' && sel.length) {
                 const each = Math.floor(total() / (sel.length + 1) * 100) / 100;
-                rows().forEach((r) => { const on = r.querySelector('input[type=checkbox]').checked; const a = r.querySelector('input[type=number]'); a.readOnly = true; a.value = on ? each.toFixed(2) : ''; });
+                rows().forEach((r) => { const on = r.dataset.guest !== undefined || r.querySelector('input[type=checkbox]').checked; const a = r.querySelector('input[type=number]'); a.readOnly = true; a.value = on ? each.toFixed(2) : ''; });
             } else rows().forEach((r) => { r.querySelector('input[type=number]').readOnly = false; });
             const friendsSum = r2(sel.reduce((a, r) => a + (Number(r.querySelector('input[type=number]').value) || 0), 0));
             const mine = r2(total() - friendsSum);
-            sum.textContent = sel.length ? `Friends owe you ₱${friendsSum.toFixed(2)} · your share ₱${mine.toFixed(2)}` : 'Pick who shared this expense.';
+            sum.textContent = sel.length ? `Others owe you ₱${friendsSum.toFixed(2)} · your share ₱${mine.toFixed(2)}` : 'Pick who shared this expense.';
             sum.className = `mt-1.5 text-[11px] ${mine < 0 ? 'text-red-600 font-bold' : 'text-slate-500'}`;
             div.querySelectorAll('[data-split-mode]').forEach((b) => { const on = b.dataset.splitMode === mode; b.className = `px-2.5 py-1 rounded-lg ${on ? 'bg-violet-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}`; });
         };
@@ -246,26 +249,40 @@ export const CircleManager = {
         const sync = () => {
             const isExp = ($('finType')?.value || 'Expense') === 'Expense';
             const editing = !!div.querySelector(`#finId_${idx}`)?.value;
-            wrap.classList.toggle('hidden', !isExp || editing || !this.friends.length);
-            if (!isExp || editing || !this.friends.length) chk.checked = false;
+            wrap.classList.toggle('hidden', !isExp || editing);
+            if (!isExp || editing) chk.checked = false;
             box.classList.toggle('hidden', !chk.checked);
         };
         div.addEventListener('change', (e) => { if (e.target === chk && chk.checked && !list.children.length) build(); sync(); refresh(); });
         div.addEventListener('input', (e) => { if (e.target.id === `finType_${idx}`) sync(); if (e.target.id === `finAmt_${idx}` || list.contains(e.target)) refresh(); });
-        div.addEventListener('click', (e) => { const b = e.target.closest('[data-split-mode]'); if (b) { mode = b.dataset.splitMode; refresh(); } });
+        div.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-split-mode]');
+            if (b) { mode = b.dataset.splitMode; refresh(); return; }
+            if (e.target.closest('[data-split-guest]')) {
+                gbox.insertAdjacentHTML('beforeend', `<div data-guest class="flex items-center gap-2"><input type="text" maxlength="60" placeholder="Guest name" aria-label="Guest name" class="flex-1 min-w-0 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm"><span class="text-xs text-slate-400">₱</span><input type="number" min="0" step="0.01" inputmode="decimal" class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm text-right" aria-label="Guest share"><button type="button" data-guest-del class="text-slate-300 hover:text-red-500 px-1" aria-label="Remove guest"><i class="fas fa-xmark"></i></button></div>`);
+                refresh(); gbox.lastElementChild.querySelector('input').focus(); return;
+            }
+            const d = e.target.closest('[data-guest-del]');
+            if (d) { d.closest('[data-guest]').remove(); refresh(); }
+        });
         div.addEventListener('focusout', (e) => { if (e.target.id === `finAmt_${idx}`) setTimeout(refresh, 0); });
-        if (this.loaded) { build(); sync(); } else this.load().then(() => { build(); sync(); });
+        sync();
+        if (this.loaded) build(); else this.load().then(build);
     },
     // { shares } when the box is ticked, { error } when it can't be saved, null when no split is wanted
     collectSplit(idx, total) {
         if (!document.getElementById(`finSplit_${idx}`)?.checked) return null;
+        const amt = (r) => Math.round((Number(r.querySelector('input[type=number]').value) || 0) * 100) / 100;
         const shares = [...document.querySelectorAll(`#finSplitList_${idx} [data-friend]`)]
             .filter((r) => r.querySelector('input[type=checkbox]').checked)
-            .map((r) => ({ userId: r.dataset.friend, amount: Math.round((Number(r.querySelector('input[type=number]').value) || 0) * 100) / 100 }));
-        if (!shares.length) return { error: 'Pick at least one friend to split with, or untick "Split with friends".' };
+            .map((r) => ({ userId: r.dataset.friend, amount: amt(r) }));
+        const guests = [...document.querySelectorAll(`#finSplitGuests_${idx} [data-guest]`)]
+            .map((r) => ({ name: r.querySelector('input[type=text]').value.trim(), amount: amt(r) }));
+        if (!shares.length && !guests.length) return { error: 'Pick at least one friend or add a guest, or untick "Split with friends".' };
         if (shares.some((s) => !(s.amount > 0))) return { error: 'Each friend needs a share above zero.' };
-        if (shares.reduce((a, s) => a + s.amount, 0) > Number(total) + 0.005) return { error: 'The shares add up to more than the expense.' };
-        return { shares };
+        if (guests.some((g) => !g.name || !(g.amount > 0))) return { error: 'Each guest needs a name and a share above zero.' };
+        if ([...shares, ...guests].reduce((a, s) => a + s.amount, 0) > Number(total) + 0.005) return { error: 'The shares add up to more than the expense.' };
+        return { shares, guests };
     },
 
     // Notification bell
