@@ -388,12 +388,13 @@ export const ProfileManager = {
                             <p class="text-xs text-gray-500 truncate">${db.API_URL}</p>
                             ${(db.Default_Main_Group || db.Default_Sub_Group || db.Default_Regularity || db.Default_Necessity || Number(db.Default_Exclude) === 1) ? `<p class="text-[10px] text-violet-600 mt-0.5">Defaults: ${[db.Default_Main_Group, db.Default_Sub_Group, db.Default_Regularity, db.Default_Necessity, Number(db.Default_Exclude) === 1 ? 'Not counted' : ''].filter(Boolean).join(' · ')}</p>` : ''}
                         </div>
-                        <button onclick="window.editImportedDbDefaults('${db.ID}')" class="text-slate-400 hover:bg-slate-100 rounded p-2 shrink-0 transition" title="Default tags" aria-label="Default tags"><i class="fas fa-tags"></i></button>
+                        <button onclick="window.editImportedDbDefaults('${db.ID}')" class="text-slate-400 hover:bg-slate-100 rounded p-2 shrink-0 transition" title="Project name and default tags" aria-label="Project name and default tags"><i class="fas fa-tags"></i></button>
                         <button onclick="window.deleteImportedDb('${db.ID}')" class="text-red-500 hover:bg-red-50 rounded p-2 shrink-0 transition">
                             <i class="fas fa-trash-alt"></i>
                         </button>
                     </div>
                     <div id="dbDef-${db.ID}" style="display:none" class="-mt-1 mb-1 p-2.5 rounded-lg border border-violet-100 bg-violet-50/50 space-y-2">
+                        <input type="text" id="dbDefProj-${db.ID}" maxlength="80" value="${String(db.Project_Name || '').replace(/"/g, '&quot;')}" aria-label="Project name" placeholder="Project name (optional, empty = ordinary income &amp; expenses)" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white">
                         <div class="grid grid-cols-2 gap-2">
                             <input type="text" id="dbDefMain-${db.ID}" maxlength="80" value="${String(db.Default_Main_Group || '').replace(/"/g, '&quot;')}" aria-label="Default main group" placeholder="Main group (default)" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white">
                             <input type="text" id="dbDefSub-${db.ID}" maxlength="80" value="${String(db.Default_Sub_Group || '').replace(/"/g, '&quot;')}" aria-label="Default sub-group" placeholder="Sub-group (default)" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white">
@@ -403,7 +404,7 @@ export const ProfileManager = {
                             <select id="dbDefNec-${db.ID}" aria-label="Default need or want" class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white">${['', 'Need', 'Want', 'Savings'].map(o => `<option value="${o}"${o === (db.Default_Necessity || '') ? ' selected' : ''}>${o || 'Need/Want: none'}</option>`).join('')}</select>
                         </div>
                         <label class="flex items-center gap-2 text-xs font-semibold text-gray-600"><input type="checkbox" id="dbDefExcl-${db.ID}" class="w-4 h-4"${Number(db.Default_Exclude) === 1 ? ' checked' : ''}> Don't count in net balance</label>
-                        <button type="button" onclick="window.saveImportedDbDefaults('${db.ID}')" class="w-full py-1.5 rounded-lg bg-violet-600 text-white text-xs font-bold">Save defaults</button>
+                        <button type="button" onclick="window.saveImportedDbDefaults('${db.ID}')" class="w-full py-1.5 rounded-lg bg-violet-600 text-white text-xs font-bold">Save</button>
                     </div>
                 `).join('');
             } else {
@@ -464,7 +465,7 @@ export const ProfileManager = {
     saveImportedDbDefaults: async (dbId) => {
         const v = (k) => document.getElementById(`dbDef${k}-${dbId}`);
         try {
-            const res = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify({ action: 'update_imported_db_defaults', userId: State.currentUser.id, dbId, defaultRegularity: v('Reg').value, defaultNecessity: v('Nec').value, defaultExclude: v('Excl').checked, defaultMainGroup: v('Main').value.trim(), defaultSubGroup: v('Sub').value.trim() }) });
+            const res = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify({ action: 'update_imported_db_defaults', userId: State.currentUser.id, dbId, defaultRegularity: v('Reg').value, defaultNecessity: v('Nec').value, defaultExclude: v('Excl').checked, defaultMainGroup: v('Main').value.trim(), defaultSubGroup: v('Sub').value.trim(), projectName: v('Proj').value.trim() }) });
             const data = await res.json();
             if (data.status !== 'success') throw new Error(data.message);
             ProfileManager.loadImportedDbs();

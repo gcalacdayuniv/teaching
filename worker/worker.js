@@ -605,8 +605,10 @@ export default {
         }
 
         if (body.action === 'update_imported_db_defaults') {
-          await env.DB.prepare("UPDATE Imported_Databases SET Default_Regularity = ?, Default_Necessity = ?, Default_Exclude = ?, Default_Main_Group = ?, Default_Sub_Group = ? WHERE ID = ? AND User_ID = ?")
-            .bind(pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0, cleanLabel(body.defaultMainGroup), cleanLabel(body.defaultSubGroup), body.dbId, body.userId).run();
+          // projectName is optional here too: when sent, it renames the project (empty = ordinary income and expenses)
+          const setProject = Object.prototype.hasOwnProperty.call(body, 'projectName');
+          await env.DB.prepare("UPDATE Imported_Databases SET Default_Regularity = ?, Default_Necessity = ?, Default_Exclude = ?, Default_Main_Group = ?, Default_Sub_Group = ?" + (setProject ? ", Project_Name = ?" : "") + " WHERE ID = ? AND User_ID = ?")
+            .bind(pickTag(body.defaultRegularity, REGULARITY_VALUES), pickTag(body.defaultNecessity, NECESSITY_VALUES), body.defaultExclude ? 1 : 0, cleanLabel(body.defaultMainGroup), cleanLabel(body.defaultSubGroup), ...(setProject ? [cleanLabel(body.projectName)] : []), body.dbId, body.userId).run();
           return new Response(JSON.stringify({ status: "success" }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
