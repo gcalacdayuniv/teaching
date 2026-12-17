@@ -1,4 +1,4 @@
-// js/groups.js - Group spends: one shared ledger per occasion. Every line item has a payer and the people who share it
+// js/groups.js - Groups: one shared ledger per occasion. Every expense has a payer and the people who share it
 // (not everyone is in every item). The Balances tab nets everyone out and Settle files the Loan / Receivable entries.
 import { CONFIG, API } from './globals.js';
 
@@ -19,7 +19,7 @@ export const GroupManager = {
         circle.insertAdjacentHTML('beforebegin', `
         <button type="button" id="groupsCard" data-ptab="circle" class="mt-5 w-full bg-white border border-slate-200 rounded-2xl p-4 flex items-center gap-3 text-left">
             <span class="w-10 h-10 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center shrink-0"><i class="fas fa-people-group"></i></span>
-            <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">Group spends</span><span class="block text-xs text-slate-500">Trips, dinners and events with a shared ledger and settle-up</span></span>
+            <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">Groups</span><span class="block text-xs text-slate-500">Trips, dinners and events: add expenses and settle up</span></span>
             <i class="fas fa-chevron-right text-slate-300"></i>
         </button>`);
         document.getElementById('groupsCard').classList.toggle('hidden', (window.CircleManager?.ptab || 'account') !== 'circle');
@@ -83,15 +83,15 @@ export const GroupManager = {
         const title = document.getElementById('groupsTitle'), back = document.getElementById('groupsBack');
         back.classList.toggle('hidden', this.view === 'list');
         this.say('');
-        if (this.view === 'list') { title.innerHTML = '<i class="fas fa-people-group mr-2 text-violet-500"></i>Group spends'; body.innerHTML = this.listHtml(); }
-        else if (this.view === 'form') { title.textContent = this.draft.id ? 'Edit group' : 'New group'; body.innerHTML = this.formHtml(); }
-        else if (this.view === 'item') { title.textContent = this.draft.id ? 'Edit item' : 'Add item'; body.innerHTML = this.itemHtml(); this.sumCheck(); }
+        if (this.view === 'list') { title.innerHTML = '<i class="fas fa-people-group mr-2 text-violet-500"></i>Groups'; body.innerHTML = this.listHtml(); }
+        else if (this.view === 'form') { title.textContent = this.draft.id ? 'Group settings' : 'Start a new group'; body.innerHTML = this.formHtml(); }
+        else if (this.view === 'item') { title.textContent = this.draft.id ? 'Edit expense' : 'Add an expense'; body.innerHTML = this.itemHtml(); this.sumCheck(); }
         else { title.textContent = this.g.name; body.innerHTML = this.detailHtml(); }
     },
 
     netChip(n) {
         if (Math.abs(n) < 0.005) return '<span class="text-[11px] font-bold text-slate-400">Even</span>';
-        return n > 0 ? `<span class="text-[11px] font-bold text-emerald-600">You get ${money(n)}</span>` : `<span class="text-[11px] font-bold text-red-600">You owe ${money(-n)}</span>`;
+        return n > 0 ? `<span class="text-[11px] font-bold text-emerald-600">You are owed ${money(n)}</span>` : `<span class="text-[11px] font-bold text-red-600">You owe ${money(-n)}</span>`;
     },
 
     listHtml() {
@@ -99,8 +99,8 @@ export const GroupManager = {
             <span class="w-10 h-10 rounded-full ${g.status === 'open' ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-400'} flex items-center justify-center shrink-0"><i class="fas ${g.status === 'open' ? 'fa-people-group' : 'fa-check'}"></i></span>
             <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800 truncate">${esc(g.name)}</span><span class="block text-xs text-slate-500">${g.members} people · ${money(g.total)}${g.status === 'settled' ? ' · Settled' : ''}</span></span>
             <span class="shrink-0 text-right">${g.status === 'open' ? this.netChip(g.myNet) : ''}</span></button>`).join('');
-        return `<div class="max-w-xl mx-auto space-y-2"><button type="button" data-new class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>New group</button>
-            ${rows || '<p class="text-sm text-slate-400 text-center py-6">No groups yet. Start one for a trip, dinner or event.</p>'}</div>`;
+        return `<div class="max-w-xl mx-auto space-y-2"><button type="button" data-new class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Start a new group</button>
+            ${rows || '<p class="text-sm text-slate-400 text-center py-6">You have no groups yet. Start one for a trip, dinner or event.</p>'}</div>`;
     },
 
     // ---- create / add people ----
@@ -114,12 +114,12 @@ export const GroupManager = {
         const friends = (window.CircleManager?.friends || []).filter((f) => !have.has(String(f.userId)));
         const fr = friends.map((f) => `<label class="flex items-center gap-2 py-1.5 text-sm text-slate-700"><input type="checkbox" data-pick="${esc(f.userId)}" class="w-4 h-4 accent-violet-600" ${d.picked.has(String(f.userId)) ? 'checked' : ''}>${esc(f.name)} <span class="text-xs text-slate-400">@${esc(f.username)}</span></label>`).join('');
         const guests = d.guests.map((n, i) => `<span class="inline-flex items-center gap-1 bg-slate-100 rounded-full pl-2.5 pr-1.5 py-1 text-xs font-semibold text-slate-700">${esc(n)}<button type="button" data-unguest="${i}" class="text-slate-400" aria-label="Remove"><i class="fas fa-times"></i></button></span>`).join(' ');
-        const existing = d.id ? `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">In the group</p><ul class="divide-y divide-slate-100">${this.g.members.map((m) => `<li class="py-1.5 flex items-center justify-between text-sm text-slate-700">${esc(m.name)}${m.userId ? '' : ' <span class="text-xs text-slate-400">guest</span>'}${this.g.isOwner && m.userId !== this.myUser() ? `<button type="button" data-rmmember="${esc(m.id)}" class="text-xs font-bold text-red-500">Remove</button>` : ''}</li>`).join('')}</ul></div>` : '';
+        const existing = d.id ? `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Group members</p><ul class="divide-y divide-slate-100">${this.g.members.map((m) => `<li class="py-1.5 flex items-center justify-between text-sm text-slate-700">${esc(m.name)}${m.userId ? '' : ' <span class="text-xs text-slate-400">guest</span>'}${this.g.isOwner && m.userId !== this.myUser() ? `<button type="button" data-rmmember="${esc(m.id)}" class="text-xs font-bold text-red-500">Remove</button>` : ''}</li>`).join('')}</ul></div>` : '';
         return `<div class="max-w-xl mx-auto space-y-3">
             <div class="${CARD}"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Group name</label><input data-f="name" value="${esc(d.name)}" maxlength="80" placeholder="e.g. Baguio trip" class="${INP} mt-1"></div>
             ${existing}
-            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Add from your circle</p>
-                ${fr || '<p class="text-xs text-slate-400 py-2">No one else in your circle to add. Add friends in Profile > Circle, or add a guest below.</p>'}</div>
+            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Add friends</p>
+                ${fr || '<p class="text-xs text-slate-400 py-2">No friends to add yet. Add friends in Profile > Circle, or add a guest below.</p>'}</div>
             <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guests without an account</p>
                 <div class="flex gap-2 mt-1"><input data-f="guest" maxlength="40" placeholder="Name" class="${INP}"><button type="button" data-addguest class="h-10 px-3 rounded-xl border border-violet-200 text-violet-700 text-sm font-bold shrink-0">Add</button></div>
                 <div class="flex flex-wrap gap-1.5 mt-2">${guests}</div></div>
@@ -138,8 +138,8 @@ export const GroupManager = {
     // ---- group detail ----
     detailHtml() {
         const g = this.g, open = g.status === 'open';
-        const tabs = ['items', 'balances'].map((t) => `<button type="button" data-tab="${t}" class="flex-1 py-2 rounded-lg text-sm font-bold ${this.tab === t ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}">${t === 'items' ? `Items · ${g.items.length}` : 'Balances'}</button>`).join('');
-        const head = `<div class="${CARD} flex items-center justify-between"><div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total spent${open ? '' : ' · Settled'}</p><p class="text-xl font-extrabold text-slate-800">${money(g.total)}</p></div>
+        const tabs = ['items', 'balances'].map((t) => `<button type="button" data-tab="${t}" class="flex-1 py-2 rounded-lg text-sm font-bold ${this.tab === t ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}">${t === 'items' ? `Expenses · ${g.items.length}` : 'Balances'}</button>`).join('');
+        const head = `<div class="${CARD} flex items-center justify-between"><div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total group spending${open ? '' : ' · Settled'}</p><p class="text-xl font-extrabold text-slate-800">${money(g.total)}</p></div>
             <div class="text-right">${this.netChip(g.myNet)}<button type="button" data-people class="block mt-1 text-xs font-bold text-violet-700 ml-auto"><i class="fas fa-user-group mr-1"></i>${g.members.length} people</button></div></div>`;
         return `<div class="max-w-xl mx-auto space-y-3">${head}<div class="flex gap-1 bg-slate-100 rounded-xl p-1">${tabs}</div>${this.tab === 'items' ? this.itemsHtml() : this.balancesHtml()}</div>`;
     },
@@ -149,21 +149,21 @@ export const GroupManager = {
             const eq = i.shares.length > 1 && i.shares.every((s) => Math.abs(s.amount - i.shares[0].amount) < 0.02);
             const who = i.shares.length === g.members.length ? 'Everyone' : i.shares.map((s) => esc(this.name(s.memberId))).join(', ');
             return `<div class="${CARD}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-800 truncate">${esc(i.title)}</p><p class="text-xs text-slate-500">${esc(i.date)} · Paid by <b>${esc(this.name(i.payer))}</b></p></div><p class="text-sm font-extrabold text-slate-800 shrink-0">${money(i.amount)}</p></div>
-                <p class="mt-1 text-xs text-slate-500">Shared by ${who}${eq ? ` · ${money(i.shares[0].amount)} each` : ''}</p>
+                <p class="mt-1 text-xs text-slate-500">${eq || i.shares.length === 1 ? 'Split equally' : 'Split unequally'} · ${who}${eq ? ` · ${money(i.shares[0].amount)} each` : ''}</p>
                 ${i.canEdit ? `<div class="mt-1.5 flex gap-3 text-xs font-bold"><button type="button" data-edititem="${esc(i.id)}" class="text-violet-700">Edit</button><button type="button" data-delitem="${esc(i.id)}" class="text-red-500">Delete</button></div>` : ''}</div>`;
         }).join('');
-        return `${open ? `<button type="button" data-additem class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Add item</button>` : ''}${rows || '<p class="text-sm text-slate-400 text-center py-6">No items yet. Add what was paid, who paid and who shares it.</p>'}
+        return `${open ? `<button type="button" data-additem class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Add an expense</button>` : ''}${rows || '<p class="text-sm text-slate-400 text-center py-6">No expenses yet. Add what was paid, who paid and how it is split.</p>'}
             ${open && g.isOwner && !g.items.length ? '<button type="button" data-delgroup class="w-full text-xs font-bold text-red-500 py-2">Delete group</button>' : ''}`;
     },
     balancesHtml() {
         const g = this.g, open = g.status === 'open';
         const rows = g.balances.map((b) => `<li class="py-2 flex items-center justify-between gap-2"><span class="min-w-0"><span class="block text-sm font-bold text-slate-800 truncate">${esc(this.name(b.id))}</span><span class="block text-xs text-slate-500">Paid ${money(b.paid)} · Share ${money(b.owed)}</span></span>
             <span class="text-sm font-extrabold shrink-0 ${b.net > 0.004 ? 'text-emerald-600' : b.net < -0.004 ? 'text-red-600' : 'text-slate-400'}">${b.net > 0.004 ? '+' : ''}${money(b.net)}</span></li>`).join('');
-        const tr = g.transfers.map((t) => `<li class="py-2 text-sm text-slate-700 flex items-center justify-between gap-2"><span><b>${esc(this.name(t.from))}</b> pays <b>${esc(this.name(t.to))}</b></span><span class="font-extrabold text-slate-800">${money(t.amount)}</span></li>`).join('');
-        return `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid vs. share</p><ul class="divide-y divide-slate-100">${rows}</ul></div>
-            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">To settle (fewest payments)</p>${tr ? `<ul class="divide-y divide-slate-100">${tr}</ul>` : '<p class="text-sm text-slate-400 py-2">Everyone is even.</p>'}</div>
-            ${open && g.isOwner ? `<button type="button" data-settle class="${BTN} w-full"><i class="fas fa-check mr-1.5"></i>Settle group</button><p class="text-[11px] text-slate-400">Settling locks the group and files an "I owe" entry for each person who pays and an "I lent" entry for each person who is paid, on their Balance sheet. Guests have no sheet, so track their payments yourself.</p>`
-                : open ? '<p class="text-[11px] text-slate-400">The organizer settles the group.</p>' : '<p class="text-[11px] text-slate-400">Settled. The entries are on each person\'s Balance sheet.</p>'}`;
+        const tr = g.transfers.map((t) => `<li class="py-2 text-sm text-slate-700 flex items-center justify-between gap-2"><span><b>${esc(this.name(t.from))}</b> owes <b>${esc(this.name(t.to))}</b></span><span class="font-extrabold text-slate-800">${money(t.amount)}</span></li>`).join('');
+        return `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Group balances</p><ul class="divide-y divide-slate-100">${rows}</ul></div>
+            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Simplified debts</p>${tr ? `<ul class="divide-y divide-slate-100">${tr}</ul>` : '<p class="text-sm text-slate-400 py-2">Everyone is settled up.</p>'}</div>
+            ${open && g.isOwner ? `<button type="button" data-settle class="${BTN} w-full"><i class="fas fa-check mr-1.5"></i>Settle up</button><p class="text-[11px] text-slate-400">Settling up locks the group and files an "I owe" entry for each person who pays and an "I lent" entry for each person who is paid, on their Balance sheet. Guests have no sheet, so track their payments yourself.</p>`
+                : open ? '<p class="text-[11px] text-slate-400">The group creator settles up.</p>' : '<p class="text-[11px] text-slate-400">Settled up. The entries are on each person\'s Balance sheet.</p>'}`;
     },
 
     // ---- line item editor ----
@@ -183,14 +183,14 @@ export const GroupManager = {
         }).join('');
         return `<div class="max-w-xl mx-auto space-y-3">
             <div class="${CARD} space-y-2">
-                <input data-f="title" value="${esc(d.title)}" maxlength="100" placeholder="What was paid for (e.g. Hotel)" class="${INP}">
+                <input data-f="title" value="${esc(d.title)}" maxlength="100" placeholder="Enter a description (e.g. Hotel)" class="${INP}">
                 <div class="flex gap-2"><input data-f="amount" inputmode="decimal" value="${esc(d.amount)}" placeholder="Amount" class="${INP}"><input data-f="date" type="date" value="${esc(d.date)}" class="${INP}"></div>
                 <div><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label><select data-f="payer" class="${INP} mt-1">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
             </div>
-            <div class="${CARD}"><div class="flex items-center justify-between mb-1"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Shared by</p>
-                <div class="flex gap-1 text-[11px] font-bold"><button type="button" data-mode="equal" class="px-2.5 py-1 rounded-lg ${d.mode === 'equal' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">Equal</button><button type="button" data-mode="custom" class="px-2.5 py-1 rounded-lg ${d.mode === 'custom' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">Custom</button></div></div>
+            <div class="${CARD}"><div class="flex items-center justify-between mb-1"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Split between</p>
+                <div class="flex gap-1 text-[11px] font-bold"><button type="button" data-mode="equal" class="px-2.5 py-1 rounded-lg ${d.mode === 'equal' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">Equally</button><button type="button" data-mode="custom" class="px-2.5 py-1 rounded-lg ${d.mode === 'custom' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">Unequally</button></div></div>
                 <div class="divide-y divide-slate-100">${people}</div><p data-sum class="mt-1 text-[11px] text-slate-500"></p></div>
-            <button type="button" data-saveitem class="${BTN} w-full">Save item</button></div>`;
+            <button type="button" data-saveitem class="${BTN} w-full">Save</button></div>`;
     },
     eqText(id) {
         const d = this.draft, amt = Number(d.amount), n = d.who.size;
@@ -202,7 +202,7 @@ export const GroupManager = {
         const d = this.draft, amt = Number(d.amount) || 0;
         if (d.mode === 'custom') {
             const t = [...d.who].reduce((s, id) => s + (Number(d.custom[id]) || 0), 0), left = Math.round((amt - t) * 100) / 100;
-            el.textContent = left === 0 ? 'Shares add up.' : left > 0 ? `${money(left)} still to assign` : `${money(-left)} over`;
+            el.textContent = left === 0 ? 'Shares add up.' : left > 0 ? `${money(left)} left to assign` : `${money(-left)} over`;
             el.className = 'mt-1 text-[11px] ' + (left === 0 ? 'text-emerald-600' : 'text-amber-600');
         } else { el.textContent = d.who.size ? `${d.who.size} ${d.who.size === 1 ? 'person' : 'people'}, split equally` : 'Pick at least one person'; el.className = 'mt-1 text-[11px] text-slate-500'; }
     },
@@ -253,7 +253,7 @@ export const GroupManager = {
         if ('additem' in ds) return this.newItem();
         if (ds.edititem) return this.newItem(this.g.items.find((i) => i.id === ds.edititem));
         if (ds.delitem) {
-            if (!confirm('Delete this item?')) return;
+            if (!confirm('Delete this expense?')) return;
             const r = await post({ action: 'delete_group_item', groupId: this.g.id, id: ds.delitem });
             if (r.status !== 'success') return this.say(r.message);
             await this.refresh(); return this.render();
@@ -261,7 +261,7 @@ export const GroupManager = {
         if (ds.mode) { this.draft.mode = ds.mode; return this.render(); }
         if ('saveitem' in ds) return this.saveItem();
         if ('settle' in ds) {
-            if (!confirm('Settle this group? Items lock and the balances are filed on each person\'s Balance sheet.')) return;
+            if (!confirm('Settle up this group? Expenses lock and the balances are filed on each person\'s Balance sheet.')) return;
             const r = await post({ action: 'settle_group', id: this.g.id });
             if (r.status !== 'success') return this.say(r.message);
             await this.refresh(); return this.render();

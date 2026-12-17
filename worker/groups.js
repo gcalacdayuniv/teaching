@@ -106,7 +106,7 @@ export async function handleGroups(env, body, userId) {
     const st = [];
     if (gid) {
       d = await load(env, gid, userId);
-      if (!d || String(d.g.Owner) !== userId) return err('Only the organizer can change the group.');
+      if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can change the group.');
       if (d.g.Status !== 'open') return err('This group is settled.');
       st.push(env.DB.prepare('UPDATE Group_Spends SET Name = ? WHERE Group_ID = ?').bind(name, gid));
     } else {
@@ -139,7 +139,7 @@ export async function handleGroups(env, body, userId) {
 
   if (a === 'remove_group_member') {
     const d = await load(env, String(body.id || ''), userId);
-    if (!d || String(d.g.Owner) !== userId) return err('Only the organizer can remove people.');
+    if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can remove people.');
     if (d.g.Status !== 'open') return err('This group is settled.');
     const m = d.members.find((x) => x.id === body.memberId);
     if (!m || m.userId === userId) return err('That person cannot be removed.');
@@ -155,7 +155,7 @@ export async function handleGroups(env, body, userId) {
     const title = String(body.title || '').trim().slice(0, 100);
     const amount = r2(Number(body.amount));
     const date = String(body.date || '');
-    if (!title) return err('Describe what was paid for.');
+    if (!title) return err('Enter a description.');
     if (!(amount > 0) || amount > 100000000) return err('Enter the amount paid.');
     if (!DATE_RE.test(date)) return err('Pick a date.');
     const ids = new Set(d.members.map((m) => m.id));
@@ -201,7 +201,7 @@ export async function handleGroups(env, body, userId) {
 
   if (a === 'settle_group') {
     const d = await load(env, String(body.id || ''), userId);
-    if (!d || String(d.g.Owner) !== userId) return err('Only the organizer can settle the group.');
+    if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can settle the group.');
     if (d.g.Status !== 'open') return err('Already settled.');
     if (!d.items.length) return err('Add at least one item first.');
     const { transfers } = reconcile(d.members, d.items, d.shares);
@@ -221,7 +221,7 @@ export async function handleGroups(env, body, userId) {
 
   if (a === 'delete_group') {
     const d = await load(env, String(body.id || ''), userId);
-    if (!d || String(d.g.Owner) !== userId) return err('Only the organizer can delete the group.');
+    if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can delete the group.');
     if (d.g.Status !== 'open') return err('A settled group is kept as a record.');
     const st = d.items.map((i) => env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(i.id));
     st.push(env.DB.prepare('DELETE FROM Group_Items WHERE Group_ID = ?').bind(d.g.Group_ID), env.DB.prepare('DELETE FROM Group_Members WHERE Group_ID = ?').bind(d.g.Group_ID), env.DB.prepare('DELETE FROM Group_Spends WHERE Group_ID = ?').bind(d.g.Group_ID));
