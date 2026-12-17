@@ -31,7 +31,11 @@ export const ProfileManager = {
         document.getElementById('profileInlineForm')?.addEventListener('submit', ProfileManager.saveInlineDetails);
         document.getElementById('profileEditBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(true));
         document.getElementById('profileCancelBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(false));
-        // Photo: tapping it starts editing and opens the picker; no popup
+        // Tapping the photo shows it full screen; only the camera badge changes it
+        document.getElementById('profAvatarView')?.addEventListener('click', () => {
+            const src = document.getElementById('menuAvatar')?.src;
+            if (src) window.FinanceManager?.viewImage?.(src);
+        });
         document.getElementById('profAvatarBtn')?.addEventListener('click', () => {
             ProfileManager.setInlineEditing(true, false);
             document.getElementById('profAvatarInput')?.click();
@@ -92,6 +96,7 @@ export const ProfileManager = {
     },
 
     setInlineEditing: (on, focus = true) => {
+        if (on) { const c = document.getElementById('profAccountCard'); if (c) c.open = true; }
         ['profName', 'profUser', 'profEmail', 'profContact'].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = !on; });
         document.getElementById('profileEditBtn')?.classList.toggle('hidden', on);
         document.getElementById('profileSaveBtn')?.classList.toggle('hidden', !on);

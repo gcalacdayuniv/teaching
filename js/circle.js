@@ -52,17 +52,15 @@ export const CircleManager = {
         document.getElementById('circleList').addEventListener('click', (e) => this.onClick(e));
         document.getElementById('circleCopyBtn').addEventListener('click', () => this.copy(this.code));
         document.getElementById('circleShareBtn').addEventListener('click', () => this.share());
-        document.querySelectorAll('[data-ptab-btn]').forEach((b) => b.addEventListener('click', () => this.showTab(b.dataset.ptabBtn)));
         document.querySelectorAll('[data-stab-btn]').forEach((b) => b.addEventListener('click', () => this.showSplitTab(b.dataset.stabBtn)));
-        this.showTab(this.ptab);
         this.showSplitTab(this.stab);
         this.render();
         // Opened from a friend's invite link: go to Split > Friends once signed in
         try { if (sessionStorage.getItem('pendingCircle')) setTimeout(() => { if (localStorage.getItem('teachingPortalUser')) { this.stab = 'friends'; location.hash = '#/split'; } }, 0); } catch (e) { /* optional */ }
     },
 
-    ptab: 'account', stab: 'groups',
-    // Profile has two tabs: Account, Settings. Split has two: Groups, Friends.
+    stab: 'groups',
+    // Split has two tabs: Groups, Friends.
     showSplitTab(name) {
         this.stab = name;
         document.querySelectorAll('[data-stab]').forEach((el) => el.classList.toggle('hidden', el.dataset.stab !== name));
@@ -72,16 +70,6 @@ export const CircleManager = {
             b.setAttribute('aria-selected', String(on));
         });
         if (name === 'friends') this.load();
-    },
-    showTab(name) {
-        this.ptab = name;
-        document.querySelectorAll('[data-ptab]').forEach((el) => el.classList.toggle('hidden', el.dataset.ptab !== name));
-        document.querySelectorAll('[data-ptab-btn]').forEach((b) => {
-            const on = b.dataset.ptabBtn === name;
-            b.className = `flex-1 py-2 rounded-lg ${on ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`;
-            b.setAttribute('aria-selected', String(on));
-        });
-
     },
 
     onClick(e) {

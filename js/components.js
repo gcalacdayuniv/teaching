@@ -246,27 +246,26 @@ export function injectComponents() {
 
     mainView.innerHTML = `
     <section id="accountMenu" class="app-view hidden w-full max-w-md mx-auto px-1 pt-2 pb-6" aria-label="Profile">
-                    <div class="flex flex-col items-center text-center">
-            <button type="button" id="profAvatarBtn" class="relative group" aria-label="Change profile picture">
-                <img id="menuAvatar" src="" class="w-32 h-32 rounded-full ring-4 ring-white shadow-md object-cover bg-white">
-                <span class="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md ring-2 ring-white"><i class="fas fa-camera text-sm"></i></span>
-            </button>
-            <h2 id="menuName" class="mt-4 text-2xl font-bold text-slate-900 w-full truncate"></h2>
-            <p id="menuUsername" class="text-slate-500 font-medium"></p>
+        <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-2xl p-3">
+            <div class="relative shrink-0">
+                <button type="button" id="profAvatarView" class="block rounded-full" aria-label="View profile picture"><img id="menuAvatar" src="" class="w-16 h-16 rounded-full ring-2 ring-white shadow object-cover bg-slate-100"></button>
+                <button type="button" id="profAvatarBtn" class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow ring-2 ring-white" aria-label="Change profile picture"><i class="fas fa-camera text-[11px]"></i></button>
+            </div>
+            <div class="min-w-0 flex-1">
+                <h2 id="menuName" class="text-lg font-bold text-slate-900 truncate"></h2>
+                <p id="menuUsername" class="text-sm text-slate-500 font-medium truncate"></p>
+            </div>
         </div>
 
-        <div id="profTabs" role="tablist" class="mt-4 flex bg-slate-100 rounded-xl p-1 text-sm font-bold">
-            <button type="button" role="tab" data-ptab-btn="account" class="flex-1 py-2 rounded-lg">Account</button>
-            <button type="button" role="tab" data-ptab-btn="settings" class="flex-1 py-2 rounded-lg">Settings</button>
-        </div>
-
-        <div data-ptab="account" class="mt-5 grid grid-cols-3 text-center border-b border-slate-200 pb-4">
+        <div class="mt-3 grid grid-cols-3 text-center bg-white border border-slate-200 rounded-2xl py-2.5">
             <div><p id="menuStatTx" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Transactions</p></div>
             <div class="border-x border-slate-200"><p id="menuStatProj" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Projects</p></div>
             <div><p id="menuStatDb" class="font-bold text-slate-800">-</p><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Databases</p></div>
         </div>
 
-        <form id="profileInlineForm" data-ptab="account" class="mt-5" autocomplete="off">
+        <details id="profAccountCard" class="prof-card mt-3 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <summary class="cursor-pointer select-none list-none px-4 py-3 flex items-center justify-between font-bold text-slate-800"><span class="flex items-center gap-3"><i class="fas fa-user w-5 text-center text-slate-400"></i>My account</span><i class="fas fa-chevron-down text-xs text-slate-400 prof-chev transition-transform"></i></summary>
+        <form id="profileInlineForm" class="px-4 pb-4" autocomplete="off">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Details</h3>
                 <div class="flex items-center gap-2">
@@ -284,13 +283,17 @@ export function injectComponents() {
             <input type="file" id="profAvatarInput" accept="image/*" class="hidden">
             <label id="profPassRow" class="hidden block mt-3"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Confirm password to save the new photo</span><input id="profAvatarPass" type="password" autocomplete="current-password" class="prof-field" style="background:#fff;border-color:#93c5fd"></label>
         </form>
+        </details>
 
-        <div data-ptab="settings" class="mt-5 space-y-2.5">
+        <details id="profSettingsCard" class="prof-card mt-3 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <summary class="cursor-pointer select-none list-none px-4 py-3 flex items-center justify-between font-bold text-slate-800"><span class="flex items-center gap-3"><i class="fas fa-gear w-5 text-center text-slate-400"></i>My settings</span><i class="fas fa-chevron-down text-xs text-slate-400 prof-chev transition-transform"></i></summary>
+        <div class="px-4 pb-4">
+        <div class="space-y-2.5">
             <button type="button" onclick="window.openImportDbModal()" class="w-full bg-white border border-slate-200 rounded-xl py-3 font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-database text-slate-400"></i> Import Databases</button>
             <button type="button" onclick="window.openChangePasswordModal()" class="w-full bg-white border border-slate-200 rounded-xl py-3 font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-lock text-slate-400"></i> Change Password</button>
         </div>
 
-        <div data-ptab="settings" class="mt-5 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div class="mt-3 border border-slate-200 rounded-xl overflow-hidden">
             <div class="px-4 py-3">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-slate-400"></i> Notifications</span>
@@ -305,7 +308,10 @@ export function injectComponents() {
             </div>
         </div>
 
-        <button type="button" data-logout data-ptab="settings" class="mt-5 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2"><i class="fas fa-power-off"></i> Log Out</button>
+        </div>
+        </details>
+
+        <button type="button" data-logout class="mt-3 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2"><i class="fas fa-power-off"></i> Log Out</button>
     </section>
         <div id="welcomePanel" class="app-view hidden h-full flex-col items-center justify-center py-10 pb-28">
             <div class="w-full max-w-md mx-auto text-center">

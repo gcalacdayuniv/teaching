@@ -484,3 +484,6 @@ body.kb-open #bottomNavContainer { display: none; }
 /* Log transaction: folded "Advance setting" */
 .fin-adv > summary::-webkit-details-marker { display: none; }
 .fin-adv[open] .fin-adv-chev { transform: rotate(180deg); }
+/* Profile: folded My account / My settings cards */
+.prof-card > summary::-webkit-details-marker { display: none; }
+.prof-card[open] > summary .prof-chev { transform: rotate(180deg); }
