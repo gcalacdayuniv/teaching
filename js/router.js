@@ -26,6 +26,8 @@ export const AppRouter = {
             '#/finance': 'financePanel',
             '#/resources': 'resourcePanel',
             '#/lotto': 'lottoPanel',
+            '#/split': 'splitPanel',
+            '#/more': 'morePanel',
             '#/profile': 'accountMenu'
         };
 
@@ -47,8 +49,9 @@ export const AppRouter = {
             window.RecordsManager.show();
         }
 
-        if (targetId === 'accountMenu' && window.CircleManager) {
-            window.CircleManager.load();
+        if (targetId === 'splitPanel') {
+            window.CircleManager?.load();
+            window.GroupManager?.show();
         }
 
         if (targetId === 'lottoPanel' && window.LottoManager) {

@@ -479,8 +479,5 @@ body.kb-open #bottomNavContainer { display: none; }
 /* The empty-month screen already has its own add button: no second one below it */
 #dataTableBody:has([data-empty]) + [data-log-actions],
 #financeGroupsContainer:has([data-empty]) + [data-log-actions] { display: none; }
-/* Group spends: full-screen overlay */
-#groupsModal { padding: 0 !important; align-items: stretch !important; background: #fff; }
-#groupsModal > div { width: 100% !important; max-width: none !important; height: 100%; max-height: none !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; }
-#groupsModal > div > :first-child { padding-top: max(0.75rem, env(safe-area-inset-top)); }
-#groupsBody { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.tab-ico { position: relative; }
+.tab-dot { position: absolute; top: 0; right: -6px; width: 9px; height: 9px; border-radius: 9999px; background: #ef4444; border: 2px solid #fff; box-sizing: content-box; }

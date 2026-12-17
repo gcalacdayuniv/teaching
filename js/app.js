@@ -67,7 +67,7 @@ function setupUI() {
     };
 
     // Header title follows the page. Profile is a normal page (#/profile) inside the main view, like Records, Finances and Resources.
-    const TITLES = { '#/records': 'My Records', '#/log': 'My Records', '#/finance': 'My Finances', '#/resources': 'My Resources', '#/lotto': 'My Lotto', '#/profile': 'My Profile' };
+    const TITLES = { '#/records': 'My Records', '#/log': 'My Records', '#/finance': 'My Finances', '#/resources': 'My Resources', '#/lotto': 'My Lotto', '#/split': 'Split', '#/more': 'More', '#/profile': 'My Profile' };
     window.syncHeader = function() {
         const t = document.getElementById('appTitle');
         const onProfile = window.location.hash === '#/profile';
@@ -108,7 +108,7 @@ function setupUI() {
     const syncActiveNav = () => {
         const currentHash = window.location.hash;
         document.querySelectorAll('.menu-link').forEach(link => {
-            if (link.getAttribute('href') === currentHash) {
+            if (link.getAttribute('href') === currentHash || (link.dataset.also || '').split(' ').includes(currentHash)) {
                 link.classList.add('bg-blue-100', 'text-blue-700');
                 link.classList.remove('text-gray-500');
             } else {

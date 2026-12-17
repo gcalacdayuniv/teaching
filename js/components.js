@@ -257,7 +257,6 @@ export function injectComponents() {
 
         <div id="profTabs" role="tablist" class="mt-4 flex bg-slate-100 rounded-xl p-1 text-sm font-bold">
             <button type="button" role="tab" data-ptab-btn="account" class="flex-1 py-2 rounded-lg">Account</button>
-            <button type="button" role="tab" data-ptab-btn="circle" class="flex-1 py-2 rounded-lg">Circle<span id="profCircleBadge" class="hidden ml-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] leading-[18px] align-middle"></span></button>
             <button type="button" role="tab" data-ptab-btn="settings" class="flex-1 py-2 rounded-lg">Settings</button>
         </div>
 
@@ -433,6 +432,22 @@ export function injectComponents() {
 
             <div class="flex justify-center pt-1 pb-2" data-log-actions>
                 <a href="#/log" class="px-4 py-2 rounded-full text-sm font-bold bg-blue-600 text-white shadow-sm active:scale-95 transition"><i class="fas fa-plus mr-1.5"></i>Teaching load</a>
+            </div>
+        </div>
+
+        <div id="splitPanel" class="app-view hidden max-w-xl mx-auto pb-24">
+            <div id="splitTabs" role="tablist" class="flex bg-slate-100 rounded-xl p-1 text-sm font-bold">
+                <button type="button" role="tab" data-stab-btn="groups" class="flex-1 py-2 rounded-lg">Groups</button>
+                <button type="button" role="tab" data-stab-btn="friends" class="flex-1 py-2 rounded-lg">Friends<span id="profCircleBadge" class="hidden ml-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] leading-[18px] font-bold align-middle"></span></button>
+            </div>
+            <div id="splitGroupsHost" data-stab="groups" class="mt-3"></div>
+            <div id="splitFriendsHost" data-stab="friends" class="hidden"></div>
+        </div>
+
+        <div id="morePanel" class="app-view hidden max-w-xl mx-auto pb-24">
+            <div class="space-y-2.5">
+                <a href="#/resources" class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center shrink-0"><i class="fas fa-folder-open"></i></span><span class="flex-1"><span class="block text-sm font-bold text-slate-800">Resources</span><span class="block text-xs text-slate-500">Saved links by category</span></span><i class="fas fa-chevron-right text-slate-300"></i></a>
+                <a href="#/lotto" class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><i class="fas fa-ticket"></i></span><span class="flex-1"><span class="block text-sm font-bold text-slate-800">Lotto</span><span class="block text-xs text-slate-500">Your bets and draw results</span></span><i class="fas fa-chevron-right text-slate-300"></i></a>
             </div>
         </div>
 

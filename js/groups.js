@@ -14,31 +14,15 @@ export const GroupManager = {
     groups: [], g: null, view: 'list', tab: 'items', draft: null, msg: '', busy: false,
 
     inject() {
-        const circle = document.getElementById('circleCard');
-        if (!circle || document.getElementById('groupsCard')) return;
-        circle.insertAdjacentHTML('beforebegin', `
-        <button type="button" id="groupsCard" data-ptab="circle" class="mt-5 w-full bg-white border border-slate-200 rounded-2xl p-4 flex items-center gap-3 text-left">
-            <span class="w-10 h-10 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center shrink-0"><i class="fas fa-people-group"></i></span>
-            <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800">Groups</span><span class="block text-xs text-slate-500">Trips, dinners and events: add expenses and settle up</span></span>
-            <i class="fas fa-chevron-right text-slate-300"></i>
-        </button>`);
-        document.getElementById('groupsCard').classList.toggle('hidden', (window.CircleManager?.ptab || 'account') !== 'circle');
-        document.getElementById('groupsCard').addEventListener('click', () => this.open());
-        document.getElementById('main-view').insertAdjacentHTML('beforeend', `
-        <div id="groupsModal" class="hidden fixed inset-0 bg-white z-[110] flex">
-            <div class="bg-white w-full h-full overflow-hidden flex flex-col">
-                <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center shrink-0">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <button type="button" id="groupsBack" class="hidden text-slate-400 hover:text-slate-700 mr-1" aria-label="Back"><i class="fas fa-chevron-left"></i></button>
-                        <h2 id="groupsTitle" class="text-slate-800 font-bold text-base truncate"></h2>
-                    </div>
-                    <button type="button" id="groupsClose" class="text-slate-400 hover:text-slate-700 shrink-0" aria-label="Close"><i class="fas fa-times text-lg"></i></button>
-                </div>
-                <div id="groupsMsg" class="hidden mx-4 mt-3 text-xs font-semibold rounded-xl px-3 py-2 bg-red-50 text-red-700"></div>
-                <div id="groupsBody" class="p-3 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50"></div>
+        const host = document.getElementById('splitGroupsHost');
+        if (!host || document.getElementById('groupsBody')) return;
+        host.innerHTML = `
+            <div class="flex items-center gap-2 mb-2 min-h-[28px]">
+                <button type="button" id="groupsBack" class="hidden w-8 h-8 -ml-1 text-slate-400 hover:text-slate-700" aria-label="Back"><i class="fas fa-chevron-left"></i></button>
+                <h2 id="groupsTitle" class="text-slate-800 font-bold text-base truncate"></h2>
             </div>
-        </div>`);
-        document.getElementById('groupsClose').addEventListener('click', () => this.close());
+            <div id="groupsMsg" class="hidden mb-2 text-xs font-semibold rounded-xl px-3 py-2 bg-red-50 text-red-700"></div>
+            <div id="groupsBody"></div>`;
         document.getElementById('groupsBack').addEventListener('click', () => this.back());
         const body = document.getElementById('groupsBody');
         body.addEventListener('click', (e) => this.onClick(e));
@@ -46,13 +30,12 @@ export const GroupManager = {
         body.addEventListener('change', (e) => this.onInput(e));
     },
 
-    async open() {
-        document.getElementById('groupsModal').classList.remove('hidden');
-        this.view = 'list'; this.g = null;
+    // Opening the Split screen: stay where you were inside a group, otherwise show the list
+    async show() {
         await window.CircleManager?.load?.();
+        if (this.g && this.view !== 'list') { await this.refresh(); this.render(); return; }
         await this.loadList();
     },
-    close() { document.getElementById('groupsModal')?.classList.add('hidden'); },
     back() {
         if (this.view === 'item' || this.view === 'members') { this.view = 'detail'; this.msg = ''; this.render(); }
         else if (this.view === 'form' && this.g && this.draft?.id) { this.view = 'detail'; this.render(); }
@@ -83,7 +66,7 @@ export const GroupManager = {
         const title = document.getElementById('groupsTitle'), back = document.getElementById('groupsBack');
         back.classList.toggle('hidden', this.view === 'list');
         this.say('');
-        if (this.view === 'list') { title.innerHTML = '<i class="fas fa-people-group mr-2 text-violet-500"></i>Groups'; body.innerHTML = this.listHtml(); }
+        if (this.view === 'list') { title.textContent = ''; body.innerHTML = this.listHtml(); }
         else if (this.view === 'form') { title.textContent = this.draft.id ? 'Group settings' : 'Start a new group'; body.innerHTML = this.formHtml(); }
         else if (this.view === 'item') { title.textContent = this.draft.id ? 'Edit expense' : 'Add an expense'; body.innerHTML = this.itemHtml(); this.sumCheck(); }
         else { title.textContent = this.g.name; body.innerHTML = this.detailHtml(); }
