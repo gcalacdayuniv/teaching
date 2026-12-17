@@ -249,7 +249,7 @@ export function injectComponents() {
         <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-2xl p-3">
             <div class="relative shrink-0">
                 <button type="button" id="profAvatarView" class="block rounded-full" aria-label="View profile picture"><img id="menuAvatar" src="" class="w-16 h-16 rounded-full ring-2 ring-white shadow object-cover bg-slate-100"></button>
-                <button type="button" id="profAvatarBtn" class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow ring-2 ring-white" aria-label="Change profile picture"><i class="fas fa-camera text-[11px]"></i></button>
+                <button type="button" id="profAvatarBtn" class="absolute -bottom-0.5 -right-0.5 w-[22px] h-[22px] rounded-full bg-blue-600 text-white flex items-center justify-center shadow ring-2 ring-white" aria-label="Change profile picture"><i class="fas fa-camera text-[9px]"></i></button>
             </div>
             <div class="min-w-0 flex-1">
                 <h2 id="menuName" class="text-lg font-bold text-slate-900 truncate"></h2>
@@ -293,25 +293,18 @@ export function injectComponents() {
             <button type="button" onclick="window.openChangePasswordModal()" class="w-full bg-white border border-slate-200 rounded-xl py-3 font-bold text-slate-700 flex items-center justify-center gap-2"><i class="fas fa-lock text-slate-400"></i> Change Password</button>
         </div>
 
-        <div class="mt-3 border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-4 py-3">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-slate-400"></i> Notifications</span>
-                    <button type="button" id="pushToggleBtn" aria-pressed="false" class="shrink-0 text-xs font-bold px-3 py-1 rounded-full bg-gray-200 text-gray-600">Off</button>
-                </div>
-                <p id="pushHint" class="text-[11px] text-slate-400 mt-1 pl-8"></p>
-                <button type="button" id="pushTestBtn" style="display:none" class="text-[11px] font-bold text-blue-600 mt-1 pl-8">Send test notification</button>
+        <div class="mt-3 border border-slate-200 rounded-xl px-4 py-3">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-slate-400"></i> Notifications</span>
+                <button type="button" id="pushToggleBtn" role="switch" aria-label="Notifications" aria-pressed="false" class="relative shrink-0 w-11 h-6 rounded-full bg-gray-300 transition-colors"><span class="push-knob absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span></button>
             </div>
-            <div class="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                <p class="text-[11px] text-slate-400 min-w-0 truncate">Version <span id="appVersionText" class="font-semibold text-slate-500"></span></p>
-                <button type="button" id="appCheckUpdateBtn" class="shrink-0 text-xs font-bold text-blue-600 py-1 px-2">Check for updates</button>
-            </div>
+            <p id="pushHint" class="hidden text-[11px] text-red-500 mt-1 pl-8"></p>
         </div>
-
         </div>
         </details>
 
         <button type="button" data-logout class="mt-3 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2"><i class="fas fa-power-off"></i> Log Out</button>
+        <button type="button" id="appVersionBtn" class="mt-3 w-full text-center text-[11px] text-slate-400 py-1.5">Version <span id="appVersionText" class="font-semibold text-slate-500"></span></button>
     </section>
         <div id="welcomePanel" class="app-view hidden h-full flex-col items-center justify-center py-10 pb-28">
             <div class="w-full max-w-md mx-auto text-center">

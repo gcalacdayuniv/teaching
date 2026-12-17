@@ -59,26 +59,24 @@ export const PushManagerUI = {
     async refresh() {
         const btn = document.getElementById('pushToggleBtn');
         const hint = document.getElementById('pushHint');
-        const test = document.getElementById('pushTestBtn');
         if (!btn || !hint) return;
+        const note = (m) => { hint.textContent = m || ''; hint.classList.toggle('hidden', !m); };
+        const paint = (on, disabled) => {
+            btn.disabled = !!disabled;
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.setAttribute('aria-checked', on ? 'true' : 'false');
+            btn.className = 'relative shrink-0 w-11 h-6 rounded-full transition-colors ' + (on ? 'bg-green-500' : 'bg-gray-300') + (disabled ? ' opacity-50' : '');
+            const k = btn.querySelector('.push-knob'); if (k) k.style.transform = on ? 'translateX(20px)' : '';
+        };
         if (!this.supported()) {
-            btn.disabled = true;
-            btn.textContent = 'Not available';
-            hint.textContent = this.isIos() && !this.isStandalone()
-                ? 'On iPhone/iPad: Share → Add to Home Screen, then open the app from there.'
-                : 'This browser does not support push notifications.';
+            paint(false, true);
+            note(this.isIos() && !this.isStandalone() ? 'On iPhone/iPad: Share → Add to Home Screen, then open the app from there.' : 'This browser does not support push notifications.');
             return;
         }
         let on = false;
         try { on = !!(await this.getSub()) && Notification.permission === 'granted'; } catch (e) { /* treat as off */ }
-        btn.disabled = false;
-        btn.textContent = on ? 'On' : 'Off';
-        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        btn.className = 'shrink-0 text-xs font-bold px-3 py-1 rounded-full ' + (on ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600');
-        if (test) test.style.display = on ? '' : 'none';
-        hint.textContent = Notification.permission === 'denied'
-            ? 'Blocked in settings. Allow notifications for this app, then try again.'
-            : 'Alerts when a bill needs confirming or a loan is due. Quiet 10 PM to 7 AM.';
+        paint(on, false);
+        note(Notification.permission === 'denied' ? 'Blocked in settings. Allow notifications for this app, then try again.' : '');
     },
 
     // Default-on for the installed app. A phone only allows the permission prompt after a tap (iOS always), so the
@@ -107,7 +105,7 @@ export const PushManagerUI = {
         const btn = document.getElementById('pushToggleBtn');
         if (!btn) return;
         const hint = document.getElementById('pushHint');
-        const say = (m) => { if (hint) hint.textContent = m; };
+        const say = (m) => { if (hint) { hint.textContent = m || ''; hint.classList.toggle('hidden', !m); } };
         btn.addEventListener('click', async () => {
             if (!State.currentUser) return say('Sign in first.');
             btn.disabled = true;
@@ -120,14 +118,6 @@ export const PushManagerUI = {
                 say(e.message || 'Could not change notifications.');
             }
             btn.disabled = false;
-        });
-        document.getElementById('pushTestBtn')?.addEventListener('click', async (ev) => {
-            const b = ev.currentTarget;
-            b.disabled = true;
-            say('Sending test…');
-            try { await this.test(); say('Test sent. It should arrive in a few seconds.'); }
-            catch (e) { say(e.message || 'Test failed.'); }
-            b.disabled = false;
         });
         this.refresh();
     }

@@ -30,13 +30,15 @@ function initApp() {
 
         PWA.init();
         Updater.init();
-        const verText = document.getElementById('appVersionText'), verBtn = document.getElementById('appCheckUpdateBtn');
+        const verText = document.getElementById('appVersionText'), verBtn = document.getElementById('appVersionBtn');
         if (verText) verText.textContent = APP_VERSION;
+        // Tapping the version looks for an update (and installs it)
         verBtn?.addEventListener('click', async () => {
-            verBtn.textContent = 'Checking…';
+            const label = (t) => { verBtn.innerHTML = t; };
+            label('Checking…');
             const r = await Updater.manualCheck();
-            verBtn.textContent = { latest: "You're up to date", updating: 'Updating…', offline: 'You are offline', error: 'Could not check' }[r.state] || 'Check for updates';
-            setTimeout(() => { verBtn.textContent = 'Check for updates'; }, 4000);
+            label({ latest: "You're up to date", updating: 'Updating…', offline: 'You are offline', error: 'Could not check' }[r.state] || 'Checking…');
+            setTimeout(() => { verBtn.innerHTML = `Version <span id="appVersionText" class="font-semibold text-slate-500">${APP_VERSION}</span>`; }, 4000);
         });
         AuthManager.init();
         AppRouter.init();
