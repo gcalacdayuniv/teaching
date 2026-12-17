@@ -123,7 +123,9 @@ export const FinanceFormUi = {
         necSel.classList.toggle('is-empty', !necSel.value);
         necSel.style.display = type === 'Expense' ? '' : 'none';
 
-        this.renderRecents(idx);
+        // "Advance setting" stays folded unless something in it is set (edit, duplicate, templates)
+        const adv = $('finAdv');
+        if (adv && !adv.open && (reg || nec || $('finExcl')?.checked || $('finOwe')?.checked || $('finSplit')?.checked)) adv.open = true;
     },
 
     // Offer the tags used last time for the same description (or, failing that, the same group), only when untagged
@@ -139,31 +141,6 @@ export const FinanceFormUi = {
         $('finReg').value = hit.Regularity || '';
         $('finNec').value = type === 'Expense' ? (hit.Necessity || '') : '';
         this.syncEntry(idx);
-    },
-
-    // Most recent distinct category paths for this type, offered while the main group is empty
-    renderRecents(idx) {
-        const box = document.getElementById(`finRecents_${idx}`);
-        if (!box) return;
-        const group = document.getElementById(`finGroup_${idx}`).value.trim();
-        const type = document.getElementById(`finType_${idx}`).value;
-        const tx = this.rawData?.transactions || [];
-        if (group || !tx.length) { box.style.display = 'none'; return; }
-        const seen = new Set(), out = [];
-        for (const t of [...tx].sort((a, b) => String(b.Date).localeCompare(String(a.Date)))) {
-            if (t.Type !== type || !t.Main_Group) continue;
-            const path = [t.Main_Group, t.Sub_Group_1, t.Sub_Group_2, t.Sub_Group_3, t.Sub_Group_4, t.Sub_Group_5].filter(Boolean);
-            const key = path.join('\u0001');
-            if (seen.has(key)) continue;
-            seen.add(key); out.push(path);
-            if (out.length >= 6) break;
-        }
-        if (!out.length) { box.style.display = 'none'; return; }
-        const html = '<span class="shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-400 self-center">Recent</span>' +
-            out.map(p => `<button type="button" class="fin-recent shrink-0 max-w-[14rem] truncate px-3 py-1.5 rounded-full bg-white border border-gray-200 text-xs font-semibold text-slate-700 hover:border-blue-300" data-path='${esc(JSON.stringify(p))}'>${esc(p.join(' › '))}</button>`).join('');
-        // Only touch the DOM when the list changed: re-rendering between mousedown and mouseup would swallow the tap
-        if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
-        box.style.display = 'flex';
     },
 
     applyRecent(idx, path) {

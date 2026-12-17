@@ -294,16 +294,11 @@ export const FinanceForm = {
                 <input type="date" id="finDate_${idx}" class="fin-date flex-1 min-w-0 px-2 py-1 bg-white border border-gray-200 rounded-full text-xs font-semibold outline-none focus:ring-2 focus:ring-blue-500/40" value="${today}" required aria-label="Date">
             </div>
 
-            <div class="mb-1.5">
-                <input type="text" id="finDesc_${idx}" list="dl_Desc_${idx}" autocomplete="off" class="${inp}" placeholder="What was it for?" required>
-                <datalist id="dl_Desc_${idx}"></datalist>
-            </div>
 
             <div class="flex items-center gap-1.5">
                 <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="${inp} flex-1 min-w-0" placeholder="Main group" ${groupValue} required>
                 <button type="button" id="finSubToggle_${idx}" class="shrink-0 text-xs font-bold text-blue-600 flex items-center gap-1 px-2.5 py-2 rounded-lg border border-blue-200 bg-blue-50/60 whitespace-nowrap"><i class="fas fa-plus text-[10px]"></i><span>Sub-group</span></button>
             </div>
-            <div id="finRecents_${idx}" style="display:none" class="fin-recents flex gap-1.5 overflow-x-auto scrollbar-hide pt-1.5" aria-label="Recent categories"></div>
 
             <div id="subgroups-container-${idx}" style="display:none" class="flex flex-col gap-1 mt-1.5">
                 <div class="items-center gap-1.5" style="display:none" id="sg-row-1-${idx}">
@@ -332,7 +327,9 @@ export const FinanceForm = {
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 5)" class="text-slate-300 hover:text-red-500 w-7 h-7 flex items-center justify-center shrink-0" aria-label="Remove sub-group 5"><i class="fas fa-times text-xs"></i></button>
                 </div>
             </div>
-            <div class="fin-tags mt-1.5" id="finTags_${idx}">
+            <details id="finAdv_${idx}" class="fin-adv mt-1.5 rounded-lg border border-gray-200 bg-slate-50/60">
+            <summary class="cursor-pointer select-none list-none px-2.5 py-1.5 text-xs font-bold text-slate-500 flex items-center justify-between"><span><i class="fas fa-sliders mr-1.5 text-[10px]"></i>Advance setting</span><i class="fas fa-chevron-down text-[10px] fin-adv-chev transition-transform"></i></summary>
+            <div class="fin-tags p-2 pt-1" id="finTags_${idx}">
                 <div class="flex items-center gap-1.5">
                     <select id="finRegSel_${idx}" class="fin-sel flex-1 is-empty" aria-label="How regular is it" title="Fixed: same amount every period. Regular: recurs, amount varies. Occasional: irregular but expected. One-time: won't happen again.">
                         <option value="">Regular?</option>
@@ -360,6 +357,11 @@ export const FinanceForm = {
                 </div>
                 ${window.CircleManager?.splitHtml(idx) || ''}
                 <input type="hidden" id="finReg_${idx}"><input type="hidden" id="finNec_${idx}">
+            </div>
+            </details>
+            <div class="mt-1.5">
+                <input type="text" id="finDesc_${idx}" list="dl_Desc_${idx}" autocomplete="off" class="${inp}" placeholder="Description" required>
+                <datalist id="dl_Desc_${idx}"></datalist>
             </div>
             <input type="hidden" id="finId_${idx}">
         `;

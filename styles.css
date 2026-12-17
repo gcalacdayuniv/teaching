@@ -481,3 +481,6 @@ body.kb-open #bottomNavContainer { display: none; }
 #financeGroupsContainer:has([data-empty]) + [data-log-actions] { display: none; }
 .tab-ico { position: relative; }
 .tab-dot { position: absolute; top: 0; right: -6px; width: 9px; height: 9px; border-radius: 9999px; background: #ef4444; border: 2px solid #fff; box-sizing: content-box; }
+/* Log transaction: folded "Advance setting" */
+.fin-adv > summary::-webkit-details-marker { display: none; }
+.fin-adv[open] .fin-adv-chev { transform: rotate(180deg); }
