@@ -55,7 +55,7 @@ body {
     animation: backdropIn 0.2s ease-out backwards;
 }
 
-.fixed.inset-0[id$="Modal"]:not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal):not(.hidden) > div,
+.fixed.inset-0[id$="Modal"]:not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal):not(#groupsModal):not(.hidden) > div,
 #loginScreen:not(.hidden) > div {
     animation: modalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
@@ -316,12 +316,12 @@ input, textarea, select, [contenteditable], td, .select-text {
 }
 
 @media (max-width: 639px) {
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal) {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal):not(#groupsModal) {
         align-items: flex-end !important;
         padding: 0 !important;
     }
 
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal):not(.hidden) > div {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal):not(#groupsModal):not(.hidden) > div {
         width: 100% !important;
         max-width: none !important;
         margin: 0 !important;
@@ -333,7 +333,7 @@ input, textarea, select, [contenteditable], td, .select-text {
     }
 
     /* Grab handle */
-    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal) > div::before {
+    .fixed.inset-0[id$="Modal"]:not(#imageViewerModal):not(#financeChartsModal):not(#resArchiveModal):not(#financeRecordModal):not(#financeBalanceModal):not(#groupsModal) > div::before {
         content: '';
         display: block;
         width: 40px;
@@ -479,3 +479,8 @@ body.kb-open #bottomNavContainer { display: none; }
 /* The empty-month screen already has its own add button: no second one below it */
 #dataTableBody:has([data-empty]) + [data-log-actions],
 #financeGroupsContainer:has([data-empty]) + [data-log-actions] { display: none; }
+/* Group spends: full-screen overlay */
+#groupsModal { padding: 0 !important; align-items: stretch !important; background: #fff; }
+#groupsModal > div { width: 100% !important; max-width: none !important; height: 100%; max-height: none !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; }
+#groupsModal > div > :first-child { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+#groupsBody { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }

@@ -1,5 +1,6 @@
 import { LOTTO_ACTIONS, handleLotto, lottoCron } from './lotto.js';
 import { CIRCLE_ACTIONS, handleCircle, prepareSplits, ensureCircleSchema } from './circle.js';
+import { GROUP_ACTIONS, handleGroups } from './groups.js';
 const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1028,6 +1029,11 @@ export default {
         // ---------- Circle (friends, by request and acceptance) ----------
         if (CIRCLE_ACTIONS.has(body.action)) {
           return new Response(JSON.stringify(await handleCircle(env, body, userId)), { headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        // ---------- Group spends (shared ledger with a payer per item, settled by netting) ----------
+        if (GROUP_ACTIONS.has(body.action)) {
+          return new Response(JSON.stringify(await handleGroups(env, body, userId)), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         // ---------- Lotto (results + bets) ----------
