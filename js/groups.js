@@ -79,7 +79,7 @@ export const GroupManager = {
 
     listHtml() {
         const rows = this.groups.map((g) => `<button type="button" data-open="${esc(g.id)}" class="${CARD} w-full text-left flex items-center gap-3">
-            <span class="w-10 h-10 rounded-full ${g.status === 'open' ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-400'} flex items-center justify-center shrink-0"><i class="fas ${g.status === 'open' ? 'fa-people-group' : 'fa-check'}"></i></span>
+            <span class="w-10 h-10 rounded-full ${g.status === 'open' ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-400'} flex items-center justify-center shrink-0"><i class="fas ${g.status === 'open' ? 'fa-users' : 'fa-check'}"></i></span>
             <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800 truncate">${esc(g.name)}</span><span class="block text-xs text-slate-500">${g.members} people · ${money(g.total)}${g.status === 'settled' ? ' · Settled' : ''}</span></span>
             <span class="shrink-0 text-right">${g.status === 'open' ? this.netChip(g.myNet) : ''}</span></button>`).join('');
         return `<div class="max-w-xl mx-auto space-y-2"><button type="button" data-new class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Start a new group</button>
@@ -131,7 +131,7 @@ export const GroupManager = {
         const rows = g.items.map((i) => {
             const eq = i.shares.length > 1 && i.shares.every((s) => Math.abs(s.amount - i.shares[0].amount) < 0.02);
             const who = i.shares.length === g.members.length ? 'Everyone' : i.shares.map((s) => esc(this.name(s.memberId))).join(', ');
-            return `<div class="${CARD}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-800 truncate">${esc(i.title)}</p><p class="text-xs text-slate-500">${esc(i.date)} · Paid by <b>${esc(this.name(i.payer))}</b></p></div><p class="text-sm font-extrabold text-slate-800 shrink-0">${money(i.amount)}</p></div>
+            return `<div class="${CARD}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-800 truncate">${esc(i.title)}</p><p class="text-xs text-slate-500">${esc(i.date)} · Paid by <b>${i.payers.length === 1 ? esc(this.name(i.payers[0].memberId)) : i.payers.map((p) => `${esc(this.name(p.memberId))} ${money(p.amount)}`).join(' + ')}</b></p></div><p class="text-sm font-extrabold text-slate-800 shrink-0">${money(i.amount)}</p></div>
                 <p class="mt-1 text-xs text-slate-500">${eq || i.shares.length === 1 ? 'Split equally' : 'Split unequally'} · ${who}${eq ? ` · ${money(i.shares[0].amount)} each` : ''}</p>
                 ${i.canEdit ? `<div class="mt-1.5 flex gap-3 text-xs font-bold"><button type="button" data-edititem="${esc(i.id)}" class="text-violet-700">Edit</button><button type="button" data-delitem="${esc(i.id)}" class="text-red-500">Delete</button></div>` : ''}</div>`;
         }).join('');
@@ -152,8 +152,8 @@ export const GroupManager = {
     // ---- line item editor ----
     newItem(it) {
         const g = this.g, me = g.meId || g.members[0].id;
-        this.draft = it ? { id: it.id, title: it.title, amount: String(it.amount), date: it.date, payer: it.payer, mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])) }
-            : { title: '', amount: '', date: today(), payer: me, mode: 'equal', who: new Set(g.members.map((m) => m.id)), custom: {} };
+        this.draft = it ? { id: it.id, title: it.title, amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])) }
+            : { title: '', amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {}, mode: 'equal', who: new Set(g.members.map((m) => m.id)), custom: {} };
         this.view = 'item'; this.render();
     },
     _isEqual(it) { return it.shares.every((s) => Math.abs(s.amount - it.shares[0].amount) < 0.02); },
@@ -164,11 +164,16 @@ export const GroupManager = {
             return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-who="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>
                 ${d.mode === 'custom' && on ? `<input data-cust="${esc(m.id)}" inputmode="decimal" value="${esc(d.custom[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : `<span data-eq="${esc(m.id)}" class="text-xs text-slate-400 w-24 text-right">${on ? this.eqText(m.id) : ''}</span>`}</div>`;
         }).join('');
+        const payRows = g.members.map((m) => {
+            const on = d.payWho.has(m.id);
+            return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-payw="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${on ? `<input data-paya="${esc(m.id)}" inputmode="decimal" value="${esc(d.payAmt[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : ''}</div>`;
+        }).join('');
         return `<div class="max-w-xl mx-auto space-y-3">
             <div class="${CARD} space-y-2">
                 <input data-f="title" value="${esc(d.title)}" maxlength="100" placeholder="Enter a description (e.g. Hotel)" class="${INP}">
                 <div class="flex gap-2"><input data-f="amount" inputmode="decimal" value="${esc(d.amount)}" placeholder="Amount" class="${INP}"><input data-f="date" type="date" value="${esc(d.date)}" class="${INP}"></div>
-                <div><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label><select data-f="payer" class="${INP} mt-1">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+                <div><div class="flex items-center justify-between"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label><button type="button" data-multipay class="text-[11px] font-bold text-violet-700">${d.multi ? 'One person paid' : 'Several people paid'}</button></div>
+                ${d.multi ? `<div class="divide-y divide-slate-100 mt-1">${payRows}</div><p data-paysum class="mt-1 text-[11px] text-slate-500"></p>` : `<select data-f="payer" class="${INP} mt-1">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`}</div>
             </div>
             <div class="${CARD}"><div class="flex items-center justify-between mb-1"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Split between</p>
                 <div class="flex gap-1 text-[11px] font-bold"><button type="button" data-mode="equal" class="px-2.5 py-1 rounded-lg ${d.mode === 'equal' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">Equally</button><button type="button" data-mode="custom" class="px-2.5 py-1 rounded-lg ${d.mode === 'custom' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">Unequally</button></div></div>
@@ -181,6 +186,12 @@ export const GroupManager = {
         return money(Math.floor(Math.round(amt * 100) / n) / 100);
     },
     sumCheck() {
+        const pe = document.querySelector('#groupsBody [data-paysum]');
+        if (pe && this.draft) {
+            const dd = this.draft, a = Number(dd.amount) || 0, t = [...dd.payWho].reduce((x, id) => x + (Number(dd.payAmt[id]) || 0), 0), l = Math.round((a - t) * 100) / 100;
+            pe.textContent = l === 0 ? 'Payments add up.' : l > 0 ? `${money(l)} left to assign` : `${money(-l)} over`;
+            pe.className = 'mt-1 text-[11px] ' + (l === 0 ? 'text-emerald-600' : 'text-amber-600');
+        }
         const el = document.querySelector('#groupsBody [data-sum]'); if (!el || !this.draft) return;
         const d = this.draft, amt = Number(d.amount) || 0;
         if (d.mode === 'custom') {
@@ -191,7 +202,8 @@ export const GroupManager = {
     },
     async saveItem() {
         const d = this.draft;
-        const p = { action: 'save_group_item', groupId: this.g.id, id: d.id, title: d.title, amount: Number(d.amount), date: d.date, payer: d.payer };
+        const p = { action: 'save_group_item', groupId: this.g.id, id: d.id, title: d.title, amount: Number(d.amount), date: d.date };
+        if (d.multi) p.payers = [...d.payWho].map((memberId) => ({ memberId, amount: Number(d.payAmt[memberId]) || 0 })); else p.payer = d.payer;
         if (d.mode === 'custom') p.custom = [...d.who].map((memberId) => ({ memberId, amount: Number(d.custom[memberId]) || 0 }));
         else p.participants = [...d.who];
         const r = await post(p);
@@ -211,6 +223,8 @@ export const GroupManager = {
         }
         if (t.dataset.pick !== undefined) { t.checked ? d.picked.add(t.dataset.pick) : d.picked.delete(t.dataset.pick); }
         if (t.dataset.who !== undefined) { t.checked ? d.who.add(t.dataset.who) : d.who.delete(t.dataset.who); if (e.type === 'change') this.render(); }
+        if (t.dataset.payw !== undefined) { t.checked ? d.payWho.add(t.dataset.payw) : d.payWho.delete(t.dataset.payw); if (e.type === 'change') this.render(); }
+        if (t.dataset.paya !== undefined) { d.payAmt[t.dataset.paya] = t.value; this.sumCheck(); }
         if (t.dataset.cust !== undefined) { d.custom[t.dataset.cust] = t.value; this.sumCheck(); }
     },
     async onClick(e) {
@@ -240,6 +254,12 @@ export const GroupManager = {
             const r = await post({ action: 'delete_group_item', groupId: this.g.id, id: ds.delitem });
             if (r.status !== 'success') return this.say(r.message);
             await this.refresh(); return this.render();
+        }
+        if ('multipay' in ds) {
+            const d = this.draft; d.multi = !d.multi;
+            if (d.multi && d.payWho.size <= 1) { d.payWho = new Set([d.payer]); d.payAmt = { [d.payer]: d.amount }; }
+            else if (!d.multi) d.payer = [...d.payWho][0] || d.payer;
+            return this.render();
         }
         if (ds.mode) { this.draft.mode = ds.mode; return this.render(); }
         if ('saveitem' in ds) return this.saveItem();
