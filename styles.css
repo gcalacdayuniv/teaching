@@ -351,7 +351,7 @@ input, textarea, select, [contenteditable], td, .select-text {
     button, a.fab-item, select {
         min-height: 40px;
     }
-    .tab-item, .tab-fab { min-height: 0; }
+    .tab-item, .tab-fab, .tap-s { min-height: 0; min-width: 0; }
 }
 
 /* =========================================

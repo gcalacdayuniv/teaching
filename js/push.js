@@ -65,8 +65,8 @@ export const PushManagerUI = {
             btn.disabled = !!disabled;
             btn.setAttribute('aria-pressed', on ? 'true' : 'false');
             btn.setAttribute('aria-checked', on ? 'true' : 'false');
-            btn.className = 'relative shrink-0 w-11 h-6 rounded-full transition-colors ' + (on ? 'bg-green-500' : 'bg-gray-300') + (disabled ? ' opacity-50' : '');
-            const k = btn.querySelector('.push-knob'); if (k) k.style.transform = on ? 'translateX(20px)' : '';
+            btn.className = 'tap-s relative shrink-0 rounded-full transition-colors ' + (on ? 'bg-green-500' : 'bg-gray-300') + (disabled ? ' opacity-50' : '');
+            const k = btn.querySelector('.push-knob'); if (k) k.style.transform = on ? 'translateX(20px)' : 'none';
         };
         if (!this.supported()) {
             paint(false, true);

@@ -38,7 +38,7 @@ function initApp() {
             label('Checking…');
             const r = await Updater.manualCheck();
             label({ latest: "You're up to date", updating: 'Updating…', offline: 'You are offline', error: 'Could not check' }[r.state] || 'Checking…');
-            setTimeout(() => { verBtn.innerHTML = `Version <span id="appVersionText" class="font-semibold text-slate-500">${APP_VERSION}</span>`; }, 4000);
+            setTimeout(() => { verBtn.innerHTML = `Version <span id="appVersionText" class="font-semibold text-slate-500">${APP_VERSION}</span>`; }, 3000);
         });
         AuthManager.init();
         AppRouter.init();
