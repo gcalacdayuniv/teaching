@@ -1,7 +1,18 @@
-import { CONFIG, State } from './globals.js';
+import { CONFIG, State, API } from './globals.js';
 import { ProfileManager } from './profile.js';
 
+// Per-device data that belongs to the signed-in account (view settings, filters, groupings, push opt-out).
+// Wiped whenever the account changes so the next user never sees the previous user's settings.
+const KEEP = /^(teachingPortalUser|appDataOwner|appUpdateTry|mf_offline_q_.*|mf_ledger_cache_.*)$/;
+const wipeUserData = () => {
+    try {
+        Object.keys(localStorage).filter(k => !KEEP.test(k)).forEach(k => localStorage.removeItem(k));
+        sessionStorage.removeItem('pendingCircle');
+    } catch (e) { /* storage unavailable */ }
+};
+
 export const AuthManager = {
+    wipeUserData,
     init: () => {
         AuthManager.checkSession();
         document.getElementById('loginForm').addEventListener('submit', AuthManager.handleLogin);
@@ -74,7 +85,13 @@ export const AuthManager = {
             const data = await res.json();
             
             if (data.status === 'success') {
+                const prev = localStorage.getItem('appDataOwner');
+                const changed = prev !== String(data.user.id);
+                if (changed) wipeUserData();
+                localStorage.setItem('appDataOwner', String(data.user.id));
                 localStorage.setItem('teachingPortalUser', JSON.stringify(data.user));
+                // A different account: reload so no in-memory state from the previous account survives.
+                if (changed) { window.location.hash = '#/welcome'; window.location.reload(); return; }
                 AuthManager.checkSession();
             } else {
                 err.innerText = "Invalid credentials"; err.classList.remove('hidden');
@@ -85,11 +102,24 @@ export const AuthManager = {
         btn.disabled = false; btn.innerText = "Sign In";
     },
 
-    logout: () => {
+    logout: async () => {
+        // Unlink this device's push alerts from the account being signed out (best effort).
+        try {
+            const reg = 'serviceWorker' in navigator && 'PushManager' in window ? await navigator.serviceWorker.ready : null;
+            const sub = reg && await reg.pushManager.getSubscription();
+            if (sub) {
+                await Promise.race([
+                    API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'remove_push_subscription', endpoint: sub.endpoint }),
+                    new Promise(r => setTimeout(r, 2500))
+                ]);
+                await sub.unsubscribe();
+            }
+        } catch (e) { /* ignore */ }
         localStorage.removeItem('teachingPortalUser');
+        wipeUserData();
         State.currentUser = null;
-        document.getElementById('loginForm').reset();
+        document.getElementById('loginForm')?.reset();
         window.location.hash = '#/welcome';
-        AuthManager.checkSession();
+        window.location.reload();
     }
 };
