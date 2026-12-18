@@ -57,6 +57,7 @@ export const FinanceFormUi = {
             this.syncEntry(idx);
         }));
         $('finDate').addEventListener('change', () => this.syncEntry(idx));
+        $('finScan')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) this.scanReceipt(idx, f); });
 
         $('finAmt').addEventListener('input', () => { this.syncEntry(idx); this.updateSaveLabel(); });
         $('finAmt').addEventListener('blur', () => { this.syncEntry(idx); this.updateSaveLabel(); });
@@ -184,6 +185,26 @@ export const FinanceFormUi = {
             filled = true;
         }
         if (filled) { $('finType').value = last.Type === 'Income' ? 'Income' : 'Expense'; this.syncEntry(idx); this.updateSaveLabel(); }
+    },
+
+    // Receipt photo: fills amount, date and shop name (and keeps the photo as the attachment). The person checks it before saving.
+    async scanReceipt(idx, file) {
+        const $ = (id) => document.getElementById(`${id}_${idx}`);
+        const msg = $('finScanMsg');
+        const show = (t, bad) => { msg.textContent = t; msg.className = `text-[11px] mb-1.5 ${bad ? 'text-amber-700' : 'text-slate-500'}`; };
+        show('Reading the receipt… the first scan downloads the reader (a few MB).');
+        try {
+            const { ReceiptScan } = await import('./receipt-scan.js');
+            const r = await ReceiptScan.scan(file, { onProgress: (t) => show(t) });
+            const notes = [];
+            if (r.total != null) { $('finAmt').value = r.total.toFixed(2); notes.push(peso(r.total)); } else notes.push('No total found, type the amount');
+            if (r.date) { $('finDate').value = r.date; notes.push(r.date); } else notes.push('check the date');
+            if (r.merchant && !$('finDesc').value.trim()) { $('finDesc').value = r.merchant; notes.push(r.merchant); this.autofillFromDescription(idx); }
+            // Keep the photo as this record's attachment
+            try { const dt = new DataTransfer(); dt.items.add(file); const inp = $('finFile'); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { /* attachment is optional */ }
+            $('finType').value = 'Expense'; this.syncEntry(idx); this.updateSaveLabel();
+            show(`${r.total != null && r.date ? 'Filled' : 'Partly filled'}: ${notes.join(' · ')}. Check it against the receipt, then save.`, r.total == null || !r.date);
+        } catch (e) { show(String(e.message || 'Could not read the receipt.') + ' You can still type it in.', true); }
     },
 
     // "Save 3 records · ₱1,250.00" while logging; edit/duplicate keep their own wording

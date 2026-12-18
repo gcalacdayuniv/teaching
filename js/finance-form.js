@@ -280,6 +280,8 @@ export const FinanceForm = {
                     <input type="text" inputmode="text" autocomplete="off" id="finAmt_${idx}" onblur="FinanceManager.calculateAmount(this)" class="fin-amt w-full pl-7 pr-24 py-1.5 bg-white border border-gray-200 rounded-lg text-xl font-extrabold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400" placeholder="0.00" required>
                     <span id="finAmtHint_${idx}" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none" aria-live="polite"></span>
                 </div>
+                <label for="finScan_${idx}" title="Scan a receipt" aria-label="Scan a receipt" class="cursor-pointer text-slate-400 hover:text-blue-500 transition w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0"><i class="fas fa-receipt"></i></label>
+                <input type="file" id="finScan_${idx}" accept="image/*" class="hidden">
                 <label for="finFile_${idx}" title="Add/Update Image" class="cursor-pointer text-slate-400 hover:text-blue-500 transition relative w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0">
                     <i class="fas fa-image"></i>
                     <span id="finFileBadge_${idx}" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border border-white rounded-full"></span>
@@ -287,6 +289,8 @@ export const FinanceForm = {
                 <input type="file" id="finFile_${idx}" accept="image/*" class="hidden" onchange="document.getElementById('finFileBadge_${idx}').classList.remove('hidden'); document.getElementById('finFileBadge_${idx}').className='absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border border-white rounded-full';">
                 <input type="hidden" id="finExistingFile_${idx}">
             </div>
+
+            <p id="finScanMsg_${idx}" class="hidden text-[11px] mb-1.5" aria-live="polite"></p>
 
             <div class="fin-dates flex items-center gap-1.5 mb-1.5">
                 <button type="button" data-day="0" class="fin-chip px-2.5 py-1 rounded-full text-xs font-bold border transition">Today</button>
