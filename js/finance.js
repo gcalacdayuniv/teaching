@@ -177,6 +177,15 @@ export const FinanceManager = {
     // taken when the other database sends it and otherwise falls back to the defaults set for that database.
     // Field names are matched ignoring case, spaces, dashes and underscores ("Main Group", "main-group", "mainGroup" are the same),
     // and the aliases are listed in js/db-connect-prompt.js. Keep the two in step.
+    // Project for a name sent on a line: an existing project of that name (any case), else one made on the spot for this ledger
+    externalProjectId(name, db) {
+        const list = this.rawData.projects || (this.rawData.projects = []);
+        const hit = list.find((p) => String(p.Name || '').trim().toLowerCase() === name.toLowerCase());
+        if (hit) return hit.Project_ID;
+        const id = `${db.ID}:${name.toLowerCase()}`;
+        list.push({ Project_ID: id, Name: name, Created_At: new Date().toISOString() });
+        return id;
+    },
     mapExternalRow(t, db, projectName) {
         const norm = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
         const keys = {};
@@ -192,7 +201,7 @@ export const FinanceManager = {
             const s = v == null ? '' : String(v).trim();
             if (s) subs.push(s);
         }
-        if (!subs.length) { const one = txt('sub_group', 'subgroup', 'sub_category', 'subcategory', 'project_name', 'project') || (db.Default_Sub_Group || '').trim(); if (one) subs.push(one); }
+        if (!subs.length) { const one = txt('sub_group', 'subgroup', 'sub_category', 'subcategory') || (db.Default_Sub_Group || '').trim(); if (one) subs.push(one); }
         if (!subs.length) subs.push('Imported Data');
 
         const dReg = this.normRegularity(db.Default_Regularity), dNec = this.normNecessity(db.Default_Necessity), dEx = Number(db.Default_Exclude) === 1;
@@ -202,8 +211,10 @@ export const FinanceManager = {
         const amount = Math.abs(Number(String(raw('amount', 'total', 'value') ?? '').replace(/[^0-9.\-]/g, '')) || 0);
         const notes = txt('notes', 'note', 'remarks');
         const desc = txt('description', 'name', 'title', 'details', 'memo');
+        // A project named on the line is a real project in the app and wins over the database's Project Name
+        const lineProject = txt('project_name', 'project');
         const main = txt('main_group', 'group', 'category', 'main_category')
-            || projectName || (db.Default_Main_Group || '').trim() || 'Imported Data';
+            || lineProject || projectName || (db.Default_Main_Group || '').trim() || 'Imported Data';
         return {
             Transaction_ID: raw('id', 'transaction_id', 'ref', 'reference'),
             Date: txt('date', 'transaction_date', 'created_at').slice(0, 10),
@@ -213,7 +224,7 @@ export const FinanceManager = {
             Sub_Group_1: subs[0] || '', Sub_Group_2: subs[1] || '', Sub_Group_3: subs[2] || '', Sub_Group_4: subs[3] || '', Sub_Group_5: subs[4] || '',
             Description: notes ? (desc ? `${desc} · ${notes}` : notes) : desc,
             Amount: amount,
-            Project_ID: projectName ? db.ID : null, // Null integrates it as an ordinary income/expense
+            Project_ID: lineProject ? this.externalProjectId(lineProject, db) : (projectName ? db.ID : null), // Null integrates it as an ordinary income/expense
             Regularity: this.normRegularity(raw('regularity', 'regular', 'recurrence')) || dReg,
             Necessity: isIncome ? '' : (this.normNecessity(raw('necessity', 'need_want', 'need_or_want')) || dNec),
             Exclude_From_Total: (exclude === null || exclude === undefined ? dEx : exclude) ? 1 : 0,

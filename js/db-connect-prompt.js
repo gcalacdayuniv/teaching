@@ -52,7 +52,7 @@ Required:
 Optional (send when available):
 - main_group: the top-level category, such as "Food", "Rent", "Salary". Map my category column to it.
 - sub_group: the next level, such as "Coffee". If my data has several levels, send an array instead: "sub_groups": ["Coffee", "Beans"] (up to 5, most general first).
-- project_name: if my data has a project, client or event name and no better sub-group, send it here; it is used as a sub-group label.
+- project_name: if my data has a project, client or event per record, send it here. Each different name becomes its own project in the app (an existing project of the same name is reused), and it wins over the "Project Name" set for the database. Records without it use the database's Project Name, or stay ordinary income and expenses if that is empty.
 - regularity: one of "Fixed" (same amount every period), "Regular" (recurs, amount varies), "Occasional" or "One-time".
 - necessity: expenses only. One of "Need", "Want" or "Savings".
 - exclude: true/false. true means the record must NOT count toward the net balance (for example transfers, loan principal, reimbursements). Or send "counted": false for the same meaning. Omit or null to use the database default.
