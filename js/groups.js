@@ -11,7 +11,7 @@ const BTN = 'h-10 px-4 rounded-xl bg-violet-600 text-white text-sm font-bold';
 const INP = 'w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-violet-400';
 
 export const GroupManager = {
-    groups: [], g: null, view: 'list', tab: 'items', draft: null, msg: '', busy: false,
+    groups: [], g: null, openItem: null, view: 'list', tab: 'items', draft: null, msg: '', busy: false,
 
     inject() {
         const host = document.getElementById('splitGroupsHost');
@@ -28,6 +28,20 @@ export const GroupManager = {
         body.addEventListener('click', (e) => this.onClick(e));
         body.addEventListener('input', (e) => this.onInput(e));
         body.addEventListener('change', (e) => this.onInput(e));
+    },
+
+    // Red dot on the Split tab also covers delete / reopen requests waiting for this person
+    needCount: 0,
+    async refreshBadge() {
+        try {
+            const r = await post({ action: 'get_groups' });
+            if (r.status === 'success') {
+                this.needCount = r.groups.filter((g) => g.pending && g.pending.needMe).length;
+                const nd = document.getElementById('splitNavBadge');
+                const c = window.CircleManager;
+                if (nd && c) nd.classList.toggle('hidden', !(c.incoming.length + c.splitsIn.length + this.needCount));
+            }
+        } catch (e) { /* optional */ }
     },
 
     // Opening the Split screen: stay where you were inside a group, otherwise show the list
@@ -77,19 +91,26 @@ export const GroupManager = {
         return n > 0 ? `<span class="text-[11px] font-bold text-emerald-600">You are owed ${money(n)}</span>` : `<span class="text-[11px] font-bold text-red-600">You owe ${money(-n)}</span>`;
     },
 
+    dayLabel(iso) {
+        if (!iso) return '';
+        const d = new Date(iso + 'T00:00:00');
+        return isNaN(d) ? iso : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+    },
+    // Groups, newest activity first
     listHtml() {
-        const rows = this.groups.map((g) => `<button type="button" data-open="${esc(g.id)}" class="${CARD} w-full text-left flex items-center gap-3">
+        const rows = this.groups.map((g) => `<button type="button" data-open="${esc(g.id)}" class="w-full text-left flex items-center gap-3 py-3 border-b border-slate-100">
             <span class="w-10 h-10 rounded-full ${g.status === 'open' ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-400'} flex items-center justify-center shrink-0"><i class="fas ${g.status === 'open' ? 'fa-users' : 'fa-check'}"></i></span>
-            <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800 truncate">${esc(g.name)}</span><span class="block text-xs text-slate-500">${g.members} people · ${money(g.total)}${g.status === 'settled' ? ' · Settled' : ''}</span></span>
+            <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-slate-800 truncate">${esc(g.name)}</span><span class="block text-xs text-slate-500">${esc(this.dayLabel(g.lastDate))} · ${g.expenses} expense${g.expenses === 1 ? '' : 's'} · ${money(g.total)}${g.status === 'settled' ? ' · Settled' : ''}</span>
+                ${g.pending ? `<span class="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full ${g.pending.needMe ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">${g.pending.needMe ? 'Needs your answer' : 'Waiting for others'}: ${g.pending.kind === 'delete' ? 'delete' : 'reopen'}</span>` : ''}</span>
             <span class="shrink-0 text-right">${g.status === 'open' ? this.netChip(g.myNet) : ''}</span></button>`).join('');
-        return `<div class="max-w-xl mx-auto space-y-2"><button type="button" data-new class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Start a new group</button>
+        return `<div class="max-w-xl mx-auto"><button type="button" data-new class="${BTN} w-full mb-1"><i class="fas fa-plus mr-1.5"></i>Start a new group</button>
             ${rows || '<p class="text-sm text-slate-400 text-center py-6">You have no groups yet. Start one for a trip, dinner or event.</p>'}</div>`;
     },
 
     // ---- create / add people ----
     newGroup() { this.draft = { name: '', picked: new Set(), guests: [] }; this.view = 'form'; this.render(); },
     editMembers() {
-        this.draft = { id: this.g.id, name: this.g.name, picked: new Set(), guests: [] };
+        this.draft = { id: this.g.id, name: this.g.name, orig: this.g.name, picked: new Set(), guests: [] };
         this.view = 'form'; this.render();
     },
     formHtml() {
@@ -97,25 +118,31 @@ export const GroupManager = {
         const friends = (window.CircleManager?.friends || []).filter((f) => !have.has(String(f.userId)));
         const fr = friends.map((f) => `<label class="flex items-center gap-2 py-1.5 text-sm text-slate-700"><input type="checkbox" data-pick="${esc(f.userId)}" class="w-4 h-4 accent-violet-600" ${d.picked.has(String(f.userId)) ? 'checked' : ''}>${esc(f.name)} <span class="text-xs text-slate-400">@${esc(f.username)}</span></label>`).join('');
         const guests = d.guests.map((n, i) => `<span class="inline-flex items-center gap-1 bg-slate-100 rounded-full pl-2.5 pr-1.5 py-1 text-xs font-semibold text-slate-700">${esc(n)}<button type="button" data-unguest="${i}" class="text-slate-400" aria-label="Remove"><i class="fas fa-times"></i></button></span>`).join(' ');
-        const existing = d.id ? `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Group members</p><ul class="divide-y divide-slate-100">${this.g.members.map((m) => `<li class="py-1.5 flex items-center justify-between text-sm text-slate-700">${esc(m.name)}${m.userId ? '' : ' <span class="text-xs text-slate-400">guest</span>'}${this.g.isOwner && m.userId !== this.myUser() ? `<button type="button" data-rmmember="${esc(m.id)}" class="text-xs font-bold text-red-500">Remove</button>` : ''}</li>`).join('')}</ul></div>` : '';
+        const existing = d.id ? `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Group members</p><ul class="divide-y divide-slate-100">${this.g.members.map((m) => `<li class="py-1.5 flex items-center justify-between text-sm text-slate-700">${esc(m.name)}${m.userId ? '' : ' <span class="text-xs text-slate-400">guest</span>'}${this.g.isOwner && m.id !== this.g.meId ? `<button type="button" data-rmmember="${esc(m.id)}" class="text-xs font-bold text-red-500">Remove</button>` : ''}</li>`).join('')}</ul></div>` : '';
         return `<div class="max-w-xl mx-auto space-y-3">
-            <div class="${CARD}"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Group name</label><input data-f="name" value="${esc(d.name)}" maxlength="80" placeholder="e.g. Baguio trip" class="${INP} mt-1"></div>
+            <div class="${CARD}"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${d.id ? 'Group name (only you see this name)' : 'Group name'}</label><input data-f="name" value="${esc(d.name)}" maxlength="80" placeholder="e.g. Baguio trip" class="${INP} mt-1"></div>
             ${existing}
-            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Add friends</p>
+            ${d.id && !this.g.isOwner ? '' : `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Add friends</p>
                 ${fr || '<p class="text-xs text-slate-400 py-2">No friends to add yet. Add friends in Profile > Circle, or add a guest below.</p>'}</div>
             <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guests without an account</p>
                 <div class="flex gap-2 mt-1"><input data-f="guest" maxlength="40" placeholder="Name" class="${INP}"><button type="button" data-addguest class="h-10 px-3 rounded-xl border border-violet-200 text-violet-700 text-sm font-bold shrink-0">Add</button></div>
-                <div class="flex flex-wrap gap-1.5 mt-2">${guests}</div></div>
+                <div class="flex flex-wrap gap-1.5 mt-2">${guests}</div></div>`}
             <button type="button" data-saveform class="${BTN} w-full">${d.id ? 'Save' : 'Create group'}</button></div>`;
     },
-    myUser() { try { return String(JSON.parse(localStorage.getItem('teachingPortalUser')).id); } catch (e) { return ''; } },
     async saveForm() {
         const d = this.draft;
         if (!d.name.trim()) { this.say('Give the group a name.'); return; }
         const members = [...[...d.picked].map((userId) => ({ userId })), ...d.guests.map((name) => ({ name }))];
-        const r = await post({ action: 'save_group', id: d.id, name: d.name, members });
-        if (r.status !== 'success') { this.say(r.message); return; }
-        await this.openGroup(r.id);
+        let id = d.id;
+        if (id) {
+            if (d.name.trim() !== d.orig) { const rn = await post({ action: 'rename_group', id, name: d.name }); if (rn.status !== 'success') { this.say(rn.message); return; } }
+            if (this.g.isOwner && members.length) { const r = await post({ action: 'save_group', id, members }); if (r.status !== 'success') { this.say(r.message); return; } }
+        } else {
+            const r = await post({ action: 'save_group', name: d.name, members });
+            if (r.status !== 'success') { this.say(r.message); return; }
+            id = r.id;
+        }
+        await this.openGroup(id);
     },
 
     // ---- group detail ----
@@ -124,19 +151,40 @@ export const GroupManager = {
         const tabs = ['items', 'balances'].map((t) => `<button type="button" data-tab="${t}" class="flex-1 py-2 rounded-lg text-sm font-bold ${this.tab === t ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}">${t === 'items' ? `Expenses · ${g.items.length}` : 'Balances'}</button>`).join('');
         const head = `<div class="${CARD} flex items-center justify-between"><div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total group spending${open ? '' : ' · Settled'}</p><p class="text-xl font-extrabold text-slate-800">${money(g.total)}</p></div>
             <div class="text-right">${this.netChip(g.myNet)}<button type="button" data-people class="block mt-1 text-xs font-bold text-violet-700 ml-auto"><i class="fas fa-user-group mr-1"></i>${g.members.length} people</button></div></div>`;
-        return `<div class="max-w-xl mx-auto space-y-3">${head}<div class="flex gap-1 bg-slate-100 rounded-xl p-1">${tabs}</div>${this.tab === 'items' ? this.itemsHtml() : this.balancesHtml()}</div>`;
+        return `<div class="max-w-xl mx-auto space-y-3">${head}${this.pendingHtml()}<div class="flex gap-1 bg-slate-100 rounded-xl p-1">${tabs}</div>${this.tab === 'items' ? this.itemsHtml() : this.balancesHtml()}${this.footerHtml()}</div>`;
     },
+    // A delete / reopen request that needs every member with an account to agree
+    pendingHtml() {
+        const p = this.g.pending; if (!p) return '';
+        const what = p.kind === 'delete' ? 'delete this group (its expenses leave everyone\'s Finances)' : 'reopen this group (the settle-up entries are removed)';
+        return `<div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p><b>${esc(p.by)}</b> asked to ${what}. ${p.approved} of ${p.needed} members agreed.</p>
+            <div class="mt-2 flex gap-2">${p.needMe ? `<button type="button" data-vote="1" class="h-9 px-4 rounded-lg bg-violet-600 text-white text-xs font-bold">Agree</button>` : ''}<button type="button" data-vote="0" class="h-9 px-4 rounded-lg border border-amber-300 bg-white text-xs font-bold text-amber-800">${p.mine ? 'Cancel request' : 'Decline'}</button></div></div>`;
+    },
+    footerHtml() {
+        const g = this.g, canAct = !!g.meId && !g.pending;
+        if (!canAct) return '';
+        return `<div class="pt-1 flex flex-col gap-1">${g.status === 'settled' ? '<button type="button" data-propose="reopen" class="w-full text-xs font-bold text-violet-700 py-2">Reopen group</button>' : ''}<button type="button" data-propose="delete" class="w-full text-xs font-bold text-red-500 py-2">Delete group</button></div>`;
+    },
+    // Expenses as a list, newest date first, grouped by day; tap a row for its details
     itemsHtml() {
         const g = this.g, open = g.status === 'open';
-        const rows = g.items.map((i) => {
-            const eq = i.shares.length > 1 && i.shares.every((s) => Math.abs(s.amount - i.shares[0].amount) < 0.02);
-            const who = i.shares.length === g.members.length ? 'Everyone' : i.shares.map((s) => esc(this.name(s.memberId))).join(', ');
-            return `<div class="${CARD}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-800 truncate">${esc(i.title)}</p><p class="text-xs text-slate-500">${esc(i.date)} · Paid by <b>${i.payers.length === 1 ? esc(this.name(i.payers[0].memberId)) : i.payers.map((p) => `${esc(this.name(p.memberId))} ${money(p.amount)}`).join(' + ')}</b></p></div><p class="text-sm font-extrabold text-slate-800 shrink-0">${money(i.amount)}</p></div>
-                <p class="mt-1 text-xs text-slate-500">${eq || i.shares.length === 1 ? 'Split equally' : 'Split unequally'} · ${who}${eq ? ` · ${money(i.shares[0].amount)} each` : ''}</p>
-                ${i.canEdit ? `<div class="mt-1.5 flex gap-3 text-xs font-bold"><button type="button" data-edititem="${esc(i.id)}" class="text-violet-700">Edit</button><button type="button" data-delitem="${esc(i.id)}" class="text-red-500">Delete</button></div>` : ''}</div>`;
+        const items = [...g.items].sort((x, y) => String(y.date).localeCompare(String(x.date)));
+        let last = '';
+        const rows = items.map((i) => {
+            const mine = i.shares.find((x) => x.memberId === g.meId);
+            const eq = i.shares.length > 1 && i.shares.every((x) => Math.abs(x.amount - i.shares[0].amount) < 0.02);
+            const who = i.shares.length === g.members.length ? 'Everyone' : i.shares.map((x) => esc(this.name(x.memberId))).join(', ');
+            const cat = [i.mainGroup, i.s1, i.s2, i.s3, i.s4, i.s5].filter(Boolean).map(esc).join(' › ');
+            const head = i.date !== last ? `<p class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">${esc(this.dayLabel(i.date))}</p>` : '';
+            last = i.date;
+            const openRow = this.openItem === i.id;
+            return head + `<div class="border-b border-slate-100"><button type="button" data-row="${esc(i.id)}" class="w-full text-left py-2.5 flex items-center gap-3">
+                <span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-800 truncate">${esc(i.title)}</span><span class="block text-xs text-slate-500 truncate">Paid by ${i.payers.length === 1 ? esc(this.name(i.payers[0].memberId)) : i.payers.map((p) => `${esc(this.name(p.memberId))} ${money(p.amount)}`).join(' + ')}</span></span>
+                <span class="shrink-0 text-right"><span class="block text-sm font-extrabold text-slate-800">${money(i.amount)}</span><span class="block text-[11px] ${mine ? 'text-slate-500' : 'text-slate-300'}">${mine ? 'your share ' + money(mine.amount) : 'not in this'}</span></span></button>
+                ${openRow ? `<div class="pb-2.5 text-xs text-slate-500 space-y-1"><p>${eq || i.shares.length === 1 ? 'Split equally' : 'Split unequally'} · ${who}${eq ? ` · ${money(i.shares[0].amount)} each` : ''}</p>${cat ? `<p>Category: ${cat}</p>` : ''}
+                    ${i.canEdit ? `<div class="flex gap-4 pt-0.5 font-bold"><button type="button" data-edititem="${esc(i.id)}" class="text-violet-700">Edit</button><button type="button" data-delitem="${esc(i.id)}" class="text-red-500">Delete</button></div>` : ''}</div>` : ''}</div>`;
         }).join('');
-        return `${open ? `<button type="button" data-additem class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Add an expense</button>` : ''}${rows || '<p class="text-sm text-slate-400 text-center py-6">No expenses yet. Add what was paid, who paid and how it is split.</p>'}
-            ${open && g.isOwner && !g.items.length ? '<button type="button" data-delgroup class="w-full text-xs font-bold text-red-500 py-2">Delete group</button>' : ''}`;
+        return `${open ? `<button type="button" data-additem class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Add an expense</button>` : ''}${rows || '<p class="text-sm text-slate-400 text-center py-6">No expenses yet. Add what was paid, who paid and how it is split.</p>'}`;
     },
     balancesHtml() {
         const g = this.g, open = g.status === 'open';
@@ -152,8 +200,9 @@ export const GroupManager = {
     // ---- line item editor ----
     newItem(it) {
         const g = this.g, me = g.meId || g.members[0].id;
-        this.draft = it ? { id: it.id, title: it.title, amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])) }
-            : { title: '', amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {}, mode: 'equal', who: new Set(g.members.map((m) => m.id)), custom: {} };
+        this.draft = it ? { id: it.id, mainGroup: it.mainGroup || '', subs: [it.s1, it.s2, it.s3, it.s4, it.s5].map((x) => x || ''), title: it.title, amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])) }
+            : { mainGroup: '', subs: ['', '', '', '', ''], title: '', amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {}, mode: 'equal', who: new Set(g.members.map((m) => m.id)), custom: {} };
+        this.draft.subShown = Math.max(1, ...this.draft.subs.map((x, n) => (x ? n + 1 : 0)));
         this.view = 'item'; this.render();
     },
     _isEqual(it) { return it.shares.every((s) => Math.abs(s.amount - it.shares[0].amount) < 0.02); },
@@ -172,6 +221,9 @@ export const GroupManager = {
             <div class="${CARD} space-y-2">
                 <input data-f="title" value="${esc(d.title)}" maxlength="100" placeholder="Enter a description (e.g. Hotel)" class="${INP}">
                 <div class="flex gap-2"><input data-f="amount" inputmode="decimal" value="${esc(d.amount)}" placeholder="Amount" class="${INP}"><input data-f="date" type="date" value="${esc(d.date)}" class="${INP}"></div>
+                <div class="flex gap-2"><input data-f="mainGroup" list="dl_MainGroup" value="${esc(d.mainGroup)}" maxlength="80" placeholder="Main group" autocomplete="off" class="${INP}"></div>
+                ${Array.from({ length: d.subShown }, (_, n) => `<div class="flex items-center gap-1.5"><i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i><input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" placeholder="Sub-group ${n + 1}" autocomplete="off" class="${INP}"></div>`).join('')}
+                ${d.subShown < 5 ? `<button type="button" data-addsub class="text-xs font-bold text-blue-600"><i class="fas fa-plus text-[10px] mr-1"></i>${d.subShown ? 'Another sub-group' : 'Sub-group'}</button>` : ''}
                 <div><div class="flex items-center justify-between"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label><button type="button" data-multipay class="text-[11px] font-bold text-violet-700">${d.multi ? 'One person paid' : 'Several people paid'}</button></div>
                 ${d.multi ? `<div class="divide-y divide-slate-100 mt-1">${payRows}</div><p data-paysum class="mt-1 text-[11px] text-slate-500"></p>` : `<select data-f="payer" class="${INP} mt-1">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`}</div>
             </div>
@@ -202,7 +254,8 @@ export const GroupManager = {
     },
     async saveItem() {
         const d = this.draft;
-        const p = { action: 'save_group_item', groupId: this.g.id, id: d.id, title: d.title, amount: Number(d.amount), date: d.date };
+        if (!d.mainGroup.trim()) { this.say('Pick a main group.'); return; }
+        const p = { action: 'save_group_item', groupId: this.g.id, id: d.id, title: d.title, amount: Number(d.amount), date: d.date, mainGroup: d.mainGroup, s1: d.subs[0], s2: d.subs[1], s3: d.subs[2], s4: d.subs[3], s5: d.subs[4] };
         if (d.multi) p.payers = [...d.payWho].map((memberId) => ({ memberId, amount: Number(d.payAmt[memberId]) || 0 })); else p.payer = d.payer;
         if (d.mode === 'custom') p.custom = [...d.who].map((memberId) => ({ memberId, amount: Number(d.custom[memberId]) || 0 }));
         else p.participants = [...d.who];
@@ -223,6 +276,7 @@ export const GroupManager = {
         }
         if (t.dataset.pick !== undefined) { t.checked ? d.picked.add(t.dataset.pick) : d.picked.delete(t.dataset.pick); }
         if (t.dataset.who !== undefined) { t.checked ? d.who.add(t.dataset.who) : d.who.delete(t.dataset.who); if (e.type === 'change') this.render(); }
+        if (t.dataset.sub !== undefined) { d.subs[Number(t.dataset.sub)] = t.value; }
         if (t.dataset.payw !== undefined) { t.checked ? d.payWho.add(t.dataset.payw) : d.payWho.delete(t.dataset.payw); if (e.type === 'change') this.render(); }
         if (t.dataset.paya !== undefined) { d.payAmt[t.dataset.paya] = t.value; this.sumCheck(); }
         if (t.dataset.cust !== undefined) { d.custom[t.dataset.cust] = t.value; this.sumCheck(); }
@@ -246,7 +300,29 @@ export const GroupManager = {
             await this.refresh(); return this.editMembers();
         }
         if (ds.tab) { this.tab = ds.tab; return this.render(); }
-        if ('people' in ds) return this.g.status === 'open' && this.g.isOwner ? this.editMembers() : this.say('');
+        if ('people' in ds) return this.editMembers();
+        if ('addsub' in ds) { this.draft.subShown = Math.min(5, this.draft.subShown + 1); return this.render(); }
+        if (ds.row) { this.openItem = this.openItem === ds.row ? null : ds.row; return this.render(); }
+        if (ds.vote !== undefined) {
+            const approve = ds.vote === '1';
+            const r = await post({ action: 'respond_group_action', id: this.g.id, approve });
+            if (r.status !== 'success') return this.say(r.message);
+            if (r.done) {
+                if (this.g.pending?.kind === 'delete') { this.g = null; return this.loadList(); }
+            }
+            await this.refresh(); return this.render();
+        }
+        if (ds.propose) {
+            const many = this.g.members.filter((m) => m.userId && m.id !== this.g.meId).length > 0;
+            const del = ds.propose === 'delete';
+            const msg = del ? (many ? 'Ask everyone in the group to delete it? It is deleted once every member with an account agrees, and each person\'s shares leave their Finances.' : 'Delete this group? Its expenses are removed from your Finances.')
+                : (many ? 'Ask everyone to reopen this group? It reopens once every member with an account agrees. The settle-up entries are removed.' : 'Reopen this group? The settle-up entries are removed.');
+            if (!confirm(msg)) return;
+            const r = await post({ action: 'propose_group_action', id: this.g.id, kind: ds.propose });
+            if (r.status !== 'success') return this.say(r.message);
+            if (r.done && del) { this.g = null; return this.loadList(); }
+            await this.refresh(); return this.render();
+        }
         if ('additem' in ds) return this.newItem();
         if (ds.edititem) return this.newItem(this.g.items.find((i) => i.id === ds.edititem));
         if (ds.delitem) {
@@ -268,12 +344,6 @@ export const GroupManager = {
             const r = await post({ action: 'settle_group', id: this.g.id });
             if (r.status !== 'success') return this.say(r.message);
             await this.refresh(); return this.render();
-        }
-        if ('delgroup' in ds) {
-            if (!confirm('Delete this group?')) return;
-            const r = await post({ action: 'delete_group', id: this.g.id });
-            if (r.status !== 'success') return this.say(r.message);
-            return this.loadList();
         }
     }
 };

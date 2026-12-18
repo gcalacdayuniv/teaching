@@ -2,7 +2,7 @@
 // Members are circle friends or guests (name only). Each line item has a payer and the people who share it;
 // the group nets everyone out (paid minus share) and settling files a Loan / Receivable on each real user's Balance sheet.
 
-export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'remove_group_member', 'save_group_item', 'delete_group_item', 'settle_group', 'delete_group']);
+export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'rename_group', 'remove_group_member', 'save_group_item', 'delete_group_item', 'settle_group', 'propose_group_action', 'respond_group_action']);
 
 let schemaReady = null;
 export function ensureGroupSchema(env) {
@@ -16,7 +16,18 @@ export function ensureGroupSchema(env) {
       env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_gi_group ON Group_Items(Group_ID)'),
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Payers (Item_ID TEXT NOT NULL, Member_ID TEXT NOT NULL, Amount REAL NOT NULL, PRIMARY KEY (Item_ID, Member_ID))`),
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Shares (Item_ID TEXT NOT NULL, Member_ID TEXT NOT NULL, Amount REAL NOT NULL, PRIMARY KEY (Item_ID, Member_ID))`)
-    ]).catch((e) => { schemaReady = null; throw e; });
+      ,
+      // Each person can call the same group by their own name; the project in their Finances follows it
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Names (Group_ID TEXT NOT NULL, User_ID TEXT NOT NULL, Name TEXT NOT NULL, Project_ID TEXT, Own_Project INTEGER DEFAULT 0, PRIMARY KEY (Group_ID, User_ID))`),
+      // Deleting or reopening a group needs every member who has an account to agree
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Proposals (Group_ID TEXT PRIMARY KEY, Kind TEXT NOT NULL, Proposed_By TEXT NOT NULL, Created_At TEXT DEFAULT CURRENT_TIMESTAMP)`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Approvals (Group_ID TEXT NOT NULL, User_ID TEXT NOT NULL, PRIMARY KEY (Group_ID, User_ID))`)
+    ]).then(async (r) => {
+      for (const col of ['Main_Group', 'Sub_Group_1', 'Sub_Group_2', 'Sub_Group_3', 'Sub_Group_4', 'Sub_Group_5']) {
+        try { await env.DB.prepare(`ALTER TABLE Group_Items ADD COLUMN ${col} TEXT`).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+      }
+      return r;
+    }).catch((e) => { schemaReady = null; throw e; });
   }
   return schemaReady;
 }
@@ -62,25 +73,91 @@ async function load(env, gid, userId) {
   if (!g) return null;
   const members = (await env.DB.prepare('SELECT Member_ID as id, User_ID as userId, Name as name FROM Group_Members WHERE Group_ID = ? ORDER BY rowid').bind(gid).all()).results.map((m) => ({ ...m, userId: m.userId ? String(m.userId) : null }));
   if (String(g.Owner) !== userId && !members.some((m) => m.userId === userId)) return null;
-  const items = (await env.DB.prepare('SELECT Item_ID as id, Title as title, Amount as amount, Date as date, Payer as payer, Created_By as createdBy FROM Group_Items WHERE Group_ID = ? ORDER BY Date DESC, rowid DESC').bind(gid).all()).results;
+  const items = (await env.DB.prepare('SELECT Item_ID as id, Title as title, Amount as amount, Date as date, Payer as payer, Created_By as createdBy, Main_Group as mainGroup, Sub_Group_1 as s1, Sub_Group_2 as s2, Sub_Group_3 as s3, Sub_Group_4 as s4, Sub_Group_5 as s5 FROM Group_Items WHERE Group_ID = ? ORDER BY Date DESC, rowid DESC').bind(gid).all()).results;
   const shares = items.length ? (await env.DB.prepare(`SELECT Item_ID as itemId, Member_ID as memberId, Amount as amount FROM Group_Shares WHERE Item_ID IN (${items.map(() => '?').join(',')})`).bind(...items.map((i) => i.id)).all()).results : [];
   const pays = items.length ? (await env.DB.prepare(`SELECT Item_ID as itemId, Member_ID as memberId, Amount as amount FROM Group_Payers WHERE Item_ID IN (${items.map(() => '?').join(',')})`).bind(...items.map((i) => i.id)).all()).results : [];
   // Items saved before several payers were possible have one payer for the full amount
   items.forEach((i) => { const p = pays.filter((x) => x.itemId === i.id).map((x) => ({ memberId: x.memberId, amount: x.amount })); i.payers = p.length ? p : [{ memberId: i.payer, amount: i.amount }]; });
-  return { g, members, items, shares };
+  const names = (await env.DB.prepare('SELECT User_ID as userId, Name as name, Project_ID as projectId, Own_Project as own FROM Group_Names WHERE Group_ID = ?').bind(gid).all()).results.map((n) => ({ ...n, userId: String(n.userId) }));
+  const proposal = await env.DB.prepare('SELECT Kind as kind, Proposed_By as by FROM Group_Proposals WHERE Group_ID = ?').bind(gid).first();
+  const approvals = proposal ? (await env.DB.prepare('SELECT User_ID as u FROM Group_Approvals WHERE Group_ID = ?').bind(gid).all()).results.map((r) => String(r.u)) : [];
+  return { g, members, items, shares, names, proposal: proposal ? { kind: proposal.kind, by: String(proposal.by) } : null, approvals };
+}
+
+const myName = (d, userId) => { const n = d.names.find((x) => x.userId === userId); return n ? n.name : d.g.Name; };
+const accounts = (d) => [...new Set(d.members.map((m) => m.userId).filter(Boolean))];
+const clean = (v) => String(v || '').trim().slice(0, 80);
+
+// The project for this group in one person's Finances: created on first use, renamed when they rename the group
+async function ensureProject(env, d, userId) {
+  const n = d.names.find((x) => x.userId === userId);
+  if (n && n.projectId) return n.projectId;
+  const name = myName(d, userId);
+  const have = await env.DB.prepare('SELECT Project_ID as id FROM Projects WHERE User_ID = ? AND LOWER(Name) = LOWER(?)').bind(userId, name).first();
+  const id = have ? have.id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const own = have ? 0 : 1;
+  const st = [];
+  if (!have) st.push(env.DB.prepare('INSERT INTO Projects (Project_ID, User_ID, Name) VALUES (?, ?, ?)').bind(id, userId, name));
+  st.push(env.DB.prepare('INSERT INTO Group_Names (Group_ID, User_ID, Name, Project_ID, Own_Project) VALUES (?, ?, ?, ?, ?) ON CONFLICT(Group_ID, User_ID) DO UPDATE SET Project_ID = excluded.Project_ID, Own_Project = excluded.Own_Project').bind(d.g.Group_ID, userId, name, id, own));
+  await env.DB.batch(st);
+  if (n) { n.projectId = id; n.own = own; } else d.names.push({ userId, name, projectId: id, own });
+  return id;
+}
+
+// Each member's share of an expense is booked in their own Finances as an Expense under their project for the group
+async function financeStatements(env, d, item) {
+  const out = [env.DB.prepare('DELETE FROM Finance_Transactions WHERE Transaction_ID LIKE ?').bind(`grp:${item.id}:%`)];
+  const mine = d.shares.filter((s) => s.itemId === item.id);
+  for (const m of d.members) {
+    if (!m.userId) continue;
+    const sh = mine.find((s) => s.memberId === m.id);
+    if (!sh || !(sh.amount > 0)) continue;
+    const pid = await ensureProject(env, d, m.userId);
+    out.push(env.DB.prepare(`INSERT OR REPLACE INTO Finance_Transactions (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment) VALUES (?, ?, ?, 'Expense', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
+      .bind(`grp:${item.id}:${m.userId}`, m.userId, item.date, item.mainGroup || 'Shared expenses', item.s1 || null, item.s2 || null, item.s3 || null, item.s4 || null, item.s5 || null, item.title, sh.amount, pid));
+  }
+  return out;
+}
+
+// Removes a group for everyone: their booked shares, the settle-up entries and the group itself
+function wipeStatements(env, d) {
+  const gid = d.g.Group_ID, st = [];
+  d.items.forEach((i) => st.push(env.DB.prepare('DELETE FROM Finance_Transactions WHERE Transaction_ID LIKE ?').bind(`grp:${i.id}:%`), env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(i.id), env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(i.id)));
+  st.push(...settleWipe(env, gid));
+  ['Group_Items', 'Group_Members', 'Group_Names', 'Group_Proposals', 'Group_Approvals', 'Group_Spends'].forEach((t) => st.push(env.DB.prepare(`DELETE FROM ${t} WHERE Group_ID = ?`).bind(gid)));
+  return st;
+}
+function settleWipe(env, gid) {
+  return [env.DB.prepare('DELETE FROM Balance_Payments WHERE Item_ID LIKE ?').bind(`gset:${gid}:%`), env.DB.prepare('DELETE FROM Balance_Items WHERE Item_ID LIKE ?').bind(`gset:${gid}:%`)];
 }
 
 function view(d, userId) {
   const rec = reconcile(d.members, d.items, d.shares);
   const me = d.members.find((m) => m.userId === userId);
   const total = r2(d.items.reduce((s, i) => s + i.amount, 0));
+  const acc = accounts(d);
+  const pr = d.proposal ? {
+    kind: d.proposal.kind, by: d.proposal.by === userId ? 'You' : ((d.members.find((m) => m.userId === d.proposal.by) || {}).name || 'Someone'),
+    mine: d.proposal.by === userId, approved: d.approvals.length, needed: acc.length, needMe: acc.includes(userId) && !d.approvals.includes(userId)
+  } : null;
   return {
-    id: d.g.Group_ID, name: d.g.Name, status: d.g.Status, isOwner: String(d.g.Owner) === userId, meId: me ? me.id : null,
-    members: d.members, total,
+    id: d.g.Group_ID, name: myName(d, userId), defaultName: d.g.Name, status: d.g.Status, isOwner: String(d.g.Owner) === userId, meId: me ? me.id : null,
+    members: d.members, total, pending: pr,
     items: d.items.map((i) => ({ ...i, shares: d.shares.filter((s) => s.itemId === i.id).map((s) => ({ memberId: s.memberId, amount: s.amount })), canEdit: d.g.Status === 'open' && (String(d.g.Owner) === userId || i.createdBy === userId) })),
     balances: rec.balances, transfers: rec.transfers,
     myNet: me ? (rec.balances.find((b) => b.id === me.id) || {}).net || 0 : 0
   };
+}
+
+// Runs a request everyone agreed to
+async function execute(env, d) {
+  if (d.proposal.kind === 'delete') { await env.DB.batch(wipeStatements(env, d)); return; }
+  await env.DB.batch([
+    env.DB.prepare("UPDATE Group_Spends SET Status = 'open' WHERE Group_ID = ?").bind(d.g.Group_ID),
+    ...settleWipe(env, d.g.Group_ID),
+    env.DB.prepare('DELETE FROM Group_Proposals WHERE Group_ID = ?').bind(d.g.Group_ID),
+    env.DB.prepare('DELETE FROM Group_Approvals WHERE Group_ID = ?').bind(d.g.Group_ID)
+  ]);
 }
 
 export async function handleGroups(env, body, userId) {
@@ -93,8 +170,15 @@ export async function handleGroups(env, body, userId) {
   if (a === 'get_groups') {
     const ids = (await env.DB.prepare('SELECT Group_ID as id FROM Group_Spends WHERE Owner = ? UNION SELECT Group_ID FROM Group_Members WHERE User_ID = ?').bind(userId, userId).all()).results.map((r) => r.id);
     const out = [];
-    for (const id of ids.slice(0, 60)) { const d = await load(env, id, userId); if (d) { const v = view(d, userId); out.push({ id: v.id, name: v.name, status: v.status, total: v.total, members: v.members.length, myNet: v.myNet, created: d.g.Created_At }); } }
-    out.sort((x, y) => (x.status === y.status ? String(y.created).localeCompare(String(x.created)) : x.status === 'open' ? -1 : 1));
+    for (const id of ids.slice(0, 60)) {
+      const d = await load(env, id, userId);
+      if (!d) continue;
+      const v = view(d, userId);
+      const last = d.items.reduce((m, i) => (i.date > m ? i.date : m), '') || String(d.g.Created_At || '').slice(0, 10);
+      out.push({ id: v.id, name: v.name, status: v.status, total: v.total, members: v.members.length, myNet: v.myNet, created: d.g.Created_At, lastDate: last, expenses: d.items.length, pending: v.pending ? { kind: v.pending.kind, needMe: v.pending.needMe } : null });
+    }
+    // Newest activity first
+    out.sort((x, y) => String(y.lastDate).localeCompare(String(x.lastDate)) || String(y.created).localeCompare(String(x.created)));
     return { status: 'success', groups: out };
   }
 
@@ -105,15 +189,14 @@ export async function handleGroups(env, body, userId) {
 
   if (a === 'save_group') {
     const name = String(body.name || '').trim().slice(0, 80);
-    if (!name) return err('Give the group a name.');
     let gid = String(body.id || ''), d = null;
     const st = [];
     if (gid) {
       d = await load(env, gid, userId);
-      if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can change the group.');
+      if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can add people.');
       if (d.g.Status !== 'open') return err('This group is settled.');
-      st.push(env.DB.prepare('UPDATE Group_Spends SET Name = ? WHERE Group_ID = ?').bind(name, gid));
     } else {
+      if (!name) return err('Give the group a name.');
       gid = uid('g');
       st.push(env.DB.prepare('INSERT INTO Group_Spends (Group_ID, Owner, Name) VALUES (?, ?, ?)').bind(gid, userId, name));
       const o = await env.DB.prepare('SELECT Name as name, Username as username FROM Users WHERE User_ID = ?').bind(userId).first();
@@ -141,6 +224,48 @@ export async function handleGroups(env, body, userId) {
     return { status: 'success', id: gid };
   }
 
+  if (a === 'rename_group') {
+    const d = await load(env, String(body.id || ''), userId);
+    if (!d || !accounts(d).includes(userId)) return err('Group not found.');
+    const name = clean(body.name);
+    if (!name) return err('Give the group a name.');
+    const n = d.names.find((x) => x.userId === userId);
+    const st = [env.DB.prepare('INSERT INTO Group_Names (Group_ID, User_ID, Name) VALUES (?, ?, ?) ON CONFLICT(Group_ID, User_ID) DO UPDATE SET Name = excluded.Name').bind(d.g.Group_ID, userId, name)];
+    // The project in this person's Finances follows the name (only when the group created that project)
+    if (n && n.projectId && n.own) st.push(env.DB.prepare('UPDATE Projects SET Name = ? WHERE Project_ID = ? AND User_ID = ?').bind(name, n.projectId, userId));
+    await env.DB.batch(st);
+    return { status: 'success' };
+  }
+
+  if (a === 'propose_group_action') {
+    const d = await load(env, String(body.id || ''), userId);
+    if (!d || !accounts(d).includes(userId)) return err('Group not found.');
+    const kind = body.kind === 'reopen' ? 'reopen' : body.kind === 'delete' ? 'delete' : '';
+    if (!kind) return err('Unknown request.');
+    if (kind === 'reopen' && d.g.Status !== 'settled') return err('Only a settled group can be reopened.');
+    if (d.proposal) return err('There is already a request waiting for everyone to answer.');
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO Group_Proposals (Group_ID, Kind, Proposed_By) VALUES (?, ?, ?)').bind(d.g.Group_ID, kind, userId),
+      env.DB.prepare('INSERT INTO Group_Approvals (Group_ID, User_ID) VALUES (?, ?)').bind(d.g.Group_ID, userId)
+    ]);
+    const d2 = await load(env, d.g.Group_ID, userId);
+    if (d2.approvals.length >= accounts(d2).length) { await execute(env, d2); return { status: 'success', done: true }; }
+    return { status: 'success', done: false };
+  }
+
+  if (a === 'respond_group_action') {
+    const d = await load(env, String(body.id || ''), userId);
+    if (!d || !accounts(d).includes(userId) || !d.proposal) return err('Nothing is waiting for you.');
+    if (!body.approve) {
+      await env.DB.batch([env.DB.prepare('DELETE FROM Group_Proposals WHERE Group_ID = ?').bind(d.g.Group_ID), env.DB.prepare('DELETE FROM Group_Approvals WHERE Group_ID = ?').bind(d.g.Group_ID)]);
+      return { status: 'success', done: false };
+    }
+    await env.DB.prepare('INSERT OR IGNORE INTO Group_Approvals (Group_ID, User_ID) VALUES (?, ?)').bind(d.g.Group_ID, userId).run();
+    const d2 = await load(env, d.g.Group_ID, userId);
+    if (accounts(d2).every((u) => d2.approvals.includes(u))) { await execute(env, d2); return { status: 'success', done: true }; }
+    return { status: 'success', done: false };
+  }
+
   if (a === 'remove_group_member') {
     const d = await load(env, String(body.id || ''), userId);
     if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can remove people.');
@@ -160,6 +285,8 @@ export async function handleGroups(env, body, userId) {
     const amount = r2(Number(body.amount));
     const date = String(body.date || '');
     if (!title) return err('Enter a description.');
+    const cat = { mainGroup: clean(body.mainGroup), s1: clean(body.s1), s2: clean(body.s2), s3: clean(body.s3), s4: clean(body.s4), s5: clean(body.s5) };
+    if (!cat.mainGroup) return err('Pick a main group.');
     if (!(amount > 0) || amount > 100000000) return err('Enter the amount paid.');
     if (!DATE_RE.test(date)) return err('Pick a date.');
     const ids = new Set(d.members.map((m) => m.id));
@@ -190,15 +317,18 @@ export async function handleGroups(env, body, userId) {
       const old = d.items.find((i) => i.id === iid);
       if (!old) return err('Item not found.');
       if (String(d.g.Owner) !== userId && old.createdBy !== userId) return err('Only the organizer or whoever added it can edit this item.');
-      st.push(env.DB.prepare('UPDATE Group_Items SET Title = ?, Amount = ?, Date = ?, Payer = ? WHERE Item_ID = ?').bind(title, amount, date, payers[0].memberId, iid));
+      st.push(env.DB.prepare('UPDATE Group_Items SET Title = ?, Amount = ?, Date = ?, Payer = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ? WHERE Item_ID = ?').bind(title, amount, date, payers[0].memberId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5, iid));
       st.push(env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(iid));
       st.push(env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(iid));
     } else {
       iid = uid('i');
-      st.push(env.DB.prepare('INSERT INTO Group_Items (Item_ID, Group_ID, Title, Amount, Date, Payer, Created_By) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(iid, d.g.Group_ID, title, amount, date, payers[0].memberId, userId));
+      st.push(env.DB.prepare('INSERT INTO Group_Items (Item_ID, Group_ID, Title, Amount, Date, Payer, Created_By, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(iid, d.g.Group_ID, title, amount, date, payers[0].memberId, userId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5));
     }
     payers.forEach((p) => st.push(env.DB.prepare('INSERT INTO Group_Payers (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, p.memberId, p.amount)));
     shares.forEach((s) => st.push(env.DB.prepare('INSERT INTO Group_Shares (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, s.memberId, s.amount)));
+    // Everyone's share lands in their own Finances right away
+    const d2 = { ...d, shares: [...d.shares.filter((x) => x.itemId !== iid), ...shares.map((x) => ({ itemId: iid, memberId: x.memberId, amount: x.amount }))] };
+    st.push(...(await financeStatements(env, d2, { id: iid, title, date, ...cat })));
     await env.DB.batch(st);
     return { status: 'success', id: iid };
   }
@@ -210,7 +340,7 @@ export async function handleGroups(env, body, userId) {
     const it = d.items.find((i) => i.id === body.id);
     if (!it) return err('Item not found.');
     if (String(d.g.Owner) !== userId && it.createdBy !== userId) return err('Only the organizer or whoever added it can delete this item.');
-    await env.DB.batch([env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(it.id), env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(it.id), env.DB.prepare('DELETE FROM Group_Items WHERE Item_ID = ?').bind(it.id)]);
+    await env.DB.batch([env.DB.prepare('DELETE FROM Finance_Transactions WHERE Transaction_ID LIKE ?').bind(`grp:${it.id}:%`), env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(it.id), env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(it.id), env.DB.prepare('DELETE FROM Group_Items WHERE Item_ID = ?').bind(it.id)]);
     return { status: 'success' };
   }
 
@@ -232,16 +362,6 @@ export async function handleGroups(env, body, userId) {
     });
     await env.DB.batch(st);
     return { status: 'success', transfers: transfers.length };
-  }
-
-  if (a === 'delete_group') {
-    const d = await load(env, String(body.id || ''), userId);
-    if (!d || String(d.g.Owner) !== userId) return err('Only the group creator can delete the group.');
-    if (d.g.Status !== 'open') return err('A settled group is kept as a record.');
-    const st = d.items.flatMap((i) => [env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(i.id), env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(i.id)]);
-    st.push(env.DB.prepare('DELETE FROM Group_Items WHERE Group_ID = ?').bind(d.g.Group_ID), env.DB.prepare('DELETE FROM Group_Members WHERE Group_ID = ?').bind(d.g.Group_ID), env.DB.prepare('DELETE FROM Group_Spends WHERE Group_ID = ?').bind(d.g.Group_ID));
-    await env.DB.batch(st);
-    return { status: 'success' };
   }
 
   return err('Unknown action.');

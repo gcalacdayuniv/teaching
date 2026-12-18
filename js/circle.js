@@ -98,6 +98,7 @@ export const CircleManager = {
             if (r?.status !== 'success') return;
             this.code = r.code; this.friends = r.friends || []; this.incoming = r.incoming || []; this.outgoing = r.outgoing || []; this.splitsIn = r.splitsIn || []; this.splitsOut = r.splitsOut || [];
             this.loaded = true;
+            window.GroupManager?.refreshBadge?.();
         } catch (e) { return; }
         this.render();
         window.FinanceManager?.renderUpcoming?.();
@@ -194,7 +195,7 @@ export const CircleManager = {
         if (!list) return;
         const pb = document.getElementById('profCircleBadge');
         if (pb) { pb.textContent = this.incoming.length; pb.classList.toggle('hidden', !this.incoming.length); }
-        const nd = document.getElementById('splitNavBadge'); if (nd) nd.classList.toggle('hidden', !(this.incoming.length + this.splitsIn.length));
+        const nd = document.getElementById('splitNavBadge'); if (nd) nd.classList.toggle('hidden', !(this.incoming.length + this.splitsIn.length + (window.GroupManager?.needCount || 0)));
         const code = document.getElementById('circleCode'); if (code && this.code) code.textContent = this.code;
         const cnt = document.getElementById('circleCount'); if (cnt) cnt.textContent = this.friends.length ? `${this.friends.length} friend${this.friends.length > 1 ? 's' : ''}` : '';
         const sect = (title, rows) => rows ? `<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-2">${title}</p><ul class="divide-y divide-slate-100">${rows}</ul>` : '';
