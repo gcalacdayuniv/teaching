@@ -11,7 +11,7 @@ const BTN = 'h-10 px-4 rounded-xl bg-violet-600 text-white text-sm font-bold';
 const INP = 'w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-violet-400';
 
 export const GroupManager = {
-    groups: [], g: null, openItem: null, view: 'list', tab: 'items', draft: null, msg: '', busy: false,
+    groups: [], guestList: [], g: null, openItem: null, view: 'list', tab: 'items', draft: null, msg: '', busy: false,
 
     inject() {
         const host = document.getElementById('splitGroupsHost');
@@ -63,7 +63,7 @@ export const GroupManager = {
     async loadList() {
         this.view = 'list'; this.render();
         const r = await post({ action: 'get_groups' });
-        if (r.status === 'success') this.groups = r.groups; else this.say(r.message || 'Could not load groups.');
+        if (r.status === 'success') { this.groups = r.groups; this.guestList = r.guests || []; } else this.say(r.message || 'Could not load groups.');
         this.render();
     },
     async openGroup(id) {
@@ -117,16 +117,18 @@ export const GroupManager = {
         const d = this.draft, have = new Set((this.g && d.id ? this.g.members : []).map((m) => m.userId).filter(Boolean));
         const friends = (window.CircleManager?.friends || []).filter((f) => !have.has(String(f.userId)));
         const fr = friends.map((f) => `<label class="flex items-center gap-2 py-1.5 text-sm text-slate-700"><input type="checkbox" data-pick="${esc(f.userId)}" class="w-4 h-4 accent-violet-600" ${d.picked.has(String(f.userId)) ? 'checked' : ''}>${esc(f.name)} <span class="text-xs text-slate-400">@${esc(f.username)}</span></label>`).join('');
-        const guests = d.guests.map((n, i) => `<span class="inline-flex items-center gap-1 bg-slate-100 rounded-full pl-2.5 pr-1.5 py-1 text-xs font-semibold text-slate-700">${esc(n)}<button type="button" data-unguest="${i}" class="text-slate-400" aria-label="Remove"><i class="fas fa-times"></i></button></span>`).join(' ');
+        const inGroup = new Set((this.g && d.id ? this.g.members : []).filter((m) => !m.userId).map((m) => m.name.toLowerCase()));
+        const names = [...new Set([...this.guestList, ...d.guests])].filter((n) => !inGroup.has(n.toLowerCase()));
+        const guests = names.map((n) => `<span class="inline-flex items-center gap-1.5 bg-slate-100 rounded-full pl-2.5 pr-1.5 py-1 text-xs font-semibold text-slate-700"><label class="inline-flex items-center gap-1.5"><input type="checkbox" data-pickguest="${esc(n)}" class="w-4 h-4 accent-violet-600" ${d.guests.includes(n) ? 'checked' : ''}>${esc(n)}</label>${this.guestList.includes(n) ? `<button type="button" data-delguest="${esc(n)}" class="tap-s text-slate-400 px-1" aria-label="Remove from guest list"><i class="fas fa-times"></i></button>` : ''}</span>`).join(' ');
         const existing = d.id ? `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Group members</p><ul class="divide-y divide-slate-100">${this.g.members.map((m) => `<li class="py-1.5 flex items-center justify-between text-sm text-slate-700">${esc(m.name)}${m.userId ? '' : ' <span class="text-xs text-slate-400">guest</span>'}${this.g.isOwner && m.id !== this.g.meId ? `<button type="button" data-rmmember="${esc(m.id)}" class="text-xs font-bold text-red-500">Remove</button>` : ''}</li>`).join('')}</ul></div>` : '';
         return `<div class="max-w-xl mx-auto space-y-3">
             <div class="${CARD}"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${d.id ? 'Group name (only you see this name)' : 'Group name'}</label><input data-f="name" value="${esc(d.name)}" maxlength="80" placeholder="e.g. Baguio trip" class="${INP} mt-1"></div>
             ${existing}
             ${d.id && !this.g.isOwner ? '' : `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Add friends</p>
                 ${fr || '<p class="text-xs text-slate-400 py-2">No friends to add yet. Add friends in Profile > Circle, or add a guest below.</p>'}</div>
-            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guests without an account</p>
+            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guest list (friends without an account)</p>
                 <div class="flex gap-2 mt-1"><input data-f="guest" maxlength="40" placeholder="Name" class="${INP}"><button type="button" data-addguest class="h-10 px-3 rounded-xl border border-violet-200 text-violet-700 text-sm font-bold shrink-0">Add</button></div>
-                <div class="flex flex-wrap gap-1.5 mt-2">${guests}</div></div>`}
+                <div class="flex flex-wrap gap-1.5 mt-2">${guests || '<p class="text-xs text-slate-400">No guests saved yet. Add a name to keep it for next time.</p>'}</div></div>`}
             <button type="button" data-saveform class="${BTN} w-full">${d.id ? 'Save' : 'Create group'}</button></div>`;
     },
     async saveForm() {
@@ -150,7 +152,7 @@ export const GroupManager = {
         const g = this.g, open = g.status === 'open';
         const tabs = ['items', 'balances'].map((t) => `<button type="button" data-tab="${t}" class="flex-1 py-2 rounded-lg text-sm font-bold ${this.tab === t ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}">${t === 'items' ? `Expenses · ${g.items.length}` : 'Balances'}</button>`).join('');
         const head = `<div class="${CARD} flex items-center justify-between"><div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total group spending${open ? '' : ' · Settled'}</p><p class="text-xl font-extrabold text-slate-800">${money(g.total)}</p></div>
-            <div class="text-right">${this.netChip(g.myNet)}<button type="button" data-people class="block mt-1 text-xs font-bold text-violet-700 ml-auto"><i class="fas fa-user-group mr-1"></i>${g.members.length} people</button></div></div>`;
+            <div class="text-right">${this.netChip(g.myNet)}<button type="button" data-rename class="block mt-1 text-xs font-bold text-violet-700 ml-auto"><i class="fas fa-pen mr-1"></i>Rename</button><button type="button" data-people class="block mt-1 text-xs font-bold text-violet-700 ml-auto"><i class="fas fa-user-group mr-1"></i>${g.members.length} people</button></div></div>`;
         return `<div class="max-w-xl mx-auto space-y-3">${head}${this.pendingHtml()}<div class="flex gap-1 bg-slate-100 rounded-xl p-1">${tabs}</div>${this.tab === 'items' ? this.itemsHtml() : this.balancesHtml()}${this.footerHtml()}</div>`;
     },
     // A delete / reopen request that needs every member with an account to agree
@@ -274,6 +276,7 @@ export const GroupManager = {
             d[f] = t.value;
             if (this.view === 'item' && (f === 'amount')) { this.sumCheck(); document.querySelectorAll('#groupsBody [data-eq]').forEach((el) => { el.textContent = this.eqText(el.dataset.eq); }); }
         }
+        if (t.dataset.pickguest !== undefined) { const n = t.dataset.pickguest; if (t.checked) { if (!d.guests.includes(n)) d.guests.push(n); } else d.guests = d.guests.filter((x) => x !== n); }
         if (t.dataset.pick !== undefined) { t.checked ? d.picked.add(t.dataset.pick) : d.picked.delete(t.dataset.pick); }
         if (t.dataset.who !== undefined) { t.checked ? d.who.add(t.dataset.who) : d.who.delete(t.dataset.who); if (e.type === 'change') this.render(); }
         if (t.dataset.sub !== undefined) { d.subs[Number(t.dataset.sub)] = t.value; }
@@ -289,10 +292,25 @@ export const GroupManager = {
         if ('saveform' in ds) return this.saveForm();
         if ('addguest' in ds) {
             const inp = document.querySelector('#groupsBody [data-f="guest"]'), n = inp.value.trim();
-            if (n && !this.draft.guests.some((x) => x.toLowerCase() === n.toLowerCase())) { this.draft.guests.push(n); this.render(); }
-            return;
+            if (!n) return;
+            const have = [...this.guestList, ...this.draft.guests].find((x) => x.toLowerCase() === n.toLowerCase());
+            if (have) { if (!this.draft.guests.includes(have)) this.draft.guests.push(have); return this.render(); }
+            const r = await post({ action: 'save_guest', name: n });
+            if (r.status === 'success') this.guestList = r.guests;
+            this.draft.guests.push(n); return this.render();
         }
-        if (ds.unguest !== undefined) { this.draft.guests.splice(Number(ds.unguest), 1); return this.render(); }
+        if (ds.delguest !== undefined) {
+            const r = await post({ action: 'delete_guest', name: ds.delguest });
+            if (r.status === 'success') this.guestList = r.guests;
+            this.draft.guests = this.draft.guests.filter((x) => x !== ds.delguest); return this.render();
+        }
+        if ('rename' in ds) {
+            const n = (prompt('Group name (only you see this name)', this.g.name) || '').trim();
+            if (!n || n === this.g.name) return;
+            const r = await post({ action: 'rename_group', id: this.g.id, name: n });
+            if (r.status !== 'success') return this.say(r.message || 'Could not rename.');
+            await this.refresh(); return this.render();
+        }
         if (ds.rmmember) {
             if (!confirm('Remove this person from the group?')) return;
             const r = await post({ action: 'remove_group_member', id: this.g.id, memberId: ds.rmmember });

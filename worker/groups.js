@@ -2,7 +2,7 @@
 // Members are circle friends or guests (name only). Each line item has a payer and the people who share it;
 // the group nets everyone out (paid minus share) and settling files a Loan / Receivable on each real user's Balance sheet.
 
-export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'rename_group', 'remove_group_member', 'save_group_item', 'delete_group_item', 'settle_group', 'propose_group_action', 'respond_group_action']);
+export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'rename_group', 'remove_group_member', 'save_group_item', 'delete_group_item', 'settle_group', 'propose_group_action', 'respond_group_action', 'get_guests', 'save_guest', 'delete_guest']);
 
 let schemaReady = null;
 export function ensureGroupSchema(env) {
@@ -21,7 +21,9 @@ export function ensureGroupSchema(env) {
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Names (Group_ID TEXT NOT NULL, User_ID TEXT NOT NULL, Name TEXT NOT NULL, Project_ID TEXT, Own_Project INTEGER DEFAULT 0, PRIMARY KEY (Group_ID, User_ID))`),
       // Deleting or reopening a group needs every member who has an account to agree
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Proposals (Group_ID TEXT PRIMARY KEY, Kind TEXT NOT NULL, Proposed_By TEXT NOT NULL, Created_At TEXT DEFAULT CURRENT_TIMESTAMP)`),
-      env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Approvals (Group_ID TEXT NOT NULL, User_ID TEXT NOT NULL, PRIMARY KEY (Group_ID, User_ID))`)
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS Group_Approvals (Group_ID TEXT NOT NULL, User_ID TEXT NOT NULL, PRIMARY KEY (Group_ID, User_ID))`),
+      // Each person's saved guest list: friends without an account, reusable across groups
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS Guest_List (User_ID TEXT NOT NULL, Name TEXT NOT NULL, PRIMARY KEY (User_ID, Name))`)
     ]).then(async (r) => {
       for (const col of ['Main_Group', 'Sub_Group_1', 'Sub_Group_2', 'Sub_Group_3', 'Sub_Group_4', 'Sub_Group_5']) {
         try { await env.DB.prepare(`ALTER TABLE Group_Items ADD COLUMN ${col} TEXT`).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
@@ -86,6 +88,7 @@ async function load(env, gid, userId) {
 
 const myName = (d, userId) => { const n = d.names.find((x) => x.userId === userId); return n ? n.name : d.g.Name; };
 const accounts = (d) => [...new Set(d.members.map((m) => m.userId).filter(Boolean))];
+const guestList = async (env, userId) => (await env.DB.prepare('SELECT Name as name FROM Guest_List WHERE User_ID = ? ORDER BY Name COLLATE NOCASE').bind(userId).all()).results.map((r) => r.name);
 const clean = (v) => String(v || '').trim().slice(0, 80);
 
 // The project for this group in one person's Finances: created on first use, renamed when they rename the group
@@ -179,7 +182,19 @@ export async function handleGroups(env, body, userId) {
     }
     // Newest activity first
     out.sort((x, y) => String(y.lastDate).localeCompare(String(x.lastDate)) || String(y.created).localeCompare(String(x.created)));
-    return { status: 'success', groups: out };
+    return { status: 'success', groups: out, guests: await guestList(env, userId) };
+  }
+
+  if (a === 'get_guests') return { status: 'success', guests: await guestList(env, userId) };
+  if (a === 'save_guest') {
+    const n = clean(body.name).slice(0, 40);
+    if (!n) return err('Give the guest a name.');
+    await env.DB.prepare('INSERT OR IGNORE INTO Guest_List (User_ID, Name) VALUES (?, ?)').bind(userId, n).run();
+    return { status: 'success', guests: await guestList(env, userId) };
+  }
+  if (a === 'delete_guest') {
+    await env.DB.prepare('DELETE FROM Guest_List WHERE User_ID = ? AND Name = ?').bind(userId, clean(body.name)).run();
+    return { status: 'success', guests: await guestList(env, userId) };
   }
 
   if (a === 'get_group') {
@@ -217,6 +232,7 @@ export async function handleGroups(env, body, userId) {
         const n = String(m.name).trim().slice(0, 40);
         if (haveNames.has(n.toLowerCase())) continue;
         haveNames.add(n.toLowerCase());
+        st.push(env.DB.prepare('INSERT OR IGNORE INTO Guest_List (User_ID, Name) VALUES (?, ?)').bind(userId, n));
         st.push(env.DB.prepare('INSERT INTO Group_Members (Member_ID, Group_ID, User_ID, Name) VALUES (?, ?, NULL, ?)').bind(uid('m'), gid, n));
       }
     }
