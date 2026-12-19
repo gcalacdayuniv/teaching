@@ -132,10 +132,10 @@ export const ProfileManager = {
             // A new photo needs the password (same rule as before); do it first so a wrong password changes nothing
             if (ProfileManager.pendingAvatar) {
                 const pass = document.getElementById('profAvatarPass').value;
-                if (!pass) { alert('Enter your password to save the new photo.'); return; }
+                if (!pass) { window.FormKit.setError(document.getElementById('profAvatarPass'), 'Enter your password to save the new photo.'); return; }
                 const ar = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify({ action: 'update_avatar', id: State.currentUser.id, avatar: ProfileManager.pendingAvatar, password: pass }) });
                 const ad = await ar.json();
-                if (ad.status !== 'success') { alert('Photo not saved: ' + (ad.message || 'Incorrect password')); return; }
+                if (ad.status !== 'success') { window.FormKit.setError(document.getElementById('profAvatarPass'), 'Photo not saved: ' + (ad.message || 'Incorrect password')); return; }
                 State.currentUser.avatar = ad.newAvatar || ProfileManager.pendingAvatar;
                 ProfileManager.pendingAvatar = '';
             }
@@ -148,10 +148,10 @@ export const ProfileManager = {
                 ProfileManager.setInlineEditing(false);
                 ProfileManager.syncUI();
             } else {
-                alert('Error updating details: ' + (data.message || 'Unknown error'));
+                window.FormKit.setError(document.getElementById(/user/i.test(data.message || '') ? 'profUser' : 'profName'), data.message || 'Could not save your details.');
             }
         } catch (err) {
-            alert('Connection error while updating details.');
+            window.Toast.show('Connection error while updating details.', { kind: 'error' });
         } finally {
             btn.innerHTML = original;
             btn.disabled = false;
@@ -272,12 +272,12 @@ export const ProfileManager = {
                 ProfileManager.syncUI();
                 
                 ProfileManager.closeAllModals();
-                alert("Profile details updated successfully!");
+                window.Toast.show("Profile details updated successfully!", { kind: 'success' });
             } else { 
-                alert("Error updating details: " + (data.message || 'Unknown error')); 
+                window.FormKit.setError(document.getElementById(/user/i.test(data.message || '') ? 'detailsUser' : 'detailsName'), data.message || 'Could not save your details.'); 
             }
         } catch (error) { 
-            alert("Connection error while updating details.");
+            window.Toast.show("Connection error while updating details.", { kind: 'error' });
         } finally {
             btn.innerHTML = originalText;
             btn.disabled = false;
@@ -304,12 +304,12 @@ export const ProfileManager = {
             
             if (data.status === 'success') {
                 ProfileManager.closeAllModals();
-                alert("Password changed successfully!");
+                window.Toast.show("Password changed successfully!", { kind: 'success' });
             } else { 
-                alert("Error: " + (data.message || 'Incorrect current password')); 
+                window.FormKit.setError(document.getElementById('passCurrent'), data.message || 'Incorrect current password'); 
             }
         } catch (error) { 
-            alert("Connection error while updating password.");
+            window.Toast.show("Connection error while updating password.", { kind: 'error' });
         } finally {
             btn.innerHTML = originalText;
             btn.disabled = false;
@@ -319,7 +319,7 @@ export const ProfileManager = {
     saveAvatar: async (e) => {
         e.preventDefault();
         if (!ProfileManager.pendingAvatar) {
-            return alert("Please choose a photo to upload.");
+            return window.Toast.show("Please choose a photo to upload.");
         }
 
         const pass = document.getElementById('avatarPass').value;
@@ -349,12 +349,12 @@ export const ProfileManager = {
                 ProfileManager.syncUI();
                 
                 ProfileManager.closeAllModals();
-                alert("Profile picture uploaded successfully!");
+                window.Toast.show("Profile picture uploaded successfully!", { kind: 'success' });
             } else { 
-                alert("Error: " + (data.message || 'Incorrect password')); 
+                window.Toast.show("Error: " + (data.message || 'Incorrect password'), { kind: 'error' }); 
             }
         } catch (error) { 
-            alert("Connection error while uploading avatar.");
+            window.Toast.show("Connection error while uploading avatar.", { kind: 'error' });
         } finally {
             btn.innerHTML = originalText;
             btn.disabled = false;
@@ -446,10 +446,10 @@ export const ProfileManager = {
                 document.getElementById('addImportDbForm').reset();
                 ProfileManager.loadImportedDbs();
             } else { 
-                alert("Error adding database: " + (data.message || 'Unknown error')); 
+                window.Toast.show("Error adding database: " + (data.message || 'Unknown error'), { kind: 'error' }); 
             }
         } catch (error) { 
-            alert("Connection error while adding database.");
+            window.Toast.show("Connection error while adding database.", { kind: 'error' });
         } finally {
             btn.innerHTML = originalText;
             btn.disabled = false;
@@ -470,7 +470,7 @@ export const ProfileManager = {
             if (data.status !== 'success') throw new Error(data.message);
             ProfileManager.loadImportedDbs();
             window.FinanceManager?.refreshLedger?.();
-        } catch (e) { alert('Could not save the defaults.'); }
+        } catch (e) { window.Toast.show('Could not save the defaults.', { kind: 'error' }); }
     },
 
     // ADDED: Function to delete a database
@@ -487,10 +487,10 @@ export const ProfileManager = {
             if (data.status === 'success') {
                 ProfileManager.loadImportedDbs();
             } else { 
-                alert("Error removing database: " + (data.message || 'Unknown error')); 
+                window.Toast.show("Error removing database: " + (data.message || 'Unknown error'), { kind: 'error' }); 
             }
         } catch (error) { 
-            alert("Connection error while removing database.");
+            window.Toast.show("Connection error while removing database.", { kind: 'error' });
         }
     }
 };

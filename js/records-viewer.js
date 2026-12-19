@@ -195,7 +195,7 @@ export const RecordsManager = {
     openPaymentModal: () => {
         const checkedBoxes = document.querySelectorAll('.record-checkbox:checked');
         if (checkedBoxes.length === 0) {
-            return alert("Select at least one record to mark as paid.");
+            return window.Toast.show("Select at least one record to mark as paid.");
         }
         document.getElementById('selectedPaymentDate').value = new Date().toISOString().split('T')[0];
         const modal = document.getElementById('paymentModal');
@@ -208,7 +208,7 @@ export const RecordsManager = {
         const datePaid = document.getElementById('selectedPaymentDate').value;
         
         if (!datePaid) {
-            return alert("Please select a date.");
+            { window.FormKit.setError(document.getElementById('selectedPaymentDate'), 'Pick the date it was paid.'); return; }
         }
 
         const entryIds = Array.from(checkedBoxes).map(cb => cb.value);
@@ -229,10 +229,10 @@ export const RecordsManager = {
                 RecordsManager.closeModal('paymentModal');
                 RecordsManager.fetchData(); 
             } else {
-                alert("Failed to update records: " + (data.message || 'Unknown error'));
+                window.Toast.show("Failed to update records: " + (data.message || 'Unknown error'), { kind: 'error' });
             }
         } catch (error) {
-            alert("An error occurred while updating the records.");
+            window.Toast.show("An error occurred while updating the records.", { kind: 'error' });
             console.error("Payment Update Error:", error);
         } finally {
             btn.innerHTML = originalBtnHTML; 
@@ -242,7 +242,7 @@ export const RecordsManager = {
 
     openEditModal: () => {
         const checkedBoxes = document.querySelectorAll('.record-checkbox:checked');
-        if (checkedBoxes.length === 0) return alert("Select at least one record to edit.");
+        if (checkedBoxes.length === 0) return window.Toast.show("Select at least one record to edit.");
 
         const container = document.getElementById('editRecordsContainer');
         container.innerHTML = '';
@@ -331,10 +331,10 @@ export const RecordsManager = {
                 RecordsManager.closeModal('editRecordsModal');
                 RecordsManager.fetchData();
             } else {
-                alert("Error updating records: " + (res.message || 'Unknown error'));
+                window.Toast.show("Error updating records: " + (res.message || 'Unknown error'), { kind: 'error' });
             }
         } catch(err) {
-            alert("Failed to save changes. Please check network connection.");
+            window.Toast.show("Failed to save changes. Please check network connection.", { kind: 'error' });
         } finally {
             btn.innerHTML = origHTML;
             btn.disabled = false;
@@ -343,7 +343,7 @@ export const RecordsManager = {
 
     openDuplicateModal: () => {
         const checkedBoxes = document.querySelectorAll('.record-checkbox:checked');
-        if (checkedBoxes.length === 0) return alert("Select at least one record to duplicate.");
+        if (checkedBoxes.length === 0) return window.Toast.show("Select at least one record to duplicate.");
 
         const container = document.getElementById('duplicateRecordsContainer');
         container.innerHTML = '';
@@ -422,7 +422,7 @@ export const RecordsManager = {
             const limitDate = new Date(endDateStr);
 
             if (currentDate > limitDate) {
-                alert(`Error: Start Date is after the End Date for subject ${subjectCode}.`);
+                window.FormKit.setError(block.querySelector('input[name="dup_EndDate"]'), `End date must be on or after the start date (${subjectCode}).`);
                 hasError = true;
                 return;
             }
@@ -463,10 +463,10 @@ export const RecordsManager = {
                 RecordsManager.closeModal('duplicateRecordsModal');
                 RecordsManager.fetchData();
             } else {
-                alert("Error duplicating records: " + (res.message || 'Unknown error'));
+                window.Toast.show("Error duplicating records: " + (res.message || 'Unknown error'), { kind: 'error' });
             }
         } catch(err) {
-            alert("Failed to duplicate records. Please check network connection.");
+            window.Toast.show("Failed to duplicate records. Please check network connection.", { kind: 'error' });
         } finally {
             btn.innerHTML = origHTML;
             btn.disabled = false;
@@ -475,7 +475,7 @@ export const RecordsManager = {
 
     deleteSelectedRecords: async () => {
         const checkedBoxes = document.querySelectorAll('.record-checkbox:checked');
-        if (checkedBoxes.length === 0) return alert("Select at least one record to delete.");
+        if (checkedBoxes.length === 0) return window.Toast.show("Select at least one record to delete.");
 
         if (!confirm(`Are you sure you want to delete ${checkedBoxes.length} record(s)? This action cannot be undone.`)) return;
 
@@ -494,10 +494,10 @@ export const RecordsManager = {
             if(res.status === 'success') {
                 RecordsManager.fetchData();
             } else {
-                alert("Error deleting records: " + (res.message || 'Unknown error'));
+                window.Toast.show("Error deleting records: " + (res.message || 'Unknown error'), { kind: 'error' });
             }
         } catch(err) {
-            alert("Failed to delete records. Please check network connection.");
+            window.Toast.show("Failed to delete records. Please check network connection.", { kind: 'error' });
         } finally {
             btn.innerHTML = origHTML;
             btn.disabled = false;

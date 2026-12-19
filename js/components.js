@@ -12,15 +12,9 @@ export function injectComponents() {
                     <h1 class="text-2xl font-bold tracking-tight text-slate-900">My Finances</h1>
                     <p class="text-sm text-slate-500 mt-1">Sign in to your account</p>
                 </div>
-                <form id="loginForm" class="space-y-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
-                        <div class="relative"><i class="fas fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="text" id="loginUser" required autocomplete="username" class="w-full border border-slate-200 pl-10 pr-3 py-3 rounded-xl outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 bg-slate-50 focus:bg-white text-sm"></div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-                        <div class="relative"><i class="fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="password" id="loginPass" required autocomplete="current-password" class="w-full border border-slate-200 pl-10 pr-3 py-3 rounded-xl outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 bg-slate-50 focus:bg-white text-sm"></div>
-                    </div>
+                <form id="loginForm" class="space-y-4" data-fk>
+                    <input type="text" id="loginUser" data-fl="Username" data-msg="Enter your username." required autocomplete="username" autocapitalize="none" class="w-full border border-slate-200 px-3 rounded-xl outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 bg-slate-50 focus:bg-white text-sm">
+                    <input type="password" id="loginPass" data-fl="Password" data-msg="Enter your password." required autocomplete="current-password" class="w-full border border-slate-200 px-3 rounded-xl outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 bg-slate-50 focus:bg-white text-sm">
                     <button type="submit" id="loginBtn" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold p-3 rounded-xl hover:from-blue-700 hover:to-blue-800 transition shadow-lg shadow-blue-600/25 mt-2">Sign In</button>
                     <p id="loginError" class="text-red-500 text-sm text-center font-semibold hidden"></p>
                 </form>
@@ -149,13 +143,13 @@ export function injectComponents() {
         <div id="detailsModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden z-[300] items-center justify-center p-4">
             <div class="bg-white rounded-xl p-5 sm:p-6 w-full max-w-sm shadow-2xl">
                 <h2 class="text-lg font-bold mb-4 text-gray-800"><i class="fas fa-id-card text-blue-600 mr-2"></i>Update Details</h2>
-                <form id="detailsForm" class="space-y-3">
-                    <div><label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Display Name</label><input type="text" id="detailsName" required class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500"></div>
-                    <div><label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Username</label><input type="text" id="detailsUser" required class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500"></div>
-                    <div><label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Email Address</label><input type="email" id="detailsEmail" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500"></div>
-                    <div><label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Contact Number</label><input type="text" id="detailsContact" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500"></div>
+                <form id="detailsForm" class="space-y-3" data-fk>
+                    <input type="text" id="detailsName" data-fl="Display name" required maxlength="60" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
+                    <input type="text" id="detailsUser" data-fl="Username" required minlength="3" maxlength="30" autocapitalize="none" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
+                    <input type="email" id="detailsEmail" data-fl="Email address (optional)" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
+                    <input type="text" id="detailsContact" data-fl="Contact number (optional)" inputmode="tel" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
                     <div class="flex justify-end gap-2 mt-5">
-                        <button type="button" onclick="window.closeProfileModals()" class="px-4 py-2 text-sm text-gray-500 font-bold hover:text-gray-700 transition">Cancel</button>
+                        <button type="button" data-fk-skip onclick="window.closeProfileModals()" class="px-4 py-2 text-sm text-gray-500 font-bold hover:text-gray-700 transition">Cancel</button>
                         <button type="submit" id="detailsBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold shadow hover:bg-blue-700 transition">Save Details</button>
                     </div>
                 </form>
@@ -180,7 +174,7 @@ export function injectComponents() {
                         <input type="password" id="avatarPass" required class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
                     </div>
                     <div class="flex justify-end w-full gap-2 mt-2">
-                        <button type="button" onclick="window.closeProfileModals()" class="px-4 py-2 text-sm text-gray-500 font-bold hover:text-gray-700 transition">Cancel</button>
+                        <button type="button" data-fk-skip onclick="window.closeProfileModals()" class="px-4 py-2 text-sm text-gray-500 font-bold hover:text-gray-700 transition">Cancel</button>
                         <button type="submit" id="avatarBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold shadow hover:bg-blue-700 transition">Update Picture</button>
                     </div>
                 </form>
@@ -190,11 +184,12 @@ export function injectComponents() {
         <div id="passwordModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden z-[300] items-center justify-center p-4">
             <div class="bg-white rounded-xl p-5 sm:p-6 w-full max-w-sm shadow-2xl">
                 <h2 class="text-lg font-bold mb-4 text-gray-800"><i class="fas fa-key text-blue-600 mr-2"></i>Change Password</h2>
-                <form id="passwordForm" class="space-y-3">
-                    <div><label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Current Password</label><input type="password" id="passCurrent" required class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500"></div>
-                    <div><label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">New Password</label><input type="password" id="passNew" required class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500"></div>
+                <form id="passwordForm" class="space-y-3" data-fk>
+                    <input type="password" id="passCurrent" data-fl="Current password" required autocomplete="current-password" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
+                    <input type="password" id="passNew" data-fl="New password" required minlength="6" autocomplete="new-password" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
+                    <input type="password" id="passConfirm" data-fl="Confirm new password" required data-match="#passNew" autocomplete="new-password" class="w-full border p-2 rounded-lg outline-none text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500">
                     <div class="flex justify-end gap-2 mt-5">
-                        <button type="button" onclick="window.closeProfileModals()" class="px-4 py-2 text-sm text-gray-500 font-bold hover:text-gray-700 transition">Cancel</button>
+                        <button type="button" data-fk-skip onclick="window.closeProfileModals()" class="px-4 py-2 text-sm text-gray-500 font-bold hover:text-gray-700 transition">Cancel</button>
                         <button type="submit" id="passwordBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold shadow hover:bg-blue-700 transition">Change Password</button>
                     </div>
                 </form>
@@ -265,23 +260,23 @@ export function injectComponents() {
 
         <details id="profAccountCard" class="prof-card border-b border-slate-200">
         <summary class="cursor-pointer select-none list-none px-1 py-3.5 flex items-center justify-between font-bold text-slate-800"><span class="flex items-center gap-3"><i class="fas fa-user w-5 text-center text-slate-400"></i>My account</span><i class="fas fa-chevron-down text-xs text-slate-400 prof-chev transition-transform"></i></summary>
-        <form id="profileInlineForm" class="px-1 pb-4" autocomplete="off">
+        <form id="profileInlineForm" class="px-1 pb-4" autocomplete="off" data-fk>
             <div class="flex items-center justify-between mb-3">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Details</h3>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="profileCancelBtn" class="hidden px-3 py-1.5 text-sm font-bold text-slate-500 hover:text-slate-700">Cancel</button>
+                    <button type="button" id="profileCancelBtn" data-fk-skip class="hidden px-3 py-1.5 text-sm font-bold text-slate-500 hover:text-slate-700">Cancel</button>
                     <button type="submit" id="profileSaveBtn" class="hidden px-4 py-1.5 rounded-full bg-blue-600 text-white text-sm font-bold shadow-sm"><i class="fas fa-check mr-1"></i>Save</button>
                     <button type="button" id="profileEditBtn" class="px-4 py-1.5 rounded-full border border-blue-200 bg-white text-blue-700 text-sm font-bold flex items-center gap-1.5"><i class="fas fa-pen text-xs"></i>Edit</button>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
-                <label class="col-span-2 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Display name</span><input id="profName" required disabled class="prof-field"></label>
-                <label class="col-span-2 sm:col-span-1 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Username</span><input id="profUser" required disabled class="prof-field"></label>
-                <label class="col-span-2 sm:col-span-1 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Contact number</span><input id="profContact" inputmode="tel" disabled class="prof-field"></label>
-                <label class="col-span-2 block"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Email</span><input id="profEmail" type="email" disabled class="prof-field"></label>
+                <div class="col-span-2"><input data-fl="Display name" id="profName" required disabled class="prof-field"></div>
+                <div class="col-span-2 sm:col-span-1"><input data-fl="Username" id="profUser" required disabled class="prof-field"></div>
+                <div class="col-span-2 sm:col-span-1"><input data-fl="Contact number" id="profContact" inputmode="tel" disabled class="prof-field"></div>
+                <div class="col-span-2"><input data-fl="Email" id="profEmail" type="email" disabled class="prof-field"></div>
             </div>
             <input type="file" id="profAvatarInput" accept="image/*" class="hidden">
-            <label id="profPassRow" class="hidden block mt-3"><span class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">Confirm password to save the new photo</span><input id="profAvatarPass" type="password" autocomplete="current-password" class="prof-field" style="background:#fff;border-color:#93c5fd"></label>
+            <div id="profPassRow" class="hidden block mt-3"><input data-fl="Confirm password to save the new photo" id="profAvatarPass" type="password" autocomplete="current-password" class="prof-field" style="background:#fff;border-color:#93c5fd"></div>
         </form>
         </details>
 

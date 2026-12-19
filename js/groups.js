@@ -22,7 +22,7 @@ export const GroupManager = {
                 <h2 id="groupsTitle" class="text-slate-800 font-bold text-base truncate"></h2>
             </div>
             <div id="groupsMsg" class="hidden mb-2 text-xs font-semibold rounded-xl px-3 py-2 bg-red-50 text-red-700"></div>
-            <div id="groupsBody"></div>`;
+            <div id="groupsBody" data-fk></div>`;
         document.getElementById('groupsBack').addEventListener('click', () => this.back());
         const body = document.getElementById('groupsBody');
         body.addEventListener('click', (e) => this.onClick(e));
@@ -122,18 +122,18 @@ export const GroupManager = {
         const guests = names.map((n) => `<span class="inline-flex items-center gap-1.5 bg-slate-100 rounded-full pl-2.5 pr-1.5 py-1 text-xs font-semibold text-slate-700"><label class="inline-flex items-center gap-1.5"><input type="checkbox" data-pickguest="${esc(n)}" class="w-4 h-4 accent-violet-600" ${d.guests.includes(n) ? 'checked' : ''}>${esc(n)}</label>${this.guestList.includes(n) ? `<button type="button" data-delguest="${esc(n)}" class="tap-s text-slate-400 px-1" aria-label="Remove from guest list"><i class="fas fa-times"></i></button>` : ''}</span>`).join(' ');
         const existing = d.id ? `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Group members</p><ul class="divide-y divide-slate-100">${this.g.members.map((m) => `<li class="py-1.5 flex items-center justify-between text-sm text-slate-700">${esc(m.name)}${m.userId ? '' : ' <span class="text-xs text-slate-400">guest</span>'}${this.g.isOwner && m.id !== this.g.meId ? `<button type="button" data-rmmember="${esc(m.id)}" class="text-xs font-bold text-red-500">Remove</button>` : ''}</li>`).join('')}</ul></div>` : '';
         return `<div class="max-w-xl mx-auto space-y-3">
-            <div class="${CARD}"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${d.id ? 'Group name (only you see this name)' : 'Group name'}</label><input data-f="name" value="${esc(d.name)}" maxlength="80" placeholder="e.g. Baguio trip" class="${INP} mt-1"></div>
+            <div class="${CARD}"><input data-f="name" data-fl="${d.id ? 'Group name (only you see this name)' : 'Group name'}" data-msg="Give the group a name." required value="${esc(d.name)}" maxlength="80" class="${INP}"></div>
             ${existing}
             ${d.id && !this.g.isOwner ? '' : `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Add friends</p>
                 ${fr || '<p class="text-xs text-slate-400 py-2">No friends to add yet. Add friends in Profile > Circle, or add a guest below.</p>'}</div>
             <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guest list (friends without an account)</p>
-                <div class="flex gap-2 mt-1"><input data-f="guest" maxlength="40" placeholder="Name" class="${INP}"><button type="button" data-addguest class="h-10 px-3 rounded-xl border border-violet-200 text-violet-700 text-sm font-bold shrink-0">Add</button></div>
+                <div class="flex gap-2 mt-1"><input data-f="guest" data-fl="Guest name" maxlength="40" class="${INP} flex-1 min-w-0"><button type="button" data-addguest class="h-10 px-3 rounded-xl border border-violet-200 text-violet-700 text-sm font-bold shrink-0">Add</button></div>
                 <div class="flex flex-wrap gap-1.5 mt-2">${guests || '<p class="text-xs text-slate-400">No guests saved yet. Add a name to keep it for next time.</p>'}</div></div>`}
             <button type="button" data-saveform class="${BTN} w-full">${d.id ? 'Save' : 'Create group'}</button></div>`;
     },
     async saveForm() {
         const d = this.draft;
-        if (!d.name.trim()) { this.say('Give the group a name.'); return; }
+        if (!window.FormKit.validate(document.getElementById('groupsBody'))) return;
         const members = [...[...d.picked].map((userId) => ({ userId })), ...d.guests.map((name) => ({ name }))];
         let id = d.id;
         if (id) {
@@ -213,18 +213,18 @@ export const GroupManager = {
         const people = g.members.map((m) => {
             const on = d.who.has(m.id);
             return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-who="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>
-                ${d.mode === 'custom' && on ? `<input data-cust="${esc(m.id)}" inputmode="decimal" value="${esc(d.custom[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : `<span data-eq="${esc(m.id)}" class="text-xs text-slate-400 w-24 text-right">${on ? this.eqText(m.id) : ''}</span>`}</div>`;
+                ${d.mode === 'custom' && on ? `<input data-cust="${esc(m.id)}" data-num="decimal" inputmode="decimal" value="${esc(d.custom[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : `<span data-eq="${esc(m.id)}" class="text-xs text-slate-400 w-24 text-right">${on ? this.eqText(m.id) : ''}</span>`}</div>`;
         }).join('');
         const payRows = g.members.map((m) => {
             const on = d.payWho.has(m.id);
-            return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-payw="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${on ? `<input data-paya="${esc(m.id)}" inputmode="decimal" value="${esc(d.payAmt[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : ''}</div>`;
+            return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-payw="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${on ? `<input data-paya="${esc(m.id)}" data-num="decimal" inputmode="decimal" value="${esc(d.payAmt[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : ''}</div>`;
         }).join('');
         return `<div class="max-w-xl mx-auto space-y-3">
             <div class="${CARD} space-y-2">
-                <input data-f="title" value="${esc(d.title)}" maxlength="100" placeholder="Enter a description (e.g. Hotel)" class="${INP}">
-                <div class="flex gap-2"><input data-f="amount" inputmode="decimal" value="${esc(d.amount)}" placeholder="Amount" class="${INP}"><input data-f="date" type="date" value="${esc(d.date)}" class="${INP}"></div>
-                <div class="flex gap-2"><input data-f="mainGroup" list="dl_MainGroup" value="${esc(d.mainGroup)}" maxlength="80" placeholder="Main group" autocomplete="off" class="${INP}"></div>
-                ${Array.from({ length: d.subShown }, (_, n) => `<div class="flex items-center gap-1.5"><i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i><input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" placeholder="Sub-group ${n + 1}" autocomplete="off" class="${INP}"></div>`).join('')}
+                <input data-f="title" data-fl="Description (e.g. Hotel)" data-msg="Describe the expense." required value="${esc(d.title)}" maxlength="100" class="${INP}">
+                <div class="flex gap-2"><input data-f="amount" data-num="decimal" data-min="0.01" data-fl="Amount" data-msg="Enter the amount." required value="${esc(d.amount)}" class="${INP} flex-1 min-w-0"><input data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" class="${INP} flex-1 min-w-0"></div>
+                <div class="flex gap-2"><input data-f="mainGroup" list="dl_MainGroup" data-fl="Main group" data-msg="Pick a main group, like Food or Travel." required value="${esc(d.mainGroup)}" maxlength="80" autocomplete="off" class="${INP} flex-1 min-w-0"></div>
+                ${Array.from({ length: d.subShown }, (_, n) => `<div class="flex items-center gap-1.5"><i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i><input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" data-fl="Sub-group ${n + 1}" autocomplete="off" class="${INP} flex-1 min-w-0"></div>`).join('')}
                 ${d.subShown < 5 ? `<button type="button" data-addsub class="text-xs font-bold text-blue-600"><i class="fas fa-plus text-[10px] mr-1"></i>${d.subShown ? 'Another sub-group' : 'Sub-group'}</button>` : ''}
                 <div><div class="flex items-center justify-between"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label><button type="button" data-multipay class="text-[11px] font-bold text-violet-700">${d.multi ? 'One person paid' : 'Several people paid'}</button></div>
                 ${d.multi ? `<div class="divide-y divide-slate-100 mt-1">${payRows}</div><p data-paysum class="mt-1 text-[11px] text-slate-500"></p>` : `<select data-f="payer" class="${INP} mt-1">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`}</div>
@@ -254,15 +254,23 @@ export const GroupManager = {
             el.className = 'mt-1 text-[11px] ' + (left === 0 ? 'text-emerald-600' : 'text-amber-600');
         } else { el.textContent = d.who.size ? `${d.who.size} ${d.who.size === 1 ? 'person' : 'people'}, split equally` : 'Pick at least one person'; el.className = 'mt-1 text-[11px] text-slate-500'; }
     },
+    // A rejected expense is explained next to the part that is wrong (payments, split, or the form as a whole)
+    itemError(msg) {
+        const m = String(msg || 'Could not save the expense.');
+        const el = /pay/i.test(m) && document.querySelector('#groupsBody [data-paysum]') ? document.querySelector('#groupsBody [data-paysum]')
+            : /share|split|person|people|add up/i.test(m) ? document.querySelector('#groupsBody [data-sum]') : document.querySelector('#groupsBody [data-f="amount"]');
+        window.FormKit.setError(el, m);
+        el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    },
     async saveItem() {
         const d = this.draft;
-        if (!d.mainGroup.trim()) { this.say('Pick a main group.'); return; }
+        if (!window.FormKit.validate(document.getElementById('groupsBody'))) return;
         const p = { action: 'save_group_item', groupId: this.g.id, id: d.id, title: d.title, amount: Number(d.amount), date: d.date, mainGroup: d.mainGroup, s1: d.subs[0], s2: d.subs[1], s3: d.subs[2], s4: d.subs[3], s5: d.subs[4] };
         if (d.multi) p.payers = [...d.payWho].map((memberId) => ({ memberId, amount: Number(d.payAmt[memberId]) || 0 })); else p.payer = d.payer;
         if (d.mode === 'custom') p.custom = [...d.who].map((memberId) => ({ memberId, amount: Number(d.custom[memberId]) || 0 }));
         else p.participants = [...d.who];
         const r = await post(p);
-        if (r.status !== 'success') { this.say(r.message); return; }
+        if (r.status !== 'success') { this.itemError(r.message); return; }
         await this.refresh(); this.view = 'detail'; this.tab = 'items'; this.render();
     },
 
@@ -282,6 +290,7 @@ export const GroupManager = {
         if (t.dataset.sub !== undefined) { d.subs[Number(t.dataset.sub)] = t.value; }
         if (t.dataset.payw !== undefined) { t.checked ? d.payWho.add(t.dataset.payw) : d.payWho.delete(t.dataset.payw); if (e.type === 'change') this.render(); }
         if (t.dataset.paya !== undefined) { d.payAmt[t.dataset.paya] = t.value; this.sumCheck(); }
+        if (t.dataset.cust !== undefined || t.dataset.paya !== undefined || t.dataset.who !== undefined || t.dataset.payw !== undefined) document.querySelectorAll('#groupsBody [data-sum], #groupsBody [data-paysum]').forEach((x) => window.FormKit.clear(x));
         if (t.dataset.cust !== undefined) { d.custom[t.dataset.cust] = t.value; this.sumCheck(); }
     },
     async onClick(e) {

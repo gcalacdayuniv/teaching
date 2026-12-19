@@ -12,6 +12,8 @@ import { GroupManager } from './groups.js';
 import { PWA } from './pwa.js';
 import { Updater } from './updater.js';
 import { PushManagerUI } from './push.js';
+import './toast.js';
+import './form-kit.js';
 import { initKeyboard } from './keyboard.js';
 import { OfflineSync } from './offline.js';
 import { APP_VERSION } from './version.js';

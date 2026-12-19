@@ -421,9 +421,9 @@ export const FinanceImport = {
 
             this.closeImportModal();
             this.refreshLedger();
-            alert(`Imported ${records.length} record(s) successfully.`);
+            window.Toast.show(`Imported ${records.length} record(s) successfully.`, { kind: 'success' });
         } catch (err) {
-            alert(err.message || 'Import failed. Please check your connection.');
+            window.Toast.show(err.message || 'Import failed. Please check your connection.', { kind: 'error' });
             this.refreshLedger();
         } finally {
             btn.innerText = origText;

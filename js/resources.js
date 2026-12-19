@@ -141,15 +141,7 @@ function bindResourceUi() {
 }
 
 function toast(msg, undo) {
-    let t = document.getElementById('resToast');
-    if (!t) {
-        document.body.insertAdjacentHTML('beforeend', '<div id="resToast" class="fixed left-1/2 -translate-x-1/2 bottom-28 z-[310] bg-slate-900 text-white text-xs font-semibold pl-3.5 pr-2 py-2 rounded-full shadow-lg transition-opacity opacity-0 pointer-events-none flex items-center gap-2 whitespace-nowrap"></div>');
-        t = document.getElementById('resToast');
-    }
-    t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button type="button" class="px-2 py-0.5 rounded-full bg-white/15 font-bold">Undo</button>' : '');
-    t.style.opacity = '1'; t.style.pointerEvents = undo ? 'auto' : 'none';
-    t.querySelector('button')?.addEventListener('click', () => { t.style.opacity = '0'; t.style.pointerEvents = 'none'; undo(); });
-    clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; t.style.pointerEvents = 'none'; }, undo ? 4500 : 1600);
+    window.Toast.show(msg, { actions: undo ? [{ label: 'Undo', run: undo }] : [] });
 }
 
 async function setArchived(id, archived, btn) {
@@ -445,10 +437,10 @@ async function handleResourceSubmit(e) {
             closeResourceModal();
             fetchResources();
         } else {
-            alert(data.message || 'Failed to save the resource details.');
+            window.Toast.show(data.message || 'Failed to save the resource details.', { kind: 'error' });
         }
     } catch(err) {
-        alert('A network error occurred while saving.');
+        window.Toast.show('A network error occurred while saving.', { kind: 'error' });
     } finally {
         submitBtn.textContent = originalText;
         submitBtn.disabled = false;
@@ -472,10 +464,10 @@ async function handleResourceDeleteSubmit(e) {
             document.getElementById('deleteResourceModal').classList.remove('flex');
             fetchResources();
         } else {
-            alert(data.message || 'Failed to delete the resource. Please ensure your password is correct.');
+            window.Toast.show(data.message || 'Failed to delete the resource. Please ensure your password is correct.', { kind: 'error' });
         }
     } catch(err) {
-        alert('A network error occurred while deleting.');
+        window.Toast.show('A network error occurred while deleting.', { kind: 'error' });
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Delete';

@@ -260,7 +260,7 @@ export const FinanceRecurring = {
     // The repeat button on a ledger row: open the rule form already filled from that record
     async openRecurringFromRecord(rawId) {
         const rec = this.recurringSourceRecords().find(r => String(r.id) === String(rawId));
-        if (!rec) { alert('This record cannot be made recurring.'); return; }
+        if (!rec) { window.Toast.show('This record cannot be made recurring.', { kind: 'error' }); return; }
         await this.openRecurringModal();
         this.showRecurringForm(null, rec);
     },

@@ -18,10 +18,10 @@ export const FinanceForm = {
                 document.getElementById('newProjectModal').classList.add('hidden');
                 this.refreshLedger();
             } else {
-                alert("Error: " + data.message);
+                window.Toast.show("Error: " + data.message, { kind: 'error' });
             }
         } catch (error) {
-            alert("Network error creating project.");
+            window.Toast.show("Network error creating project.", { kind: 'error' });
         }
     },
 
@@ -147,10 +147,10 @@ export const FinanceForm = {
                 }
                 this.refreshLedger();
             } else {
-                alert("Error deleting record: " + data.message);
+                window.Toast.show("Error deleting record: " + data.message, { kind: 'error' });
             }
         } catch (err) {
-            alert("Network error while deleting record.");
+            window.Toast.show("Network error while deleting record.", { kind: 'error' });
         } finally {
             if (btn) { btn.innerHTML = origHtml; btn.disabled = false; }
         }
@@ -262,7 +262,7 @@ export const FinanceForm = {
             ${idx > 0 ? `<button type="button" onclick="this.parentElement.remove()" class="absolute -top-2 -right-2 bg-red-100 text-red-600 hover:bg-red-600 hover:text-white rounded-full w-5 h-5 flex items-center justify-center transition shadow-sm border border-white z-10"><i class="fas fa-times text-[10px]"></i></button>` : ''}
 
             <div class="mb-1.5">
-                <input type="text" id="finProject_${idx}" list="dl_Projects" class="${inp}" placeholder="Project (new or existing)" ${projectValue}>
+                <input type="text" id="finProject_${idx}" list="dl_Projects" class="${inp}" data-fl="Project (new or existing)" ${projectValue}>
             </div>
 
             <div class="fin-seg grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg mb-1.5" role="group" aria-label="Transaction type">
@@ -274,10 +274,10 @@ export const FinanceForm = {
                 <option value="Income">Income</option>
             </select>
 
-            <div class="flex items-center gap-1.5 mb-1.5">
+            <div class="flex items-center gap-1.5 mb-1.5" data-fk-field>
                 <div class="relative flex-1">
                     <span class="fin-cur absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold text-slate-400 pointer-events-none">₱</span>
-                    <input type="text" inputmode="text" autocomplete="off" id="finAmt_${idx}" onblur="FinanceManager.calculateAmount(this)" class="fin-amt w-full pl-7 pr-24 py-1.5 bg-white border border-gray-200 rounded-lg text-xl font-extrabold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400" placeholder="0.00" required>
+                    <input type="text" inputmode="decimal" data-num="calc" data-min="0.01" data-fl="Amount" data-fl-x="28px" data-msg="Enter the amount." autocomplete="off" id="finAmt_${idx}" onblur="FinanceManager.calculateAmount(this)" class="fin-amt w-full pl-7 pr-24 py-1.5 bg-white border border-gray-200 rounded-lg text-xl font-extrabold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400" required>
                     <span id="finAmtHint_${idx}" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none" aria-live="polite"></span>
                 </div>
                 <label for="finScan_${idx}" title="Scan a receipt" aria-label="Scan a receipt" class="cursor-pointer text-slate-400 hover:text-blue-500 transition w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0"><i class="fas fa-receipt"></i></label>
@@ -292,42 +292,42 @@ export const FinanceForm = {
 
             <p id="finScanMsg_${idx}" class="hidden text-[11px] mb-1.5" aria-live="polite"></p>
 
-            <div class="fin-dates flex items-center gap-1.5 mb-1.5">
+            <div class="fin-dates flex items-center gap-1.5 mb-1.5" data-fk-field>
                 <button type="button" data-day="0" class="fin-chip px-2.5 py-1 rounded-full text-xs font-bold border transition">Today</button>
                 <button type="button" data-day="-1" class="fin-chip px-2.5 py-1 rounded-full text-xs font-bold border transition">Yesterday</button>
                 <input type="date" id="finDate_${idx}" class="fin-date flex-1 min-w-0 px-2 py-1 bg-white border border-gray-200 rounded-full text-xs font-semibold outline-none focus:ring-2 focus:ring-blue-500/40" value="${today}" required aria-label="Date">
             </div>
 
 
-            <div class="flex items-center gap-1.5">
-                <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="${inp} flex-1 min-w-0" placeholder="Main group" ${groupValue} required>
+            <div class="flex items-center gap-1.5" data-fk-field>
+                <input type="text" id="finGroup_${idx}" list="dl_MainGroup" class="${inp} flex-1 min-w-0" data-fl="Main group" data-msg="Enter a main group, like Food or Transport." ${groupValue} required>
                 <button type="button" id="finSubToggle_${idx}" class="shrink-0 text-xs font-bold text-blue-600 flex items-center gap-1 px-2.5 py-2 rounded-lg border border-blue-200 bg-blue-50/60 whitespace-nowrap"><i class="fas fa-plus text-[10px]"></i><span>Sub-group</span></button>
             </div>
 
             <div id="subgroups-container-${idx}" style="display:none" class="flex flex-col gap-1 mt-1.5">
                 <div class="items-center gap-1.5" style="display:none" id="sg-row-1-${idx}">
                     <i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i>
-                    <input type="text" id="finSubGroup1_${idx}" list="dl_SubGroup1" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 1)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" placeholder="Sub-group 1">
+                    <input type="text" id="finSubGroup1_${idx}" list="dl_SubGroup1" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 1)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" data-fl="Sub-group 1">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 1)" class="text-slate-300 hover:text-red-500 w-7 h-7 flex items-center justify-center shrink-0" aria-label="Remove sub-group 1"><i class="fas fa-times text-xs"></i></button>
                 </div>
                 <div class="items-center gap-1.5" style="display:none" id="sg-row-2-${idx}">
                     <i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i>
-                    <input type="text" id="finSubGroup2_${idx}" list="dl_SubGroup2" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 2)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" placeholder="Sub-group 2">
+                    <input type="text" id="finSubGroup2_${idx}" list="dl_SubGroup2" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 2)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" data-fl="Sub-group 2">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 2)" class="text-slate-300 hover:text-red-500 w-7 h-7 flex items-center justify-center shrink-0" aria-label="Remove sub-group 2"><i class="fas fa-times text-xs"></i></button>
                 </div>
                 <div class="items-center gap-1.5" style="display:none" id="sg-row-3-${idx}">
                     <i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i>
-                    <input type="text" id="finSubGroup3_${idx}" list="dl_SubGroup3" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 3)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" placeholder="Sub-group 3">
+                    <input type="text" id="finSubGroup3_${idx}" list="dl_SubGroup3" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 3)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" data-fl="Sub-group 3">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 3)" class="text-slate-300 hover:text-red-500 w-7 h-7 flex items-center justify-center shrink-0" aria-label="Remove sub-group 3"><i class="fas fa-times text-xs"></i></button>
                 </div>
                 <div class="items-center gap-1.5" style="display:none" id="sg-row-4-${idx}">
                     <i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i>
-                    <input type="text" id="finSubGroup4_${idx}" list="dl_SubGroup4" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 4)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" placeholder="Sub-group 4">
+                    <input type="text" id="finSubGroup4_${idx}" list="dl_SubGroup4" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 4)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" data-fl="Sub-group 4">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 4)" class="text-slate-300 hover:text-red-500 w-7 h-7 flex items-center justify-center shrink-0" aria-label="Remove sub-group 4"><i class="fas fa-times text-xs"></i></button>
                 </div>
                 <div class="items-center gap-1.5" style="display:none" id="sg-row-5-${idx}">
                     <i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i>
-                    <input type="text" id="finSubGroup5_${idx}" list="dl_SubGroup5" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 5)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" placeholder="Sub-group 5">
+                    <input type="text" id="finSubGroup5_${idx}" list="dl_SubGroup5" onfocus="FinanceManager.updateSubgroupDatalist(${idx}, 5)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[13px] outline-none focus:ring-2 focus:ring-blue-500/40" data-fl="Sub-group 5">
                     <button type="button" onclick="FinanceManager.hideSubgroup(${idx}, 5)" class="text-slate-300 hover:text-red-500 w-7 h-7 flex items-center justify-center shrink-0" aria-label="Remove sub-group 5"><i class="fas fa-times text-xs"></i></button>
                 </div>
             </div>
@@ -364,7 +364,7 @@ export const FinanceForm = {
             </div>
             </details>
             <div class="mt-1.5">
-                <input type="text" id="finDesc_${idx}" list="dl_Desc_${idx}" autocomplete="off" class="${inp}" placeholder="Description" required>
+                <input type="text" id="finDesc_${idx}" list="dl_Desc_${idx}" autocomplete="off" class="${inp}" data-fl="Description" data-msg="Describe what this was for." required>
                 <datalist id="dl_Desc_${idx}"></datalist>
             </div>
             <input type="hidden" id="finId_${idx}">
@@ -510,12 +510,12 @@ export const FinanceForm = {
             let split = null;
             if (!recordId && type === 'Expense') {
                 split = window.CircleManager?.collectSplit(idx, amt) || null;
-                if (split?.error) { alert(split.error); btn.innerHTML = origText; btn.disabled = false; return; }
+                if (split?.error) { window.FormKit.setError(document.getElementById(`finAmt_${idx}`), split.error); btn.innerHTML = origText; btn.disabled = false; return; }
             }
             if (!recordId && type === 'Expense' && document.getElementById(`finOwe_${idx}`)?.checked && !(document.getElementById(`finOweParty_${idx}`)?.value || '').trim()) {
-                document.getElementById(`finOweParty_${idx}`)?.focus();
+                const oweEl = document.getElementById(`finOweParty_${idx}`);
                 btn.innerHTML = origText; btn.disabled = false;
-                alert('Enter who you owe for the expense marked "I owe this".');
+                window.FormKit.setError(oweEl, 'Enter who you owe for the expense marked "I owe this".'); oweEl?.focus();
                 return;
             }
 
@@ -572,7 +572,7 @@ export const FinanceForm = {
         // No signal: new transactions wait on this device and sync later. Edits need the server.
         const keepOffline = () => {
             if (records.some(r => r.id)) return false;
-            if (!OfflineSync.add(records)) { alert('Could not store the transaction on this device (storage is full).'); return true; }
+            if (!OfflineSync.add(records)) { window.Toast.show('Could not store the transaction on this device (storage is full).', { kind: 'error' }); return true; }
             this.closeRecordForm();
             this.showToast?.(`Saved on this device · will sync when you're online`, null);
             this.refreshLedger();
@@ -582,7 +582,7 @@ export const FinanceForm = {
         try {
             if (navigator.onLine === false) {
                 if (keepOffline()) return;
-                alert("You're offline. Editing a saved transaction needs a connection.");
+                window.Toast.show("You're offline. Editing a saved transaction needs a connection.", { kind: 'error' });
                 return;
             }
             const data = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'add_finance_records', records });
@@ -608,12 +608,12 @@ export const FinanceForm = {
                 }
                 this.refreshLedger();
             } else {
-                alert("Error saving records: " + data.message);
+                window.Toast.show("Error saving records: " + data.message, { kind: 'error' });
             }
         } catch (error) {
             // Lost connection mid-save: the client id makes a later retry safe even if the server did receive it
             if (OfflineSync.isNetworkError(error) && keepOffline()) return;
-            alert("Network error saving records.");
+            window.Toast.show("Network error saving records.", { kind: 'error' });
         } finally {
             btn.innerHTML = origText;
             btn.disabled = false;

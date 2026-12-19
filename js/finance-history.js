@@ -7,17 +7,10 @@ const MAX_HISTORY = 30;
 // Each entry is { label, undo(), redo() }; undo/redo keep whatever ids they need in a closure.
 export const FinanceHistory = {
     historyStack: { undo: [], redo: [] },
-    _toastTimer: null,
 
     initHistory() {
-        if (document.getElementById('finToast')) return;
-        document.body.insertAdjacentHTML('beforeend', `
-            <div id="finToast" role="status" aria-live="polite" class="hidden fixed left-4 z-[55] max-w-md items-center gap-3 bg-slate-900 text-white rounded-xl shadow-xl pl-4 pr-2 py-2.5" style="right:88px;bottom:calc(58px + env(safe-area-inset-bottom) + 16px)">
-                <span id="finToastMsg" class="flex-1 min-w-0 text-sm font-semibold truncate"></span>
-                <button type="button" id="finToastAction" class="shrink-0 text-sm font-bold text-blue-300 hover:text-blue-200 px-2 py-1"></button>
-                <button type="button" id="finToastClose" class="shrink-0 text-slate-400 hover:text-white w-7 h-7" aria-label="Dismiss"><i class="fas fa-times text-xs"></i></button>
-            </div>`);
-        document.getElementById('finToastClose').addEventListener('click', () => this.hideToast());
+        if (this._historyInit) return;
+        this._historyInit = true;
         document.addEventListener('keydown', (e) => {
             if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
             if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -96,25 +89,11 @@ export const FinanceHistory = {
         this.refreshLedger();
     },
 
+    // Shown through the shared toast stack (js/toast.js); Undo / Redo ride along as the action
     showToast(message, actionLabel, onAction) {
-        const t = document.getElementById('finToast');
-        if (!t) return;
-        document.getElementById('finToastMsg').textContent = message;
-        const a = document.getElementById('finToastAction');
-        a.textContent = actionLabel || '';
-        a.classList.toggle('hidden', !actionLabel);
-        a.onclick = () => { this.hideToast(); onAction?.(); };
-        t.classList.remove('hidden');
-        t.classList.add('flex');
-        clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => this.hideToast(), 7000);
+        window.Toast.show(message, { actions: actionLabel ? [{ label: actionLabel, run: onAction }] : [], kind: /fail|could not|error/i.test(message) ? 'error' : 'info' });
     },
-
-    hideToast() {
-        const t = document.getElementById('finToast');
-        t?.classList.add('hidden');
-        t?.classList.remove('flex');
-    },
+    hideToast() {},
 
     // Keeps the header Undo / Redo icons in step with the stacks (tooltip names the action)
     refreshHistoryMenu() {

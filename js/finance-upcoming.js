@@ -88,7 +88,7 @@ export const FinanceUpcoming = {
             this.showToast('Posted. The rule moves to its next date.', null);
         } catch (err) {
             if (btn) { btn.disabled = false; btn.textContent = 'Post'; }
-            alert(err.message || 'Could not post it.');
+            window.Toast.show(err.message || 'Could not post it.', { kind: 'error' });
         }
     },
 
@@ -101,7 +101,7 @@ export const FinanceUpcoming = {
             this.showToast('Skipped. Nothing was recorded.', null);
         } catch (err) {
             if (btn) { btn.disabled = false; btn.textContent = 'Skip'; }
-            alert(err.message || 'Could not skip it.');
+            window.Toast.show(err.message || 'Could not skip it.', { kind: 'error' });
         }
     },
 

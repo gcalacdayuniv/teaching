@@ -76,7 +76,7 @@ export const FinanceExport = {
     async exportLedger(format) {
         const matrix = this.buildExportMatrix();
         if (!matrix.length) {
-            alert('There are no records in the current date range to export.');
+            window.Toast.show('There are no records in the current date range to export.', { kind: 'info' });
             return;
         }
 
@@ -85,7 +85,7 @@ export const FinanceExport = {
             // BOM so Excel opens UTF-8 (₱, accents) correctly
             this.downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }), this.exportFileName('csv'));
         } catch (err) {
-            alert(err.message || 'Export failed.');
+            window.Toast.show(err.message || 'Export failed.', { kind: 'error' });
         }
     }
 };

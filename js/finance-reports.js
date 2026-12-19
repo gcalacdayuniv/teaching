@@ -294,7 +294,7 @@ export const FinanceReports = {
     // ---- PDF ---------------------------------------------------------------------------
     async downloadReportPdf(btn) {
         const model = this._lastReport;
-        if (!model?.hasData) { alert('There is nothing to export for this period.'); return; }
+        if (!model?.hasData) { window.Toast.show('There is nothing to export for this period.', { kind: 'info' }); return; }
         const orig = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
@@ -303,7 +303,7 @@ export const FinanceReports = {
             const spec = this.reportMode === 'month' ? this.monthPdfSpec(model) : this.yearPdfSpec(model);
             this.drawPdf(new JsPDF({ unit: 'pt', format: 'a4' }), spec).save(spec.file);
         } catch (err) {
-            alert(err.message || 'Could not create the PDF.');
+            window.Toast.show(err.message || 'Could not create the PDF.', { kind: 'error' });
         } finally {
             btn.disabled = false;
             btn.innerHTML = orig;
