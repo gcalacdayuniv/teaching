@@ -237,9 +237,9 @@ export const CircleManager = {
             const sel = picked();
             if (mode === 'equal' && sel.length) {
                 const each = Math.floor(total() / (sel.length + 1) * 100) / 100;
-                rows().forEach((r) => { const on = r.dataset.guest !== undefined || r.querySelector('input[type=checkbox]').checked; const a = r.querySelector('input[type=number]'); a.readOnly = true; a.value = on ? each.toFixed(2) : ''; });
-            } else rows().forEach((r) => { r.querySelector('input[type=number]').readOnly = false; });
-            const friendsSum = r2(sel.reduce((a, r) => a + (Number(r.querySelector('input[type=number]').value) || 0), 0));
+                rows().forEach((r) => { const on = r.dataset.guest !== undefined || r.querySelector('input[type=checkbox]').checked; const a = r.querySelector('input[data-num]'); a.readOnly = true; a.value = on ? each.toFixed(2) : ''; });
+            } else rows().forEach((r) => { r.querySelector('input[data-num]').readOnly = false; });
+            const friendsSum = r2(sel.reduce((a, r) => a + (Number(r.querySelector('input[data-num]').value) || 0), 0));
             const mine = r2(total() - friendsSum);
             sum.textContent = sel.length ? `Others owe you ₱${friendsSum.toFixed(2)} · your share ₱${mine.toFixed(2)}` : 'Pick who shared this expense.';
             sum.className = `mt-1.5 text-[11px] ${mine < 0 ? 'text-red-600 font-bold' : 'text-slate-500'}`;
@@ -247,7 +247,7 @@ export const CircleManager = {
         };
         const build = () => {
             const keep = new Set(picked().map((r) => r.dataset.friend));
-            list.innerHTML = this.friends.map((f) => `<div data-friend="${esc(f.userId)}" class="flex items-center gap-2"><label class="flex-1 min-w-0 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" class="w-4 h-4 accent-violet-600" ${keep.has(f.userId) ? 'checked' : ''}><span class="truncate">${esc(f.name)}</span></label><span class="text-xs text-slate-400">₱</span><input type="number" min="0" step="0.01" inputmode="decimal" class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm text-right" aria-label="Share of ${esc(f.name)}"></div>`).join('');
+            list.innerHTML = this.friends.map((f) => `<div data-friend="${esc(f.userId)}" class="flex items-center gap-2"><label class="flex-1 min-w-0 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" class="w-4 h-4 accent-violet-600" ${keep.has(f.userId) ? 'checked' : ''}><span class="truncate">${esc(f.name)}</span></label><span class="text-xs text-slate-400">₱</span><input type="text" data-num="calc" data-min="0" class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm text-right" aria-label="Share of ${esc(f.name)}"></div>`).join('');
             refresh();
         };
         const sync = () => {
@@ -263,7 +263,7 @@ export const CircleManager = {
             const b = e.target.closest('[data-split-mode]');
             if (b) { mode = b.dataset.splitMode; refresh(); return; }
             if (e.target.closest('[data-split-guest]')) {
-                gbox.insertAdjacentHTML('beforeend', `<div data-guest class="flex items-center gap-2"><input type="text" maxlength="60" placeholder="Guest name" aria-label="Guest name" class="flex-1 min-w-0 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm"><span class="text-xs text-slate-400">₱</span><input type="number" min="0" step="0.01" inputmode="decimal" class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm text-right" aria-label="Guest share"><button type="button" data-guest-del class="text-slate-300 hover:text-red-500 px-1" aria-label="Remove guest"><i class="fas fa-xmark"></i></button></div>`);
+                gbox.insertAdjacentHTML('beforeend', `<div data-guest class="flex items-center gap-2"><input type="text" maxlength="60" placeholder="Guest name" aria-label="Guest name" class="flex-1 min-w-0 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm"><span class="text-xs text-slate-400">₱</span><input type="text" data-num="calc" data-min="0" class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-sm text-right" aria-label="Guest share"><button type="button" data-guest-del class="text-slate-300 hover:text-red-500 px-1" aria-label="Remove guest"><i class="fas fa-xmark"></i></button></div>`);
                 refresh(); gbox.lastElementChild.querySelector('input').focus(); return;
             }
             const d = e.target.closest('[data-guest-del]');
@@ -276,7 +276,7 @@ export const CircleManager = {
     // { shares } when the box is ticked, { error } when it can't be saved, null when no split is wanted
     collectSplit(idx, total) {
         if (!document.getElementById(`finSplit_${idx}`)?.checked) return null;
-        const amt = (r) => Math.round((Number(r.querySelector('input[type=number]').value) || 0) * 100) / 100;
+        const amt = (r) => Math.round((Number(r.querySelector('input[data-num]').value) || 0) * 100) / 100;
         const shares = [...document.querySelectorAll(`#finSplitList_${idx} [data-friend]`)]
             .filter((r) => r.querySelector('input[type=checkbox]').checked)
             .map((r) => ({ userId: r.dataset.friend, amount: amt(r) }));

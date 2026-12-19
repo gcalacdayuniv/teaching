@@ -52,7 +52,7 @@ export const LoggerManager = {
             </div>
             <div>
                 <label class="${label}">Rate per hour</label>
-                <input type="number" name="rate" step="0.01" min="0" required inputmode="decimal" class="${field}" placeholder="e.g. 400">
+                <input type="text" name="rate" data-num="calc" data-min="0" required class="${field}" placeholder="e.g. 400">
                 <p class="text-[10px] text-slate-400 mt-1.5">Remembered for this subject</p>
             </div>
         </div>

@@ -96,7 +96,7 @@ export const FinanceBalance = {
                     </div>
                     <div id="finBalMsg" class="hidden mx-4 mt-3 text-xs font-semibold rounded-xl px-3 py-2 bg-red-50 text-red-700"></div>
                     <div id="finBalList" class="p-3 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50 space-y-3"></div>
-                    <form id="finBalForm" style="display:none" class="flex-col flex-1 overflow-hidden">
+                    <form id="finBalForm" data-fk style="display:none" class="flex-col flex-1 overflow-hidden">
                         <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50"><div class="max-w-xl mx-auto space-y-3">
                             <div class="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg" role="group" aria-label="Kind">
                                 <button type="button" data-kind="Loan" class="finBalKind py-1.5 rounded-md text-[13px] font-bold">Loan I owe</button>
@@ -109,7 +109,7 @@ export const FinanceBalance = {
                                 <input id="finBalParty" list="finBalParties" required autocomplete="off" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="Name"><datalist id="finBalParties"></datalist>
                                 <p id="finBalPartyHint" class="hidden mt-1 text-[11px] font-semibold text-blue-700 bg-blue-50 rounded-lg px-2 py-1"></p></div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Amount</label>
-                                <input id="finBalAmount" type="number" step="0.01" min="0.01" required class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00"></div>
+                                <input id="finBalAmount" type="text" data-num="calc" data-min="0.01" required class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00"></div>
                             <div class="grid grid-cols-2 gap-3">
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Date</label><input id="finBalStart" type="date" required class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"></div>
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Due <span class="text-slate-400 font-normal">(optional)</span></label><input id="finBalDue" type="date" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"></div>
@@ -379,8 +379,8 @@ export const FinanceBalance = {
         const id = esc(i.Item_ID);
         const adding = this._balMode === 'Add';
         const payForm = this._balOpenPay === i.Item_ID ? `
-            <form data-pay="${id}" data-mode="${adding ? 'Add' : 'Pay'}" class="mt-2 flex items-center gap-1.5">
-                <input name="amount" type="number" step="0.01" min="0.01" ${adding ? 'placeholder="Amount"' : `max="${left}" value="${left}"`} required aria-label="Amount" class="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+            <form data-pay="${id}" data-fk data-fk-field data-mode="${adding ? 'Add' : 'Pay'}" class="mt-2 flex items-center gap-1.5">
+                <input name="amount" type="text" data-num="calc" data-min="0.01" ${adding ? 'placeholder="Amount"' : `data-max="${left}" value="${left}"`} required aria-label="Amount" class="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500">
                 <input name="date" type="date" value="${today}" required aria-label="Date" class="w-[8.5rem] border border-slate-200 rounded-lg px-1.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-blue-500">
                 <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Save</button>
                 <button type="button" data-act="cancelpay" data-id="${id}" class="px-2 py-1.5 text-slate-400" aria-label="Cancel"><i class="fas fa-times"></i></button>

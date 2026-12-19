@@ -94,7 +94,7 @@ export const FinanceBudgets = {
             <div>${rows.length ? rows.map(r => r.html).join('') : '<p class="text-center text-slate-400 text-sm italic py-4">No budgets yet. Add one below.</p>'}</div>
             <form id="finBudgetForm" class="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
                 <input type="text" id="finBudgetGroup" list="dl_MainGroup" required placeholder="Main group (e.g. Food)" class="flex-1 min-w-0 border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
-                <input type="number" id="finBudgetLimit" min="0.01" step="0.01" required placeholder="Monthly limit" class="sm:w-36 border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="text" data-num="calc" id="finBudgetLimit" data-min="0.01" required placeholder="Monthly limit" class="sm:w-36 border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
                 <button type="submit" id="finBudgetSaveBtn" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition">Set Budget</button>
             </form>
             ${formError}`;

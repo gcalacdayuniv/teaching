@@ -20,6 +20,23 @@ const visible = (el) => !el.disabled && !el.closest('.hidden, [hidden]') && el.g
 const scopeOf = (el) => el.closest('[data-fk]');
 const hostOf = (el) => el.closest('[data-fk-field]') || el.closest('.fl') || el;
 
+// ---- calculator: amount boxes take sums like 120+35.50, 1,200-300, 450/3, (20+5)*4, 12×3 ----
+export function evalCalc(v) {
+    const t = String(v ?? '').replace(/,/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').trim();
+    if (!t || !/^[0-9.+\-*/() ]+$/.test(t)) return NaN;
+    try { const n = Function('"use strict"; return (' + t + ')')(); return typeof n === 'number' && isFinite(n) ? n : NaN; } catch (e) { return NaN; }
+}
+const hasOp = (v) => /[+*/×÷()]|.-|−/.test(String(v).trim().replace(/^-/, ''));
+// Turn an expression into its result (2 decimals); plain numbers are left exactly as typed
+export function calc(el) {
+    if (!el || el.dataset?.num !== 'calc' || !hasOp(el.value)) return false;
+    const n = evalCalc(el.value);
+    if (isNaN(n)) return false;
+    el.value = (Math.round(n * 100) / 100).toFixed(2);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+}
+
 // ---- the rules ----
 export function check(el) {
     const v = String(el.value ?? '').trim();
@@ -35,8 +52,7 @@ export function check(el) {
         const t = v.replace(/,/g, '');
         let n = NaN;
         if (num === 'calc') { // the amount box also takes sums like 120+35.50
-            if (!/^[0-9.+\-*/() ]+$/.test(t)) return bad;
-            try { n = Function('return (' + t + ')')(); } catch (e) { return bad; }
+            n = evalCalc(t);
         } else if (/^-?\d*\.?\d+$/.test(t)) n = Number(t);
         if (!isFinite(n)) return bad;
         if (num === 'int' && !Number.isInteger(n)) return bad;
@@ -94,6 +110,7 @@ export function validateField(el) {
 // Check every field inside a container (a form or any [data-fk] block)
 export function validate(root, { focus = true } = {}) {
     let first = null;
+    root.querySelectorAll('[data-num="calc"]').forEach(calc);
     root.querySelectorAll(FIELD).forEach((el) => {
         if (!visible(el)) return;
         if (!validateField(el) && !first) first = el;
@@ -134,11 +151,41 @@ export function enhance(root = document) {
     root.querySelectorAll('form[data-fk]').forEach((f) => { f.noValidate = true; });
 }
 
+// Phones' number pads have no + - × ÷, so a slim bar of them rides above the keyboard while a calc box is focused
+function calcBar() {
+    if (!window.matchMedia?.('(pointer: coarse)').matches) return;
+    let bar = null, cur = null;
+    const place = () => { if (!bar) return; const v = window.visualViewport; bar.style.bottom = v ? Math.max(0, innerHeight - v.height - v.offsetTop) + 'px' : '0'; };
+    const hide = () => { bar?.remove(); bar = null; cur = null; };
+    document.addEventListener('focusin', (e) => {
+        const el = e.target;
+        if (!el.matches?.('[data-num="calc"]')) { if (!e.target.closest?.('#fkCalcBar')) hide(); return; }
+        cur = el;
+        if (bar) return place();
+        bar = document.createElement('div'); bar.id = 'fkCalcBar';
+        bar.innerHTML = ['+', '−', '×', '÷', '(', ')', '.', '='].map((k) => `<button type="button" data-k="${k}" aria-label="${k === '=' ? 'Calculate' : k}">${k}</button>`).join('');
+        bar.addEventListener('pointerdown', (ev) => ev.preventDefault()); // keep the keyboard and the caret where they are
+        bar.addEventListener('click', (ev) => {
+            const k = ev.target.closest('button')?.dataset.k; if (!k || !cur) return;
+            if (k === '=') return void calc(cur);
+            const a = cur.selectionStart ?? cur.value.length, b = cur.selectionEnd ?? a;
+            cur.value = cur.value.slice(0, a) + k + cur.value.slice(b);
+            cur.setSelectionRange?.(a + 1, a + 1);
+            cur.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        document.body.appendChild(bar); place();
+    });
+    document.addEventListener('focusout', (e) => { if (e.target.matches?.('[data-num="calc"]')) setTimeout(() => { if (!document.activeElement?.matches?.('[data-num="calc"]')) hide(); }, 120); });
+    window.visualViewport?.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('scroll', place);
+}
+
 // ---- wiring (once) ----
 function init() {
     if (window.__fkInit) return; window.__fkInit = true;
     document.addEventListener('focusout', (e) => {
         const el = e.target;
+        if (el.matches?.('[data-num="calc"]')) calc(el);
         if (!el.matches?.(FIELD) || !scopeOf(el) || !visible(el)) return;
         // leaving through a Cancel / close control should not nag
         if (e.relatedTarget?.closest?.('[data-fk-skip]')) return;
@@ -151,16 +198,19 @@ function init() {
         if (kind === 'decimal') { const c = el.value.replace(/[^0-9.,]/g, '').replace(/(\..*)\./g, '$1'); if (c !== el.value) el.value = c; }
         else if (kind === 'int') { const c = el.value.replace(/[^0-9]/g, ''); if (c !== el.value) el.value = c; }
         // calc fields (amount) keep + - * / ( ) for the quick calculator
-        else if (kind === 'calc') { const c = el.value.replace(/[^0-9.+\-*/() ,]/g, ''); if (c !== el.value) el.value = c; }
+        else if (kind === 'calc') { const c = el.value.replace(/[^0-9.+\-*/×÷−() ,]/g, ''); if (c !== el.value) el.value = c; }
         if (el.getAttribute('aria-invalid') === 'true') clear(el);
         // a match field (confirm password) is re-judged when the first one changes
         document.querySelectorAll(`[data-match="#${el.id}"][aria-invalid="true"]`).forEach(clear);
     }, true);
     document.addEventListener('submit', (e) => {
         const f = e.target;
+        f.querySelectorAll?.('[data-num="calc"]').forEach(calc); // any form: sums are resolved before it is read
         if (!f.matches?.('form[data-fk]')) return;
         if (!validate(f)) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('[data-num="calc"]')) calc(e.target); }, true);
+    calcBar();
     document.addEventListener('click', (e) => {
         const go = e.target.closest?.('[data-fk-go]');
         if (go) { const t = document.getElementById(go.dataset.fkGo); t?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); t?.focus({ preventScroll: true }); }
@@ -172,5 +222,5 @@ function init() {
 }
 init();
 
-export const FormKit = { check, validate, validateField, setError, clear, enhance };
+export const FormKit = { calc, evalCalc, check, validate, validateField, setError, clear, enhance };
 window.FormKit = FormKit;

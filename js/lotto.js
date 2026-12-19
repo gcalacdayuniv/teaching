@@ -61,7 +61,7 @@ export const LottoManager = {
                 <p class="text-xs text-slate-500">Use this only if fetching fails. An official result replaces it later.</p>
                 <p id="lottoResultWho" class="text-sm font-semibold text-slate-800"></p>
                 <div id="lottoResultInputs" class="grid grid-cols-6 gap-1.5"></div>
-                <label class="block text-xs font-semibold text-slate-500">Jackpot (₱, optional)<input name="jackpot" type="number" inputmode="decimal" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800"></label>
+                <label class="block text-xs font-semibold text-slate-500">Jackpot (₱, optional)<input name="jackpot" type="text" data-num="calc" data-min="0" class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-800"></label>
                 <p id="lottoResultErr" class="hidden text-xs text-red-600"></p>
                 <button type="submit" class="w-full bg-red-700 text-white font-bold rounded-xl py-3 text-sm">Save result</button>
             </form>

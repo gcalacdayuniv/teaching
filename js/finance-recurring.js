@@ -76,7 +76,7 @@ export const FinanceRecurring = {
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">Amount</label>
-                                    <input type="number" id="finRecAmount" step="0.01" min="0.01" required class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00">
+                                    <input type="text" data-num="calc" id="finRecAmount" data-min="0.01" required class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00">
                                 </div>
                             </div>
                             <div>

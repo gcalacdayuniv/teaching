@@ -528,3 +528,6 @@ body.kb-open #bottomNavContainer { display: none; }
 p.fk-bad[data-sum], p.fk-bad[data-paysum] { box-shadow: none; border: 0; }
 #toastRoot.toast-over-modal { bottom: calc(env(safe-area-inset-bottom) + 84px); }
 .fin-cur, [id^="finAmtHint_"] { z-index: 2; }
+#fkCalcBar { position: fixed; left: 0; right: 0; z-index: 330; display: flex; gap: 6px; padding: 6px 8px; background: #e2e8f0; border-top: 1px solid #cbd5e1; }
+#fkCalcBar button { flex: 1; height: 38px; border-radius: 8px; background: #fff; font-size: 18px; font-weight: 700; color: #0f172a; min-height: 0 !important; box-shadow: 0 1px 0 #94a3b8; }
+#fkCalcBar button[data-k="="] { background: #2563eb; color: #fff; }
