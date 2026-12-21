@@ -344,6 +344,8 @@ export const FinanceUI = {
         if (record.projectId) {
             const p = projects.find(x => x.Project_ID === record.projectId);
             path.push({ key: `proj_${record.projectId}`, title: p ? p.Name : 'Unknown Project', type: 'project', id: record.projectId });
+            // Projects can keep income and expense in separate branches (their own switch on the card)
+            if (this.isProjectSplit(record.projectId)) path.push({ key: `ie_${record.type}`, title: record.type, type: 'type', id: record.type });
         } else {
             path.push({ key: `type_${record.type}`, title: record.type, type: 'type', id: record.type });
         }
@@ -455,7 +457,7 @@ export const FinanceUI = {
                 </div>
 
                 <div class="hidden flex-col bg-white" id="body-${node.fullId}">
-                    <div class="p-3 bg-gray-50 flex justify-between items-center border-t border-b border-gray-200 shadow-inner">
+                    <div class="p-3 bg-gray-50 flex flex-wrap justify-between items-center gap-2 border-t border-b border-gray-200 shadow-inner">
                         <div class="flex gap-4">
                             <div><span class="text-[9px] text-gray-500 uppercase font-bold block">Income</span><span class="text-sm font-bold text-green-600">₱${this.formatMoney(node.income)}</span></div>
                             <div><span class="text-[9px] text-gray-500 uppercase font-bold block">Expense</span><span class="text-sm font-bold text-red-600">₱${this.formatMoney(node.expense)}</span></div>
@@ -542,10 +544,25 @@ export const FinanceUI = {
                 </tr>`;
     },
 
+    // Which projects show Income and Expense as separate branches: { projectId: true }, synced with the other Finance settings
+    projectSplitMap() {
+        try { return JSON.parse(localStorage.getItem('finProjSplit') || '{}') || {}; } catch (e) { return {}; }
+    },
+    isProjectSplit(id) { return !!this.projectSplitMap()[id]; },
+    toggleProjectSplit(id) {
+        const m = this.projectSplitMap();
+        if (m[id]) delete m[id]; else m[id] = true;
+        try { localStorage.setItem('finProjSplit', JSON.stringify(m)); } catch (e) { /* private mode */ }
+        this.applyFilter();
+        this.showToast?.(m[id] ? 'Income and expense are now separate in this project' : 'Income and expense are grouped together again');
+    },
+
     buildProjectToggle(node) {
         const p = (this.rawData.projects || []).find(x => x.Project_ID === node.id);
         const off = p && Number(p.Exclude_From_Total) === 1;
-        return `<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectExcluded('${node.id}')" aria-pressed="${off ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${off ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Leave this whole project out of the net balance"><i class="fas fa-ban"></i><span>${off ? 'Not counted' : 'Counted'}</span></button>`;
+        const sp = this.isProjectSplit(node.id);
+        const splitBtn = `<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectSplit('${node.id}')" aria-pressed="${sp ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${sp ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Show income and expense as separate groupings in this project"><i class="fas fa-code-branch"></i><span>${sp ? 'Separated' : 'Together'}</span></button>`;
+        return `<div class="flex gap-1.5">${splitBtn}<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectExcluded('${node.id}')" aria-pressed="${off ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${off ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Leave this whole project out of the net balance"><i class="fas fa-ban"></i><span>${off ? 'Not counted' : 'Counted'}</span></button></div>`;
     },
 
     async toggleProjectExcluded(id) {
