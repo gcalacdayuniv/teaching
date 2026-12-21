@@ -138,6 +138,7 @@ export const FinanceImport = {
                         <button type="button" id="finImportCloseBtn" class="text-slate-400 hover:text-slate-700"><i class="fas fa-times text-lg"></i></button>
                     </div>
                     <div class="p-4 overflow-y-auto flex-1 custom-scrollbar bg-gray-50/50 space-y-3">
+                        <p id="finImportProjNote" class="hidden text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2"></p>
                         <label for="finImportFile" class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/40 rounded-2xl py-6 px-3 cursor-pointer transition text-center bg-white">
                             <i class="fas fa-cloud-arrow-up text-2xl text-slate-400"></i>
                             <span id="finImportFileName" class="text-sm font-semibold text-slate-700 break-all">Choose a CSV or Excel file</span>
@@ -175,7 +176,11 @@ export const FinanceImport = {
         `);
     },
 
-    openImportModal() {
+    // projectId: import straight into that project (the file's Project column is ignored)
+    openImportModal(projectId) {
+        this.importProject = (typeof projectId === 'string' && (this.rawData.projects || []).find(x => x.Project_ID === projectId)) || null;
+        const note = document.getElementById('finImportProjNote');
+        if (note) { note.classList.toggle('hidden', !this.importProject); note.textContent = this.importProject ? `Every row goes into the project "${this.importProject.Name}".` : ''; }
         this.importRows = [];
         this.importMatrix = null;
         document.getElementById('finImportFile').value = '';
@@ -308,7 +313,7 @@ export const FinanceImport = {
                     subGroup4: text(get(row, 'sub4')),
                     subGroup5: text(get(row, 'sub5')),
                     description: text(get(row, 'desc')) || group,
-                    project: text(get(row, 'project')),
+                    project: this.importProject ? this.importProject.Name : text(get(row, 'project')),
                     ...this.resolveImportTags(type, get(row, 'regularity'), get(row, 'necessity'), get(row, 'excluded'))
                 }
             };

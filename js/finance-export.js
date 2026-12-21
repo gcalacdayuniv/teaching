@@ -46,8 +46,8 @@ export const FinanceExport = {
     },
 
     // Rows in the same column layout the Import feature reads, so an export can be re-imported.
-    buildExportMatrix() {
-        const f = this.filtered || { transactions: [], teachingHours: [] };
+    buildExportMatrix(src) {
+        const f = src || this.filtered || { transactions: [], teachingHours: [] };
         const rows = this.normalizeLedger(f.transactions, f.teachingHours, this.rawData.projects, true);
         return rows.map(r => [
             r.date, r.type, Number(r.amount.toFixed(2)), safeText(r.group),
@@ -71,6 +71,17 @@ export const FinanceExport = {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    },
+
+    // Every record of one project (whole history, not just the date range), in the same layout Import reads
+    exportProject(id) {
+        const p = (this.rawData.projects || []).find(x => x.Project_ID === id);
+        const tx = (this.rawData.transactions || []).filter(t => t.Project_ID === id);
+        const matrix = this.buildExportMatrix({ transactions: tx, teachingHours: [] });
+        if (!matrix.length) { window.Toast.show('This project has no records to export yet.'); return; }
+        const csv = [HEADERS, ...matrix].map(row => row.map(csvCell).join(',')).join('\r\n');
+        const name = String(p?.Name || 'project').replace(/[^\w-]+/g, '_').slice(0, 40) || 'project';
+        this.downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }), `project_${name}.csv`);
     },
 
     async exportLedger(format) {

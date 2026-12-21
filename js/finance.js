@@ -10,6 +10,7 @@ import { FinanceTagUp } from './finance-tagup.js';
 import { FinanceDrill } from './finance-drill.js';
 import { FinanceNotCounted } from './finance-notcounted.js';
 import { FinanceExport } from './finance-export.js';
+import { FinanceProject } from './finance-project.js';
 import { FinanceCharts } from './finance-charts.js';
 import { FinanceInsightFilters } from './finance-insight-filters.js';
 import { FinanceBudgets } from './finance-budgets.js';
@@ -45,6 +46,7 @@ export const FinanceManager = {
     ...FinanceDrill,
     ...FinanceNotCounted,
     ...FinanceExport,
+    ...FinanceProject,
     ...FinanceCharts,
     ...FinanceInsightFilters,
     ...FinanceBudgets,

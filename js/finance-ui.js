@@ -471,10 +471,12 @@ export const FinanceUI = {
                             <div><span class="text-[9px] text-gray-500 uppercase font-bold block">Expense</span><span class="text-sm font-bold text-red-600">₱${this.formatMoney(node.expense)}</span></div>
                             ${(node.exIncome || node.exExpense) ? `<div><span class="text-[9px] text-gray-400 uppercase font-bold block">Not counted</span><span class="text-sm font-bold text-slate-400">₱${this.formatMoney(node.exIncome + node.exExpense)}</span></div>` : ''}
                         </div>
+                        <div class="flex items-center gap-1.5 ml-auto">
                         ${node.type === 'project' ? this.buildProjectToggle(node) : ''}
                         <button type="button" onclick="FinanceManager.openRecordForm('${node.type === 'project' ? node.id : ''}', '${node.type === 'project' ? node.title.replace(/'/g, "\\'") : ''}', '${node.type === 'group' ? node.id.replace(/'/g, "\\'") : ''}')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1.5 rounded text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
                             <i class="fas fa-plus"></i> <span class="hidden sm:inline">Add</span>
                         </button>
+                        </div>
                     </div>
                     ${recordsHtml}
                     ${childrenHtml}
@@ -557,34 +559,32 @@ export const FinanceUI = {
         try { return JSON.parse(localStorage.getItem('finProjSplit') || '{}') || {}; } catch (e) { return {}; }
     },
     isProjectSplit(id) { return !!this.projectSplitMap()[id]; },
-    toggleProjectSplit(id) {
+    toggleProjectSplit(id, quiet = false) {
         const m = this.projectSplitMap();
         if (m[id]) delete m[id]; else m[id] = true;
         try { localStorage.setItem('finProjSplit', JSON.stringify(m)); } catch (e) { /* private mode */ }
         this.applyFilter();
-        this.showToast?.(m[id] ? 'Income and expense are now separate in this project' : 'Income and expense are grouped together again');
+        if (!quiet) this.showToast?.(m[id] ? 'Income and expense are now separate in this project' : 'Income and expense are grouped together again');
     },
 
     isProjectByDate(id) { try { return !!(JSON.parse(localStorage.getItem('finProjDate') || '{}') || {})[id]; } catch (e) { return false; } },
-    toggleProjectByDate(id) {
+    toggleProjectByDate(id, quiet = false) {
         let m = {}; try { m = JSON.parse(localStorage.getItem('finProjDate') || '{}') || {}; } catch (e) { m = {}; }
         if (m[id]) delete m[id]; else m[id] = true;
         try { localStorage.setItem('finProjDate', JSON.stringify(m)); } catch (e) { /* private mode */ }
         this.applyFilter();
-        this.showToast?.(m[id] ? 'This project is now grouped per date' : 'This project is grouped by group again');
+        if (!quiet) this.showToast?.(m[id] ? 'This project is now grouped per date' : 'This project is grouped by group again');
     },
 
+    // One compact button: the project's options (separate income/expense, by date, counted, export, import) live in a dialog
     buildProjectToggle(node) {
         const p = (this.rawData.projects || []).find(x => x.Project_ID === node.id);
         const off = p && Number(p.Exclude_From_Total) === 1;
-        const sp = this.isProjectSplit(node.id);
-        const splitBtn = `<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectSplit('${node.id}')" aria-pressed="${sp ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${sp ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Show income and expense as separate groupings in this project"><i class="fas fa-code-branch"></i><span>${sp ? 'Separated' : 'Together'}</span></button>`;
-        const bd = this.isProjectByDate(node.id);
-        const dateBtn = `<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectByDate('${node.id}')" aria-pressed="${bd ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${bd ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Group this project's records per day instead of per group"><i class="fas fa-calendar-day"></i><span>${bd ? 'By date' : 'By group'}</span></button>`;
-        return `<div class="flex flex-wrap gap-1.5">${splitBtn}${dateBtn}<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectExcluded('${node.id}')" aria-pressed="${off ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${off ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Leave this whole project out of the net balance"><i class="fas fa-ban"></i><span>${off ? 'Not counted' : 'Counted'}</span></button></div>`;
+        const set = off || this.isProjectSplit(node.id) || this.isProjectByDate(node.id);
+        return `<div class="flex items-center gap-1.5">${off ? '<span class="text-[10px] font-bold text-slate-500 bg-slate-200 rounded px-1.5 py-0.5 whitespace-nowrap">Not counted</span>' : ''}<button type="button" onclick="event.stopPropagation(); FinanceManager.openProjectOptions('${node.id}')" aria-label="Project options" title="Project options" class="relative w-8 h-8 rounded border border-slate-200 bg-white text-slate-600 flex items-center justify-center"><i class="fas fa-sliders"></i>${set ? '<span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-600 border-2 border-white"></span>' : ''}</button></div>`;
     },
 
-    async toggleProjectExcluded(id) {
+    async toggleProjectExcluded(id, quiet = false) {
         const p = (this.rawData.projects || []).find(x => x.Project_ID === id);
         if (!p) return;
         const next = Number(p.Exclude_From_Total) === 1 ? 0 : 1;
@@ -593,7 +593,7 @@ export const FinanceUI = {
         try {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'set_project_excluded', projectId: id, excluded: !!next });
             if (res.status !== 'success') throw new Error(res.message || 'failed');
-            this.showToast?.(next ? 'Project left out of the net balance' : 'Project counted again');
+            if (!quiet) this.showToast?.(next ? 'Project left out of the net balance' : 'Project counted again');
         } catch (e) {
             p.Exclude_From_Total = next ? 0 : 1;
             this.applyFilter();
