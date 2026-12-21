@@ -3,7 +3,7 @@ import { State, CONFIG, API } from './globals.js';
 // Remembers Finance screen preferences per account, so they follow the person to any device.
 // The screens keep reading and writing localStorage as before; this module mirrors the keys below
 // to the account (Worker actions get_settings / save_settings) and applies them on a new device.
-const SYNCED = ['finLedgerView', 'finLevelOrder2', 'finPinnedTemplates', 'finCollapse', 'finDateRange', 'finRecRange', 'finProjSplit'];
+const SYNCED = ['finLedgerView', 'finLevelOrder2', 'finPinnedTemplates', 'finCollapse', 'finDateRange', 'finRecRange', 'finProjSplit', 'finProjDate'];
 const PUSH_DELAY_MS = 1200;
 
 export const FinanceSettings = {

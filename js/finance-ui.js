@@ -353,12 +353,17 @@ export const FinanceUI = {
         // The levels (main group, sub groups 1-5) are ordered by the user's group-order setting;
         // the Income / Expense / Project root always stays on top.
         const groupItems = [];
-        if (record.group) {
+        const byDate = record.projectId && this.isProjectByDate(record.projectId);
+        if (byDate) {
+            // This project is grouped per day instead of per group (the group names show on each row)
+            const day = /^\d{4}-\d{2}-\d{2}$/.test(String(record.date || '')) ? record.date : this.getGMT8Date(record.date);
+            path.push({ key: `day_${day}`, title: new Date(day + 'T00:00:00Z').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }), type: 'day', id: day });
+        } else if (record.group) {
             groupItems.push({ level: 'main', key: `group_${record.group.replace(/\s+/g, '_')}`, title: record.group, type: 'group', id: record.group });
         }
         const subs = [record.subGroup1, record.subGroup2, record.subGroup3, record.subGroup4, record.subGroup5];
         for (let [i, sub] of subs.entries()) {
-            if (sub && sub.trim() !== '' && sub !== 'Unknown') {
+            if (!byDate && sub && sub.trim() !== '' && sub !== 'Unknown') {
                 groupItems.push({ level: `s${i + 1}`, key: `sub_${sub.replace(/\s+/g, '_')}`, title: sub, type: 'sub' });
             }
         }
@@ -417,7 +422,8 @@ export const FinanceUI = {
         if (node.records.length > 0) {
             node.records.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-            let rowsHtml = node.records.map(r => this.buildRecordRow(r)).join('');
+            const dayNode = node.type === 'day';
+            let rowsHtml = node.records.map(r => this.buildRecordRow(r, dayNode ? { showDate: false, pathText: [r.group, r.subGroup1, r.subGroup2, r.subGroup3, r.subGroup4, r.subGroup5].filter(x => x && x !== 'Unknown').join(' › ').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) } : {})).join('');
 
             recordsHtml = `
             <div class="overflow-x-auto ${level > 0 ? '' : 'px-1'}">
@@ -428,7 +434,9 @@ export const FinanceUI = {
         }
 
         let childrenHtml = '';
-        Object.keys(node.children).sort().forEach(childKey => {
+        const kids = Object.keys(node.children).sort();
+        if (kids.length && kids.every(k => k.startsWith('day_'))) kids.reverse(); // newest day first
+        kids.forEach(childKey => {
             childrenHtml += this.buildNodeHtml(node.children[childKey], level + 1);
         });
 
@@ -557,12 +565,23 @@ export const FinanceUI = {
         this.showToast?.(m[id] ? 'Income and expense are now separate in this project' : 'Income and expense are grouped together again');
     },
 
+    isProjectByDate(id) { try { return !!(JSON.parse(localStorage.getItem('finProjDate') || '{}') || {})[id]; } catch (e) { return false; } },
+    toggleProjectByDate(id) {
+        let m = {}; try { m = JSON.parse(localStorage.getItem('finProjDate') || '{}') || {}; } catch (e) { m = {}; }
+        if (m[id]) delete m[id]; else m[id] = true;
+        try { localStorage.setItem('finProjDate', JSON.stringify(m)); } catch (e) { /* private mode */ }
+        this.applyFilter();
+        this.showToast?.(m[id] ? 'This project is now grouped per date' : 'This project is grouped by group again');
+    },
+
     buildProjectToggle(node) {
         const p = (this.rawData.projects || []).find(x => x.Project_ID === node.id);
         const off = p && Number(p.Exclude_From_Total) === 1;
         const sp = this.isProjectSplit(node.id);
         const splitBtn = `<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectSplit('${node.id}')" aria-pressed="${sp ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${sp ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Show income and expense as separate groupings in this project"><i class="fas fa-code-branch"></i><span>${sp ? 'Separated' : 'Together'}</span></button>`;
-        return `<div class="flex gap-1.5">${splitBtn}<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectExcluded('${node.id}')" aria-pressed="${off ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${off ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Leave this whole project out of the net balance"><i class="fas fa-ban"></i><span>${off ? 'Not counted' : 'Counted'}</span></button></div>`;
+        const bd = this.isProjectByDate(node.id);
+        const dateBtn = `<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectByDate('${node.id}')" aria-pressed="${bd ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${bd ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Group this project's records per day instead of per group"><i class="fas fa-calendar-day"></i><span>${bd ? 'By date' : 'By group'}</span></button>`;
+        return `<div class="flex flex-wrap gap-1.5">${splitBtn}${dateBtn}<button type="button" onclick="event.stopPropagation(); FinanceManager.toggleProjectExcluded('${node.id}')" aria-pressed="${off ? 'true' : 'false'}" class="px-2.5 py-1.5 rounded text-xs font-bold border transition flex items-center gap-1.5 ${off ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-600'}" title="Leave this whole project out of the net balance"><i class="fas fa-ban"></i><span>${off ? 'Not counted' : 'Counted'}</span></button></div>`;
     },
 
     async toggleProjectExcluded(id) {
