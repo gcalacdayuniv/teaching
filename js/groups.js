@@ -1,6 +1,7 @@
 // js/groups.js - Groups: one shared ledger per occasion. Every expense has a payer and the people who share it
 // (not everyone is in every item). The Balances tab nets everyone out and Settle files the Loan / Receivable entries.
 import { CONFIG, API } from './globals.js';
+import * as IO from './groups-io.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const post = (data) => API.post(CONFIG.ENDPOINTS.POST_ACTION, data);
@@ -11,7 +12,7 @@ const BTN = 'h-10 px-4 rounded-xl bg-violet-600 text-white text-sm font-bold';
 const INP = 'w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-violet-400';
 
 export const GroupManager = {
-    groups: [], guestList: [], g: null, openItem: null, view: 'list', tab: 'items', draft: null, msg: '', busy: false,
+    groups: [], guestList: [], io: null, g: null, openItem: null, view: 'list', tab: 'items', draft: null, msg: '', busy: false,
 
     inject() {
         const host = document.getElementById('splitGroupsHost');
@@ -51,7 +52,7 @@ export const GroupManager = {
         await this.loadList();
     },
     back() {
-        if (this.view === 'item' || this.view === 'members') { this.view = 'detail'; this.msg = ''; this.render(); }
+        if (this.view === 'item' || this.view === 'members' || this.view === 'import') { this.view = 'detail'; this.msg = ''; this.render(); }
         else if (this.view === 'form' && this.g && this.draft?.id) { this.view = 'detail'; this.render(); }
         else { this.g = null; this.loadList(); }
     },
@@ -83,6 +84,7 @@ export const GroupManager = {
         if (this.view === 'list') { title.textContent = ''; body.innerHTML = this.listHtml(); }
         else if (this.view === 'form') { title.textContent = this.draft.id ? 'Group settings' : 'Start a new group'; body.innerHTML = this.formHtml(); }
         else if (this.view === 'item') { title.textContent = this.draft.id ? 'Edit expense' : 'Add an expense'; body.innerHTML = this.itemHtml(); this.sumCheck(); }
+        else if (this.view === 'import') { title.textContent = 'Import expenses'; body.innerHTML = this.importHtml(); }
         else { title.textContent = this.g.name; body.innerHTML = this.detailHtml(); }
     },
 
@@ -164,8 +166,23 @@ export const GroupManager = {
     },
     footerHtml() {
         const g = this.g, canAct = !!g.meId && !g.pending;
-        if (!canAct) return '';
-        return `<div class="pt-1 flex flex-col gap-1">${g.status === 'settled' ? '<button type="button" data-propose="reopen" class="w-full text-xs font-bold text-violet-700 py-2">Reopen group</button>' : ''}<button type="button" data-propose="delete" class="w-full text-xs font-bold text-red-500 py-2">Delete group</button></div>`;
+        const io = `<div class="flex gap-2"><button type="button" data-export class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"><i class="fas fa-file-export mr-1.5 text-sky-600"></i>Export CSV</button>${g.status === 'open' && g.meId ? '<button type="button" data-import class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"><i class="fas fa-file-import mr-1.5 text-emerald-600"></i>Import</button>' : ''}</div>`;
+        if (!canAct) return `<div class="pt-1">${io}</div>`;
+        return `<div class="pt-1 flex flex-col gap-1">${io}${g.status === 'settled' ? '<button type="button" data-propose="reopen" class="w-full text-xs font-bold text-violet-700 py-2">Reopen group</button>' : ''}<button type="button" data-propose="delete" class="w-full text-xs font-bold text-red-500 py-2">Delete group</button></div>`;
+    },
+    // Same file layout as the Finances export / import; see js/groups-io.js
+    importHtml() {
+        const io = this.io || (this.io = { rows: null, fmt: 'mdy', name: '' });
+        const ok = (io.rows || []).filter((r) => !r.errors.length), bad = (io.rows || []).filter((r) => r.errors.length);
+        const list = io.rows ? `<div class="${CARD}"><p class="text-sm font-bold text-slate-800">${ok.length} ready${bad.length ? `, <span class="text-red-600">${bad.length} with problems</span>` : ''}</p>
+            <ul class="mt-2 divide-y divide-slate-100 max-h-72 overflow-y-auto">${io.rows.slice(0, 60).map((r) => `<li class="py-1.5 text-xs ${r.errors.length ? 'text-red-600' : 'text-slate-700'}"><span class="font-semibold">${esc(r.item.title || 'Row ' + r.line)}</span> · ${esc(r.item.date || '?')} · ${r.item.amount ? money(r.item.amount) : '?'}${r.errors.length ? `<br>Row ${r.line}: ${esc(r.errors.join(', '))}` : ''}</li>`).join('')}</ul>
+            ${io.rows.length > 60 ? `<p class="text-[11px] text-slate-400 mt-1">Showing the first 60 of ${io.rows.length} rows.</p>` : ''}
+            ${io.failed?.length ? `<p class="mt-2 text-xs text-red-600">Not saved: ${io.failed.map((f) => `row ${f.line} (${esc(f.message)})`).join('; ')}</p>` : ''}
+            <button type="button" data-doimport ${ok.length ? '' : 'disabled'} class="${BTN} w-full mt-3 disabled:opacity-40">Import ${ok.length} expense${ok.length === 1 ? '' : 's'}</button></div>` : '';
+        return `<div class="max-w-xl mx-auto space-y-3"><div class="${CARD}">
+            <p class="text-sm text-slate-600">Use the same file as Finances: Date, Type, Amount, Main Group, Sub Group 1 to 5, Description. Add <b>Paid By</b> and <b>Split Between</b> columns to set who paid and who shares (for example <i>Ana:600; Ben:400</i>). Left blank, you paid and everyone shares equally.</p>
+            <label class="mt-3 flex items-center gap-2 h-10 px-3 rounded-xl border border-dashed border-slate-300 text-sm font-semibold text-slate-600 cursor-pointer"><i class="fas fa-file-arrow-up"></i><span class="truncate">${esc(io.name || 'Choose a CSV or Excel file')}</span><input type="file" id="groupsImportFile" accept=".csv,.xlsx,.xls" class="hidden"></label>
+            <div class="flex items-center justify-between mt-3 text-xs text-slate-500"><label class="flex items-center gap-2">Date format <select data-iofmt class="h-8 rounded-lg border border-slate-200 bg-white px-2"><option value="mdy" ${io.fmt === 'mdy' ? 'selected' : ''}>MM/DD/YYYY</option><option value="dmy" ${io.fmt === 'dmy' ? 'selected' : ''}>DD/MM/YYYY</option></select></label><button type="button" data-iotemplate class="font-bold text-violet-700">Download template</button></div></div>${list}</div>`;
     },
     // Expenses as a list, newest date first, grouped by day; tap a row for its details
     itemsHtml() {
@@ -275,7 +292,34 @@ export const GroupManager = {
     },
 
     // ---- events ----
+    // File chosen / date format changed on the import screen
+    async onIoChange(t) {
+        const io = this.io; if (!io) return;
+        try {
+            if (t.id === 'groupsImportFile' && t.files[0]) { io.name = t.files[0].name; io.matrix = await IO.readFile(t.files[0]); }
+            if (t.dataset.iofmt !== undefined) io.fmt = t.value;
+            io.failed = null;
+            io.rows = io.matrix ? IO.parseRows(io.matrix, this.g, io.fmt) : null;
+        } catch (err) { io.rows = null; this.render(); window.Toast.show(err.message || 'Could not read that file.', { kind: 'error' }); return; }
+        this.render();
+    },
+    async runImport() {
+        const io = this.io; if (!io?.rows || this.busy) return;
+        const good = io.rows.filter((r) => !r.errors.length);
+        this.busy = true;
+        const r = await post({ action: 'import_group_items', groupId: this.g.id, items: good.map((x) => x.item) });
+        this.busy = false;
+        if (r.status !== 'success') { window.Toast.show(r.message || 'Import failed.', { kind: 'error' }); return; }
+        await this.refresh();
+        if (r.failed?.length) {
+            io.failed = r.failed.map((f) => ({ line: good[f.index].line, message: f.message }));
+            io.rows = io.rows.filter((x) => x.errors.length || io.failed.some((f) => f.line === x.line));
+            this.render();
+        } else { this.view = 'detail'; this.tab = 'items'; this.render(); }
+        window.Toast.show(`Imported ${r.saved} expense${r.saved === 1 ? '' : 's'}. Your share is in Finances.`, { kind: 'success' });
+    },
     onInput(e) {
+        if (this.view === 'import') { if (e.type === 'change') this.onIoChange(e.target); return; }
         const t = e.target, d = this.draft;
         if (!d) return;
         const f = t.dataset.f;
@@ -295,6 +339,10 @@ export const GroupManager = {
     },
     async onClick(e) {
         const b = e.target.closest('button'); if (!b) return;
+        if ('export' in b.dataset) return IO.exportCsv(this.g);
+        if ('import' in b.dataset) { this.io = { rows: null, fmt: 'mdy', name: '', matrix: null }; this.view = 'import'; return this.render(); }
+        if ('iotemplate' in b.dataset) return IO.templateCsv();
+        if ('doimport' in b.dataset) return this.runImport();
         const ds = b.dataset;
         if (ds.open) return this.openGroup(ds.open);
         if ('new' in ds) return this.newGroup();

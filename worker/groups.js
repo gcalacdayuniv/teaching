@@ -2,7 +2,7 @@
 // Members are circle friends or guests (name only). Each line item has a payer and the people who share it;
 // the group nets everyone out (paid minus share) and settling files a Loan / Receivable on each real user's Balance sheet.
 
-export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'rename_group', 'remove_group_member', 'save_group_item', 'delete_group_item', 'settle_group', 'propose_group_action', 'respond_group_action', 'get_guests', 'save_guest', 'delete_guest']);
+export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'rename_group', 'remove_group_member', 'save_group_item', 'delete_group_item', 'settle_group', 'propose_group_action', 'respond_group_action', 'get_guests', 'save_guest', 'delete_guest', 'import_group_items']);
 
 let schemaReady = null;
 export function ensureGroupSchema(env) {
@@ -297,56 +297,23 @@ export async function handleGroups(env, body, userId) {
     const d = await load(env, String(body.groupId || ''), userId);
     if (!d) return err('Group not found.');
     if (d.g.Status !== 'open') return err('This group is settled.');
-    const title = String(body.title || '').trim().slice(0, 100);
-    const amount = r2(Number(body.amount));
-    const date = String(body.date || '');
-    if (!title) return err('Enter a description.');
-    const cat = { mainGroup: clean(body.mainGroup), s1: clean(body.s1), s2: clean(body.s2), s3: clean(body.s3), s4: clean(body.s4), s5: clean(body.s5) };
-    if (!cat.mainGroup) return err('Pick a main group.');
-    if (!(amount > 0) || amount > 100000000) return err('Enter the amount paid.');
-    if (!DATE_RE.test(date)) return err('Pick a date.');
-    const ids = new Set(d.members.map((m) => m.id));
-    let payers;
-    if (Array.isArray(body.payers) && body.payers.length) {
-      payers = body.payers.map((p) => ({ memberId: String(p.memberId), amount: r2(Number(p.amount)) })).filter((p) => p.amount > 0);
-      if (!payers.length || payers.some((p) => !ids.has(p.memberId))) return err('Pick who paid.');
-      if (new Set(payers.map((p) => p.memberId)).size !== payers.length) return err('A payer is listed twice.');
-      if (Math.abs(r2(payers.reduce((t, p) => t + p.amount, 0)) - amount) > 0.01) return err('What the payers paid must add up to the amount.');
-    } else {
-      if (!ids.has(body.payer)) return err('Pick who paid.');
-      payers = [{ memberId: body.payer, amount }];
+    return saveItemCore(env, d, userId, body);
+  }
+
+  // Bulk add (CSV / Excel import): every row goes through the same checks as a single expense
+  if (a === 'import_group_items') {
+    const d = await load(env, String(body.groupId || ''), userId);
+    if (!d) return err('Group not found.');
+    if (d.g.Status !== 'open') return err('This group is settled.');
+    const rows = Array.isArray(body.items) ? body.items : [];
+    if (!rows.length) return err('Nothing to import.');
+    if (rows.length > 150) return err('Import up to 150 expenses at a time.');
+    let saved = 0; const failed = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = await saveItemCore(env, d, userId, { ...rows[i], id: '' });
+      if (r.status === 'success') saved++; else failed.push({ index: i, message: r.message });
     }
-    let shares;
-    if (Array.isArray(body.custom) && body.custom.length) {
-      shares = body.custom.map((s) => ({ memberId: String(s.memberId), amount: r2(Number(s.amount)) })).filter((s) => s.amount > 0);
-      if (!shares.length || shares.some((s) => !ids.has(s.memberId))) return err('Check who shares this item.');
-      if (new Set(shares.map((s) => s.memberId)).size !== shares.length) return err('A person is listed twice.');
-      if (Math.abs(r2(shares.reduce((t, s) => t + s.amount, 0)) - amount) > 0.01) return err('The shares must add up to the amount.');
-    } else {
-      const who = [...new Set((Array.isArray(body.participants) ? body.participants : []).map(String))];
-      if (!who.length || who.some((w) => !ids.has(w))) return err('Pick at least one person who shares it.');
-      shares = equalShares(amount, who);
-    }
-    let iid = String(body.id || '');
-    const st = [];
-    if (iid) {
-      const old = d.items.find((i) => i.id === iid);
-      if (!old) return err('Item not found.');
-      if (String(d.g.Owner) !== userId && old.createdBy !== userId) return err('Only the organizer or whoever added it can edit this item.');
-      st.push(env.DB.prepare('UPDATE Group_Items SET Title = ?, Amount = ?, Date = ?, Payer = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ? WHERE Item_ID = ?').bind(title, amount, date, payers[0].memberId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5, iid));
-      st.push(env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(iid));
-      st.push(env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(iid));
-    } else {
-      iid = uid('i');
-      st.push(env.DB.prepare('INSERT INTO Group_Items (Item_ID, Group_ID, Title, Amount, Date, Payer, Created_By, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(iid, d.g.Group_ID, title, amount, date, payers[0].memberId, userId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5));
-    }
-    payers.forEach((p) => st.push(env.DB.prepare('INSERT INTO Group_Payers (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, p.memberId, p.amount)));
-    shares.forEach((s) => st.push(env.DB.prepare('INSERT INTO Group_Shares (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, s.memberId, s.amount)));
-    // Everyone's share lands in their own Finances right away
-    const d2 = { ...d, shares: [...d.shares.filter((x) => x.itemId !== iid), ...shares.map((x) => ({ itemId: iid, memberId: x.memberId, amount: x.amount }))] };
-    st.push(...(await financeStatements(env, d2, { id: iid, title, date, ...cat })));
-    await env.DB.batch(st);
-    return { status: 'success', id: iid };
+    return { status: 'success', saved, failed };
   }
 
   if (a === 'delete_group_item') {
@@ -381,4 +348,58 @@ export async function handleGroups(env, body, userId) {
   }
 
   return err('Unknown action.');
+}
+
+async function saveItemCore(env, d, userId, body) {
+  const err = (message) => ({ status: 'error', message });
+  const title = String(body.title || '').trim().slice(0, 100);
+  const amount = r2(Number(body.amount));
+  const date = String(body.date || '');
+  if (!title) return err('Enter a description.');
+  const cat = { mainGroup: clean(body.mainGroup), s1: clean(body.s1), s2: clean(body.s2), s3: clean(body.s3), s4: clean(body.s4), s5: clean(body.s5) };
+  if (!cat.mainGroup) return err('Pick a main group.');
+  if (!(amount > 0) || amount > 100000000) return err('Enter the amount paid.');
+  if (!DATE_RE.test(date)) return err('Pick a date.');
+  const ids = new Set(d.members.map((m) => m.id));
+  let payers;
+  if (Array.isArray(body.payers) && body.payers.length) {
+    payers = body.payers.map((p) => ({ memberId: String(p.memberId), amount: r2(Number(p.amount)) })).filter((p) => p.amount > 0);
+    if (!payers.length || payers.some((p) => !ids.has(p.memberId))) return err('Pick who paid.');
+    if (new Set(payers.map((p) => p.memberId)).size !== payers.length) return err('A payer is listed twice.');
+    if (Math.abs(r2(payers.reduce((t, p) => t + p.amount, 0)) - amount) > 0.01) return err('What the payers paid must add up to the amount.');
+  } else {
+    if (!ids.has(body.payer)) return err('Pick who paid.');
+    payers = [{ memberId: body.payer, amount }];
+  }
+  let shares;
+  if (Array.isArray(body.custom) && body.custom.length) {
+    shares = body.custom.map((s) => ({ memberId: String(s.memberId), amount: r2(Number(s.amount)) })).filter((s) => s.amount > 0);
+    if (!shares.length || shares.some((s) => !ids.has(s.memberId))) return err('Check who shares this item.');
+    if (new Set(shares.map((s) => s.memberId)).size !== shares.length) return err('A person is listed twice.');
+    if (Math.abs(r2(shares.reduce((t, s) => t + s.amount, 0)) - amount) > 0.01) return err('The shares must add up to the amount.');
+  } else {
+    const who = [...new Set((Array.isArray(body.participants) ? body.participants : []).map(String))];
+    if (!who.length || who.some((w) => !ids.has(w))) return err('Pick at least one person who shares it.');
+    shares = equalShares(amount, who);
+  }
+  let iid = String(body.id || '');
+  const st = [];
+  if (iid) {
+    const old = d.items.find((i) => i.id === iid);
+    if (!old) return err('Item not found.');
+    if (String(d.g.Owner) !== userId && old.createdBy !== userId) return err('Only the organizer or whoever added it can edit this item.');
+    st.push(env.DB.prepare('UPDATE Group_Items SET Title = ?, Amount = ?, Date = ?, Payer = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ? WHERE Item_ID = ?').bind(title, amount, date, payers[0].memberId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5, iid));
+    st.push(env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(iid));
+    st.push(env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(iid));
+  } else {
+    iid = uid('i');
+    st.push(env.DB.prepare('INSERT INTO Group_Items (Item_ID, Group_ID, Title, Amount, Date, Payer, Created_By, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(iid, d.g.Group_ID, title, amount, date, payers[0].memberId, userId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5));
+  }
+  payers.forEach((p) => st.push(env.DB.prepare('INSERT INTO Group_Payers (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, p.memberId, p.amount)));
+  shares.forEach((s) => st.push(env.DB.prepare('INSERT INTO Group_Shares (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, s.memberId, s.amount)));
+  // Everyone's share lands in their own Finances right away
+  const d2 = { ...d, shares: [...d.shares.filter((x) => x.itemId !== iid), ...shares.map((x) => ({ itemId: iid, memberId: x.memberId, amount: x.amount }))] };
+  st.push(...(await financeStatements(env, d2, { id: iid, title, date, ...cat })));
+  await env.DB.batch(st);
+  return { status: 'success', id: iid };
 }

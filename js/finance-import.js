@@ -2,7 +2,7 @@ import { CONFIG, API } from './globals.js';
 
 const SHEETJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 
-const HEADER_ALIASES = {
+export const HEADER_ALIASES = {
     date: ['date', 'transactiondate'],
     type: ['type', 'transactiontype'],
     amount: ['amount', 'total', 'value'],
@@ -20,9 +20,9 @@ const HEADER_ALIASES = {
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const normHeader = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export const normHeader = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-function parseCSV(text) {
+export function parseCSV(text) {
     const rows = [];
     let row = [], cell = '', inQuotes = false;
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
@@ -48,7 +48,7 @@ function parseCSV(text) {
     return rows;
 }
 
-function normalizeDate(val, fmt = 'mdy') {
+export function normalizeDate(val, fmt = 'mdy') {
     if (val === null || val === undefined || val === '') return '';
     let d;
     if (val instanceof Date) {
@@ -78,7 +78,7 @@ function normalizeDate(val, fmt = 'mdy') {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function parseAmount(val) {
+export function parseAmount(val) {
     if (typeof val === 'number') return val;
     let s = String(val ?? '').trim();
     if (!s) return NaN;
