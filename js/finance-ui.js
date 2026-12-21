@@ -581,7 +581,7 @@ export const FinanceUI = {
         const p = (this.rawData.projects || []).find(x => x.Project_ID === node.id);
         const off = p && Number(p.Exclude_From_Total) === 1;
         const set = off || this.isProjectSplit(node.id) || this.isProjectByDate(node.id);
-        return `<div class="flex items-center gap-1.5">${off ? '<span class="text-[10px] font-bold text-slate-500 bg-slate-200 rounded px-1.5 py-0.5 whitespace-nowrap">Not counted</span>' : ''}<button type="button" onclick="event.stopPropagation(); FinanceManager.openProjectOptions('${node.id}')" aria-label="Project options" title="Project options" class="relative w-8 h-8 rounded border border-slate-200 bg-white text-slate-600 flex items-center justify-center"><i class="fas fa-sliders"></i>${set ? '<span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-600 border-2 border-white"></span>' : ''}</button></div>`;
+        return `<div class="flex items-center gap-1.5">${off ? '<span class="text-[10px] font-bold text-slate-500 bg-slate-200 rounded px-1.5 py-0.5 whitespace-nowrap">Not counted</span>' : ''}<button type="button" data-projopt="${node.id}" onclick="event.stopPropagation(); FinanceManager.openProjectOptions('${node.id}', this)" aria-label="Project options" title="Project options" class="relative w-8 h-8 rounded border border-slate-200 bg-white text-slate-600 flex items-center justify-center"><i class="fas fa-sliders"></i>${set ? '<span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-600 border-2 border-white"></span>' : ''}</button></div>`;
     },
 
     async toggleProjectExcluded(id, quiet = false) {

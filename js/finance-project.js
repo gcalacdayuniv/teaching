@@ -1,15 +1,16 @@
 // js/finance-project.js - the per-project options dialog on a project card:
 // separate income / expense, group by date, counted in the net balance, plus Export and Import for just that project.
+// It opens as a small window right under the button that was tapped (flips above when there is no room).
 export const FinanceProject = {
-    openProjectOptions(id) {
+    openProjectOptions(id, btn) {
         const p = (this.rawData.projects || []).find(x => x.Project_ID === id);
         if (!p) return;
         this._optProject = id;
-        let m = document.getElementById('projectOptionsModal');
+        let m = document.getElementById('projectOptionsPop');
         if (!m) {
             document.body.insertAdjacentHTML('beforeend', `
-            <div id="projectOptionsModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="projOptTitle">
-                <div class="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+            <div id="projectOptionsPop" class="hidden fixed inset-0 z-[115]" role="dialog" aria-modal="true" aria-labelledby="projOptTitle">
+                <div id="projOptPanel" class="fixed bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden" style="width:min(320px, calc(100vw - 16px))">
                     <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                         <h2 id="projOptTitle" class="font-bold text-slate-800 text-base truncate pr-2"></h2>
                         <button type="button" id="projOptClose" aria-label="Close" class="text-slate-400 hover:text-slate-700"><i class="fas fa-times text-lg"></i></button>
@@ -25,7 +26,7 @@ export const FinanceProject = {
                     </div>
                 </div>
             </div>`);
-            m = document.getElementById('projectOptionsModal');
+            m = document.getElementById('projectOptionsPop');
             m.addEventListener('click', (e) => { if (e.target === m) this.closeProjectOptions(); });
             document.getElementById('projOptClose').addEventListener('click', () => this.closeProjectOptions());
             document.getElementById('projOptSplit').addEventListener('change', () => { this.toggleProjectSplit(this._optProject, true); });
@@ -33,12 +34,30 @@ export const FinanceProject = {
             document.getElementById('projOptCounted').addEventListener('change', async () => { await this.toggleProjectExcluded(this._optProject, true); this.syncProjectOptions(); });
             document.getElementById('projOptExport').addEventListener('click', () => this.exportProject(this._optProject));
             document.getElementById('projOptImport').addEventListener('click', () => { const pid = this._optProject; this.closeProjectOptions(); this.openImportModal(pid); });
+            window.addEventListener('resize', () => this.placeProjectOptions());
+            window.addEventListener('scroll', () => this.placeProjectOptions(), true);
             document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.classList.contains('hidden')) this.closeProjectOptions(); });
         }
         document.getElementById('projOptTitle').textContent = p.Name;
         this.syncProjectOptions();
         m.classList.remove('hidden');
+        this.placeProjectOptions(btn);
         document.getElementById('projOptClose').focus({ preventScroll: true });
+    },
+
+    // Right under the project's options button, right edges lined up; above it when the screen has no room below
+    placeProjectOptions(btn) {
+        const m = document.getElementById('projectOptionsPop');
+        if (!m || m.classList.contains('hidden')) return;
+        const panel = document.getElementById('projOptPanel');
+        const anchor = (btn && btn.isConnected ? btn : document.querySelector(`[data-projopt="${this._optProject}"]`));
+        const r = anchor?.getBoundingClientRect();
+        const w = panel.offsetWidth, h = panel.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+        if (!r || !r.width) { panel.style.left = Math.max(8, (vw - w) / 2) + 'px'; panel.style.top = Math.max(8, vh * 0.2) + 'px'; return; }
+        if (r.bottom < 0 || r.top > vh) return this.closeProjectOptions(); // its card scrolled out of view
+        panel.style.left = Math.min(Math.max(8, r.right - w), vw - w - 8) + 'px';
+        const below = r.bottom + 6, above = r.top - h - 6;
+        panel.style.top = Math.max(8, below + h <= vh - 8 || above < 8 ? Math.min(below, vh - h - 8) : above) + 'px';
     },
 
     syncProjectOptions() {
@@ -51,6 +70,6 @@ export const FinanceProject = {
     },
 
     closeProjectOptions() {
-        document.getElementById('projectOptionsModal')?.classList.add('hidden');
+        document.getElementById('projectOptionsPop')?.classList.add('hidden');
     }
 };
