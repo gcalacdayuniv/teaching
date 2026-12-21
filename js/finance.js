@@ -89,20 +89,9 @@ export const FinanceManager = {
         const fromInput = document.getElementById('finFilterFrom');
         const toInput = document.getElementById('finFilterTo');
         
-        let baseDate = new Date();
-        if (fromInput && fromInput.value) {
-            const parsed = new Date(fromInput.value);
-            if (!isNaN(parsed.getTime())) {
-                baseDate = parsed;
-            }
-        }
-
-        const newDate = new Date(baseDate.getFullYear(), baseDate.getMonth() + offset, 1);
-        const firstDay = new Date(newDate.getFullYear(), newDate.getMonth(), 1);
-        const lastDay = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
-
-        if (fromInput) fromInput.value = Utils.formatDateYYYYMMDD(firstDay);
-        if (toInput) toInput.value = Utils.formatDateYYYYMMDD(lastDay);
+        const { from, to } = Utils.monthBounds(fromInput?.value, offset);
+        if (fromInput) fromInput.value = from;
+        if (toInput) toInput.value = to;
         
         this.applyFilter();
     },
@@ -322,31 +311,14 @@ export const FinanceManager = {
     applyFilter() {
         const fromStr = document.getElementById('finFilterFrom').value;
         const toStr = document.getElementById('finFilterTo').value;
-        const fromDate = fromStr ? new Date(fromStr) : null;
-        const toDate = toStr ? new Date(toStr) : null;
-
+        // Compare plain YYYY-MM-DD days (Manila): the picked range includes both its first and last day, whatever the phone's time zone
+        const dayKey = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : this.getGMT8Date(v));
         const dateFilter = (dateString) => {
-            if (!fromDate && !toDate) return true;
-            if (!dateString) return false;
-            
-            let d;
-            try {
-                const manilaStr = new Intl.DateTimeFormat('en-US', { 
-                    timeZone: 'Asia/Manila', 
-                    year: 'numeric', 
-                    month: 'numeric', 
-                    day: 'numeric' 
-                }).format(new Date(dateString));
-                d = new Date(manilaStr);
-            } catch (e) {
-                d = new Date(dateString);
-            }
-
-            if (isNaN(d.getTime())) return false; 
-            d.setHours(0,0,0,0);
-            
-            if (fromDate && d < fromDate) return false;
-            if (toDate && d > toDate) return false;
+            if (!fromStr && !toStr) return true;
+            const d = dateString ? dayKey(dateString) : '';
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+            if (fromStr && d < fromStr) return false;
+            if (toStr && d > toStr) return false;
             return true;
         };
 

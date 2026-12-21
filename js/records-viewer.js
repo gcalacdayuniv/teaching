@@ -166,20 +166,9 @@ export const RecordsManager = {
         const startInput = document.getElementById('filterStart');
         const endInput = document.getElementById('filterEnd');
         
-        let baseDate = new Date();
-        if (startInput && startInput.value) {
-            const parsed = new Date(startInput.value);
-            if (!isNaN(parsed.getTime())) {
-                baseDate = parsed;
-            }
-        }
-
-        const newDate = new Date(baseDate.getFullYear(), baseDate.getMonth() + offset, 1);
-        const firstDay = new Date(newDate.getFullYear(), newDate.getMonth(), 1);
-        const lastDay = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
-
-        if (startInput) startInput.value = Utils.formatDateYYYYMMDD(firstDay);
-        if (endInput) endInput.value = Utils.formatDateYYYYMMDD(lastDay);
+        const { from, to } = Utils.monthBounds(startInput?.value, offset);
+        if (startInput) startInput.value = from;
+        if (endInput) endInput.value = to;
         
         RecordsManager.fetchData();
     },
@@ -514,7 +503,7 @@ export const RecordsManager = {
             if (currentTab === 'Paid' && r.Payment_Status !== 'Paid') return false;
             if (currentTab === 'Unpaid' && r.Payment_Status === 'Paid') return false;
 
-            const d = currentTab === 'Paid' ? r.Date_Paid : r.Date;
+            const d = RecordsManager.day(currentTab === 'Paid' ? r.Date_Paid : r.Date);
             let match = true;
             if (start && (!d || d < start)) match = false;
             if (end && (!d || d > end)) match = false;

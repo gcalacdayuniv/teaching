@@ -25,6 +25,16 @@ export const Utils = {
         return parseFloat(String(amountStr).replace(/[^0-9.-]+/g, "")) || 0;
     },
 
+    // First and last day of the month `offset` months away from a YYYY-MM-DD text (or from today), pure text maths so no time zone can shift it
+    monthBounds: (ymd, offset = 0) => {
+        let y, m;
+        const t = /^(\d{4})-(\d{2})/.exec(String(ymd || ''));
+        if (t) { y = Number(t[1]); m = Number(t[2]) - 1; } else { const n = new Date(); y = n.getFullYear(); m = n.getMonth(); }
+        const a = new Date(Date.UTC(y, m + offset, 1)), z = new Date(Date.UTC(y, m + offset + 1, 0));
+        const f = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        return { from: f(a), to: f(z) };
+    },
+
     formatDateYYYYMMDD: (dateStr) => {
         if (!dateStr) return '';
         const d = new Date(dateStr);
