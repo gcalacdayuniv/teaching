@@ -203,7 +203,7 @@ export async function lottoCron(env) {
 }
 
 // ---------- actions ----------
-export const LOTTO_ACTIONS = new Set(['get_lotto', 'save_lotto_bet', 'delete_lotto_bet', 'save_lotto_result', 'delete_lotto_result', 'claim_lotto_bet', 'record_lotto_prize', 'fetch_lotto_results']);
+export const LOTTO_ACTIONS = new Set(['get_lotto', 'save_lotto_bet', 'delete_lotto_bet', 'save_lotto_result', 'delete_lotto_result', 'claim_lotto_bet', 'fetch_lotto_results']);
 
 export async function handleLotto(env, body, userId, fetcher = fetch) {
   await ensureLottoSchema(env);
@@ -237,8 +237,8 @@ export async function handleLotto(env, body, userId, fetcher = fetch) {
     const sorted = lineSet.join('|');
     const note = String(b.note || '').trim().slice(0, 200) || null;
     if (b.id) {
-      // Changing the numbers or draw can change the win, so a booked prize is taken back and worked out again
-      const r = await env.DB.prepare('UPDATE Lotto_Bets SET Game = ?, Draw_Date = ?, Numbers = ?, Amount = ?, Note = ?, Prize = CASE WHEN Game = ? AND Draw_Date = ? AND Numbers = ? THEN Prize ELSE NULL END WHERE Bet_ID = ? AND User_ID = ?').bind(b.game, b.drawDate, sorted, amount, note, b.game, b.drawDate, sorted, b.id, userId).run();
+      // Changing the numbers or draw can change the win, so the claim and its booked prize are taken back
+      const r = await env.DB.prepare('UPDATE Lotto_Bets SET Game = ?, Draw_Date = ?, Numbers = ?, Amount = ?, Note = ?, Prize = CASE WHEN Game = ? AND Draw_Date = ? AND Numbers = ? THEN Prize ELSE NULL END, Claimed_At = CASE WHEN Game = ? AND Draw_Date = ? AND Numbers = ? THEN Claimed_At ELSE NULL END WHERE Bet_ID = ? AND User_ID = ?').bind(b.game, b.drawDate, sorted, amount, note, b.game, b.drawDate, sorted, b.game, b.drawDate, sorted, b.id, userId).run();
       if (r.meta && r.meta.changes === 0) return err('Bet not found.');
       const pz = await env.DB.prepare('SELECT Prize as p FROM Lotto_Bets WHERE Bet_ID = ?').bind(b.id).first();
       if (!pz || pz.p == null) await env.DB.prepare('DELETE FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?').bind(`lotto:${b.id}`, userId).run().catch(() => {});
@@ -250,23 +250,26 @@ export async function handleLotto(env, body, userId, fetcher = fetch) {
     return { status: 'success', id };
   }
 
+  // Claiming a winning ticket books the prize as Income dated the day it is claimed (one record per ticket, so repeating is harmless).
+  // Un-claiming takes the Income back. `prize` is what was received (fixed prizes are filled in by the app, shared prizes are typed).
   if (body.action === 'claim_lotto_bet') {
     if (!body.id) return err('Missing bet.');
-    const r = await env.DB.prepare('UPDATE Lotto_Bets SET Claimed_At = ? WHERE Bet_ID = ? AND User_ID = ?').bind(body.claimed === false ? null : new Date().toISOString(), body.id, userId).run();
-    if (!r.meta?.changes) return err('Bet not found.');
-    return { status: 'success' };
-  }
-  // Books (or removes) the prize of one winning ticket as Income in Finances. One record per ticket, so repeating is harmless.
-  if (body.action === 'record_lotto_prize') {
-    const bet = await env.DB.prepare('SELECT Bet_ID as id, Game as game, Draw_Date as date FROM Lotto_Bets WHERE Bet_ID = ? AND User_ID = ?').bind(String(body.id || ''), userId).first();
+    const bet = await env.DB.prepare('SELECT Bet_ID as id, Game as game, Draw_Date as date, Claimed_At as at FROM Lotto_Bets WHERE Bet_ID = ? AND User_ID = ?').bind(body.id, userId).first();
     if (!bet) return err('Bet not found.');
-    const amount = Math.round(Number(body.amount) * 100) / 100;
-    if (!Number.isFinite(amount) || amount < 0 || amount > 1e9) return err('Enter the prize you received.');
     const tid = `lotto:${bet.id}`;
-    const st = [env.DB.prepare('UPDATE Lotto_Bets SET Prize = ? WHERE Bet_ID = ? AND User_ID = ?').bind(amount, bet.id, userId), env.DB.prepare('DELETE FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?').bind(tid, userId)];
-    if (amount > 0) st.push(env.DB.prepare("INSERT INTO Finance_Transactions (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Description, Amount) VALUES (?, ?, ?, 'Income', 'Lotto', 'Winnings', ?, ?)").bind(tid, userId, bet.date, `${(LOTTO_GAMES[bet.game] || { name: bet.game }).name} winnings`, amount));
+    const dropTx = env.DB.prepare('DELETE FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?').bind(tid, userId);
+    if (body.claimed === false) {
+      await env.DB.batch([env.DB.prepare('UPDATE Lotto_Bets SET Claimed_At = NULL, Prize = NULL WHERE Bet_ID = ? AND User_ID = ?').bind(bet.id, userId), dropTx]);
+      return { status: 'success' };
+    }
+    const prize = body.prize == null || body.prize === '' ? null : Math.round(Number(body.prize) * 100) / 100;
+    if (prize != null && (!Number.isFinite(prize) || prize < 0 || prize > 1e9)) return err('Enter the prize you received.');
+    const at = bet.at || new Date().toISOString();
+    const day = new Date(Date.parse(at) + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const st = [env.DB.prepare('UPDATE Lotto_Bets SET Claimed_At = ?, Prize = ? WHERE Bet_ID = ? AND User_ID = ?').bind(at, prize, bet.id, userId), dropTx];
+    if (prize > 0) st.push(env.DB.prepare("INSERT INTO Finance_Transactions (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Description, Amount) VALUES (?, ?, ?, 'Income', 'Lotto', 'Winnings', ?, ?)").bind(tid, userId, day, `${(LOTTO_GAMES[bet.game] || { name: bet.game }).name} winnings (draw ${bet.date})`, prize));
     await env.DB.batch(st);
-    return { status: 'success', prize: amount };
+    return { status: 'success', prize, claimedAt: at };
   }
   if (body.action === 'delete_lotto_bet') {
     await env.DB.prepare('DELETE FROM Lotto_Bets WHERE Bet_ID = ? AND User_ID = ?').bind(body.id, userId).run();

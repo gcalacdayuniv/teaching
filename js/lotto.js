@@ -16,8 +16,9 @@ const addDays = (iso, n) => new Date(new Date(iso + 'T00:00:00Z').getTime() + n 
 const manilaToday = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
 const fmtShort = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const fmtDate = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-// PCSO pays a fixed ₱20 for 3 matching numbers. 4, 5 or 6 matches pay a shared prize that changes every draw, so that one is typed in.
-const FIXED_3 = 20;
+// PCSO pays a fixed prize for 3 matching numbers, and it differs by game. 4, 5 or 6 matches pay a shared prize that changes every draw, so that one is typed in.
+const FIXED_3 = { lotto: 20, mega: 30, super: 50, grand: 60, ultra: 100 };
+const fixed3 = (game) => FIXED_3[game] || 0;
 const nums = (s) => String(s || '').split('-').filter(Boolean).map(Number);
 
 export const LottoManager = {
@@ -101,18 +102,33 @@ export const LottoManager = {
             if (res?.status === 'success') {
                 this.bets = res.bets || []; this.results = res.results || []; this.today = res.today || manilaToday();
                 this.render();
-                this.autoRecord();
                 // After the 9 PM draw, quietly try to pull anything still missing
                 if (this.missingDraws().length && !this._autoTried) { this._autoTried = true; this.fetchNow(true); }
             } else this.say(res?.message || 'Could not load Lotto.');
         } catch { this.say('You are offline. Showing what was loaded last.'); }
     },
-    async claimBet(id, claimed) {
-        try { const r = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'claim_lotto_bet', id, claimed }); if (r?.status !== 'success') { this.say(r?.message || 'Could not update.'); return; } }
-        catch { this.say('You are offline.'); return; }
-        const b = this.bets.find((x) => x.Bet_ID === id); if (b) b.Claimed_At = claimed ? new Date().toISOString() : null;
-        this.render();
+    // Claiming books the prize as Income dated today. Fixed prizes (3 matches only) are filled in; a shared prize asks for the amount first.
+    async claimBet(id, claimed, prize) {
+        const b = this.bets.find((x) => x.Bet_ID === id); if (!b) return;
+        const ev = this.evaluate(b), pi = this.prizeInfo(b, ev);
+        if (claimed && prize === undefined) {
+            if (pi.sharedSets) {
+                this.prizeFor = id; this.tab = 'bets';
+                window.FinanceManager?.toggleBell?.(false);
+                if (window.location.hash !== '#/lotto') window.location.hash = '#/lotto';
+                this.render(); document.querySelector('#lottoList [data-prize-in]')?.focus({ preventScroll: true }); return;
+            }
+            prize = pi.fixed;
+        }
+        let r;
+        try { r = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'claim_lotto_bet', id, claimed, ...(claimed ? { prize } : {}) }); } catch { this.say('You are offline.'); return; }
+        if (r?.status !== 'success') { window.Toast?.show(r?.message || 'Could not update.', { kind: 'error' }); return; }
+        b.Claimed_At = claimed ? (r.claimedAt || new Date().toISOString()) : null; b.Prize = claimed ? (r.prize ?? null) : null;
+        this.prizeFor = null; this.render();
+        window.Toast?.show(claimed ? (r.prize > 0 ? `Claimed. ${peso(r.prize)} recorded as Income.` : 'Marked as claimed.') : 'Claim undone. The Income was removed.', { kind: 'success', key: 'lotto-prize' });
+        window.FinanceManager?.refreshLedger?.();
     },
+
     // Loaded in the background at start-up so winning tickets reach the bell before the Lotto tab is opened
     refreshQuiet() {
         if (Date.now() - (this._qt || 0) < 60000) return;
@@ -151,7 +167,6 @@ export const LottoManager = {
         } catch { if (!quiet) this.say('You are offline.'); }
         this.busy = false;
         this.render();
-        this.autoRecord();
     },
     say(text, good) {
         const el = document.getElementById('lottoMsg'); if (!el) return;
@@ -172,46 +187,17 @@ export const LottoManager = {
         const wonSets = per.map((h, i) => (h.length >= 3 ? i : -1)).filter((i) => i >= 0); // each set of 6 is its own chance to win
         return { state: wonSets.length ? 'won' : 'lost', per, lines, k, result: r, wonSets, wins: wonSets.length };
     },
-    // What a ticket won: the fixed part (3 matches, ₱20 a set) and how many sets pay a shared prize
-    prizeInfo(ev) {
+    // What a ticket won: the fixed part (3 matches, a set each, the amount depends on the game) and how many sets pay a shared prize
+    prizeInfo(bet, ev) {
         const fixed = ev.wonSets.filter((i) => ev.per[i].length === 3).length;
-        return { fixedSets: fixed, sharedSets: ev.wonSets.length - fixed, fixed: fixed * FIXED_3 };
-    },
-    // Tickets that only won the fixed prize are booked as Income by themselves (once); the rest wait for the amount
-    async autoRecord() {
-        if (this._rec) return; this._rec = true;
-        try {
-            let n = 0, sum = 0;
-            for (const b of this.bets) {
-                if (b.Prize != null || this._tried?.has(b.Bet_ID)) continue;
-                const ev = this.evaluate(b); if (ev.state !== 'won') continue;
-                const pi = this.prizeInfo(ev); if (pi.sharedSets) continue;
-                (this._tried ||= new Set()).add(b.Bet_ID);
-                const r = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'record_lotto_prize', id: b.Bet_ID, amount: pi.fixed }).catch(() => null);
-                if (r?.status === 'success') { b.Prize = pi.fixed; n++; sum += pi.fixed; }
-            }
-            if (n) {
-                this.render();
-                window.Toast?.show(`Lotto winnings ${peso(sum)} recorded as Income.`, { kind: 'success', key: 'lotto-prize' });
-                window.FinanceManager?.refreshLedger?.();
-            }
-        } finally { this._rec = false; }
-    },
-    async savePrize(id, amount) {
-        const r = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'record_lotto_prize', id, amount }).catch(() => null);
-        if (r?.status !== 'success') { window.Toast?.show(r?.message || 'Could not record the prize.', { kind: 'error' }); return false; }
-        const b = this.bets.find((x) => x.Bet_ID === id); if (b) b.Prize = r.prize;
-        this.prizeFor = null; this.render();
-        window.Toast?.show(r.prize > 0 ? `Recorded ${peso(r.prize)} as Income.` : 'Removed from Income.', { kind: 'success', key: 'lotto-prize' });
-        window.FinanceManager?.refreshLedger?.();
-        return true;
+        return { fixedSets: fixed, sharedSets: ev.wonSets.length - fixed, fixed: fixed * fixed3(bet.Game), each: fixed3(bet.Game) };
     },
     prizeHtml(b, e) {
-        const pi = this.prizeInfo(e), open = this.prizeFor === b.Bet_ID;
-        if (open) return `<div class="mt-1.5 flex items-start gap-2"><input data-prize-in data-num="calc" inputmode="decimal" data-fl="Prize received (₱)" data-msg="Enter the prize you received." value="${b.Prize > 0 ? b.Prize : (pi.fixed || '')}" class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none"><button type="button" data-act="prizesave" data-id="${esc(b.Bet_ID)}" class="h-10 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold">Save</button><button type="button" data-act="prizecancel" data-fk-skip class="h-10 px-2 text-xs font-semibold text-slate-500">Cancel</button></div>`;
-        if (b.Prize > 0) return `<p class="text-xs text-slate-600 mt-1.5"><i class="fas fa-check text-emerald-600 mr-1"></i>${peso(b.Prize)} recorded as Income · <button type="button" data-act="prize" data-id="${esc(b.Bet_ID)}" class="font-semibold text-blue-700">Change</button> · <button type="button" data-act="prizeundo" data-id="${esc(b.Bet_ID)}" class="font-semibold text-slate-500">Remove</button></p>`;
-        if (pi.sharedSets) return `<p class="text-xs text-amber-700 mt-1.5">${pi.sharedSets} set${pi.sharedSets > 1 ? 's' : ''} won a shared prize${pi.fixed ? ` (plus ${peso(pi.fixed)} fixed)` : ''}. Type the amount you received. <button type="button" data-act="prize" data-id="${esc(b.Bet_ID)}" class="font-bold text-emerald-700">Record prize</button></p>`;
-        return `<p class="text-xs text-slate-500 mt-1.5">Not recorded as Income. <button type="button" data-act="prize" data-id="${esc(b.Bet_ID)}" class="font-semibold text-emerald-700">Record ${peso(pi.fixed)}</button></p>`;
+        const pi = this.prizeInfo(b, e);
+        if (this.prizeFor === b.Bet_ID) return `<div class="mt-1.5 flex items-start gap-2"><input data-prize-in data-num="calc" inputmode="decimal" data-fl="Prize received (₱)" data-msg="Enter the prize you received." value="${b.Prize > 0 ? b.Prize : (pi.fixed || '')}" class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none"><button type="button" data-act="prizesave" data-id="${esc(b.Bet_ID)}" class="h-10 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold">Claim</button><button type="button" data-act="prizecancel" data-fk-skip class="h-10 px-2 text-xs font-semibold text-slate-500">Cancel</button></div>`;
+        if (b.Claimed_At) return `<p class="text-xs text-slate-600 mt-1.5"><i class="fas fa-check text-emerald-600 mr-1"></i>${b.Prize > 0 ? `${peso(b.Prize)} recorded as Income` : 'Claimed, nothing recorded'} · <button type="button" data-act="prize" data-id="${esc(b.Bet_ID)}" class="font-semibold text-blue-700">${b.Prize > 0 ? 'Change amount' : 'Record amount'}</button></p>`;
+        if (pi.sharedSets) return `<p class="text-xs text-amber-700 mt-1.5">${pi.sharedSets} set${pi.sharedSets > 1 ? 's' : ''} won a shared prize${pi.fixed ? ` (plus ${peso(pi.fixed)} fixed)` : ''}. You type the amount when you claim.</p>`;
+        return `<p class="text-xs text-slate-500 mt-1.5">Fixed prize ${peso(pi.each)} a set = ${peso(pi.fixed)}. Recorded as Income when you claim.</p>`;
     },
     tierLabel(ev) {
         const sets = ev.wonSets.map((i) => `Line ${i + 1} (${ev.per[i].length})`).join(', ');
@@ -219,7 +205,7 @@ export const LottoManager = {
         if (ev.k === 6) {
             const w = ev.result.Winners, j = ev.result.Jackpot;
             t = `JACKPOT! ${j ? (w ? `Share about ${peso(j / w)} (${w} winner${w > 1 ? 's' : ''}). ` : `${peso(j)}, split if more winners. `) : ''}` + t;
-        } else t += ev.wonSets.some((i) => ev.per[i].length > 3) ? ' Claim the prize for each set at a PCSO outlet.' : ` Fixed ${peso(FIXED_3)} a set.`;
+        } else t += ev.wonSets.some((i) => ev.per[i].length > 3) ? ' Claim the prize for each set at a PCSO outlet.' : '';
         return t;
     },
     // ---- render ----
@@ -310,14 +296,13 @@ export const LottoManager = {
         if (b.dataset.act === 'add') this.openBet();
         if (b.dataset.act === 'prize') { this.prizeFor = b.dataset.id; this.render(); document.querySelector('#lottoList [data-prize-in]')?.focus({ preventScroll: true }); return; }
         if (b.dataset.act === 'prizecancel') { this.prizeFor = null; this.render(); return; }
-        if (b.dataset.act === 'prizeundo') { this.savePrize(b.dataset.id, 0); return; }
         if (b.dataset.act === 'prizesave') {
             const inp = document.querySelector('#lottoList [data-prize-in]'); if (!inp) return;
             if (!window.FormKit.validate(inp.closest('div'))) return;
             window.FormKit.calc(inp);
             const v = Number(String(inp.value).replace(/,/g, ''));
             if (!(v > 0)) { window.FormKit.setError(inp, 'Enter the prize you received.'); return; }
-            this.savePrize(b.dataset.id, v); return;
+            this.claimBet(b.dataset.id, true, v); return;
         }
         if (b.dataset.act === 'claim') this.claimBet(b.dataset.id, b.dataset.claimed === '1');
         if (b.dataset.act === 'edit') this.openBet(b.dataset.id);
