@@ -1,6 +1,5 @@
 import { CONFIG, API } from './globals.js';
-
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc } from './format.js';
 const REG = ['Fixed', 'Regular', 'Occasional', 'One-time'];
 const NEC = ['Need', 'Want', 'Savings'];
 const txId = (t) => t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id;

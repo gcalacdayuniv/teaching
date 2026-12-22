@@ -1,5 +1,6 @@
 // js/lotto.js - Philippine Lotto: record bets, fetch official draw results, match bets automatically.
 import { CONFIG, API } from './globals.js';
+import { esc, pesoShort as peso } from './format.js';
 
 const GAMES = {
     ultra: { name: 'Ultra Lotto 6/58', short: '6/58', max: 58, days: [0, 2, 5] },
@@ -9,8 +10,6 @@ const GAMES = {
     lotto: { name: 'Lotto 6/42', short: '6/42', max: 42, days: [2, 4, 6] }
 };
 const ORDER = ['ultra', 'grand', 'super', 'mega', 'lotto'];
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 });
 const wd = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
 const addDays = (iso, n) => new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
 const manilaToday = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
@@ -333,7 +332,6 @@ export const LottoManager = {
     },
     readBoxes(host) { return [...document.querySelectorAll(`#${host} [data-n]`)].map((x) => parseInt(x.value, 10)); },
     readLines() { return [...document.querySelectorAll('#lottoBetInputs .lotto-line')].map((r) => [...r.querySelectorAll('[data-n]')].map((x) => parseInt(x.value, 10))); },
-    fillBoxes(host, arr) { document.querySelectorAll(`#${host} [data-n]`).forEach((x, i) => { x.value = arr?.[i] ? String(arr[i]).padStart(2, '0') : ''; }); },
     show(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); },
     close(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); },
     fillBetDates(sel) {

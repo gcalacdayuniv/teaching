@@ -1,5 +1,5 @@
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import { dimValue, dimLabel } from './finance-insight-filters.js';
+import { esc } from './format.js';
 const REG = ['Fixed', 'Regular', 'Occasional', 'One-time'];
 const NEC = ['Need', 'Want', 'Savings'];
 

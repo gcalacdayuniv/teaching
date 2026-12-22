@@ -1,4 +1,4 @@
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc } from './format.js';
 
 // What a row can be grouped by, and filtered on, in Charts & reports.
 export const DIMS = [

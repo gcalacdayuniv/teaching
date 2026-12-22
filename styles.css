@@ -61,8 +61,7 @@ body {
 }
 
 /* FAB speed dial: section headers + label pill + round icon button, rising in order */
-#fabMenu:not(.hidden) .fab-item,
-#fabMenu:not(.hidden) .fab-section {
+#fabMenu:not(.hidden) .fab-item {
     animation: fabItemIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     animation-delay: var(--d, 0s);
 }
@@ -262,15 +261,6 @@ input, textarea, select, [contenteditable], td, .select-text {
     bottom: calc(58px + env(safe-area-inset-bottom) + 16px + 56px + 16px);
     max-height: calc(100vh - 160px);
     overflow-y: auto;
-}
-.fab-section {
-    margin: 4px 4px 0 0;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #fff;
-    text-shadow: 0 1px 3px rgba(15, 23, 42, 0.6);
 }
 .fab-item {
     display: flex;
@@ -473,8 +463,6 @@ body.kb-open .fixed.inset-0[id$="Modal"]:not(.hidden):not(#kbA):not(#kbB):not(#k
 body.kb-open #bottomNavContainer { display: none; }
 
 /* Lotto date filters: iOS gives date inputs a fixed intrinsic width; force them to fit their column */
-.lotto-date { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; height: 38px; -webkit-appearance: none; appearance: none; display: block; text-align: left; }
-.lotto-date::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
 
 /* The empty-month screen already has its own add button: no second one below it */
 #dataTableBody:has([data-empty]) + [data-log-actions],

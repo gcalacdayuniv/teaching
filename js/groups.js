@@ -4,10 +4,8 @@ import { CONFIG, API } from './globals.js';
 import * as IO from './groups-io.js';
 import { MODES, computeShares } from './split-modes.js';
 import { shareSummary } from './groups-share.js';
-
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc, peso as money } from './format.js';
 const post = (data) => API.post(CONFIG.ENDPOINTS.POST_ACTION, data);
-const money = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const today = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 const CARD = 'bg-white border border-slate-200 rounded-2xl p-3';
 const BTN = 'h-10 px-4 rounded-xl bg-violet-600 text-white text-sm font-bold';

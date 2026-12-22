@@ -1,5 +1,5 @@
+import { esc } from './format.js';
 const PIN_KEY = 'finPinnedTemplates';
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Quick-add: pinned templates (kept in this browser) and the most recent distinct records.
 export const FinanceTemplates = {

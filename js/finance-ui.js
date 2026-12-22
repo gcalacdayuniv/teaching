@@ -95,26 +95,6 @@ export const FinanceUI = {
                 </div>
             </div>
         </div>
-
-        <div id="newProjectModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
-            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col">
-                <div class="bg-white border-b border-slate-100 p-4 flex justify-between items-center">
-                    <h2 class="text-slate-800 font-bold text-lg"><i class="fas fa-folder-plus mr-2 text-indigo-600"></i>New Project Tracker</h2>
-                    <button type="button" onclick="document.getElementById('newProjectModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 shrink-0"><i class="fas fa-times text-xl"></i></button>
-                </div>
-                <form id="newProjectForm" class="p-5 space-y-4">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-1">Project/Event Name</label>
-                        <input type="text" id="newProjName" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g. Siargao Trip, Home Renovation" required>
-                    </div>
-                    <div class="pt-2 flex gap-3">
-                        <button type="button" onclick="document.getElementById('newProjectModal').classList.add('hidden')" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition">Cancel</button>
-                        <button type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition">Create</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
         <div id="imageViewerModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md z-[120] flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
             <button type="button" class="absolute top-4 right-4 text-white hover:text-red-400 text-3xl"><i class="fas fa-times"></i></button>
             <img id="viewerImage" src="" alt="" class="w-full h-full object-contain rounded shadow-2xl">

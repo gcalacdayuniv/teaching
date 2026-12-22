@@ -1,8 +1,7 @@
 // js/circle.js - My circle: add other users as friends (they must accept). Lives in the Profile screen;
 // pending requests also show in the notification bell.
 import { CONFIG, API } from './globals.js';
-
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc, peso as money } from './format.js';
 const post = (data) => API.post(CONFIG.ENDPOINTS.POST_ACTION, data);
 
 // An invite link (?circle=CODE) is remembered until the person is signed in
@@ -202,7 +201,6 @@ export const CircleManager = {
         const inc = this.incoming.map((p) => this.row(p, `<span class="flex gap-1.5 shrink-0"><button type="button" data-circle="accept" data-id="${p.id}" class="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Accept</button><button type="button" data-circle="decline" data-id="${p.id}" class="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 text-xs font-bold">Decline</button></span>`)).join('');
         const out = this.outgoing.map((p) => this.row(p, `<button type="button" data-circle="cancel" data-id="${p.id}" class="shrink-0 text-[11px] font-bold text-slate-500 border border-slate-200 rounded-lg px-2 py-1">Cancel</button>`)).join('');
         const fr = this.friends.map((p) => this.row(p, `<button type="button" data-circle="remove" data-id="${p.id}" data-name="${esc(p.name)}" class="shrink-0 text-slate-300 hover:text-red-500 px-2 py-1" aria-label="Remove ${esc(p.name)}"><i class="fas fa-user-minus text-xs"></i></button>`)).join('');
-        const money = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const splitRow = (title, sub, actions) => `<li class="py-2 flex items-center gap-3"><span class="w-9 h-9 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center shrink-0"><i class="fas fa-receipt"></i></span><span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${title}</span><span class="block text-[11px] text-slate-400 truncate">${sub}</span></span>${actions}</li>`;
         const sin = this.splitsIn.map((s) => splitRow(`${esc(s.from)} · ${money(s.amount)}`, esc(s.description || 'Shared expense'), `<span class="flex gap-1.5 shrink-0"><button type="button" data-circle="split-accept" data-id="${esc(s.id)}" class="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Accept</button><button type="button" data-circle="split-decline" data-id="${esc(s.id)}" class="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 text-xs font-bold">Decline</button></span>`)).join('');
         const sout = this.splitsOut.map((s) => splitRow(`${esc(s.to)} · ${money(s.amount)}`, esc(s.description || 'Shared expense'), s.status === 'pending' ? `<button type="button" data-circle="split-cancel" data-id="${esc(s.id)}" class="shrink-0 text-[11px] font-bold text-slate-500 border border-slate-200 rounded-lg px-2 py-1">Waiting · Cancel</button>` : '<span class="shrink-0 text-[11px] font-bold text-emerald-700"><i class="fas fa-check mr-1"></i>Accepted</span>')).join('');
@@ -293,7 +291,6 @@ export const CircleManager = {
     count() { return this.incoming.length + this.splitsIn.length; },
     bellHtml() {
         if (!this.incoming.length && !this.splitsIn.length) return '';
-        const money = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const srows = this.splitsIn.map((s) => `<li class="py-2 flex items-center gap-3"><span class="w-9 h-9 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center shrink-0"><i class="fas fa-receipt"></i></span><span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(s.from)} · ${money(s.amount)}</span><span class="block text-[11px] text-slate-400 truncate">${esc(s.description || 'Shared expense')}</span></span><span class="flex gap-1.5 shrink-0"><button type="button" data-split-accept="${esc(s.id)}" class="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Accept</button><button type="button" data-split-decline="${esc(s.id)}" class="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 text-xs font-bold">Decline</button></span></li>`).join('');
         const rows = this.incoming.map((p) => this.row(p, `<span class="flex gap-1.5 shrink-0"><button type="button" data-circle-accept="${p.id}" class="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Accept</button><button type="button" data-circle-decline="${p.id}" class="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 text-xs font-bold">Decline</button></span>`)).join('');
         return (srows ? `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">Split requests · ${this.splitsIn.length}</p><ul class="divide-y divide-slate-100">${srows}</ul>` : '')

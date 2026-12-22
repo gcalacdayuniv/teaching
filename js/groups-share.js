@@ -1,5 +1,5 @@
+import { peso as money } from './format.js';
 // js/groups-share.js - a plain-text summary of a group that can be sent in any chat app (share sheet, else copied).
-const money = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const day = (iso) => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }); };
 
 export function summaryText(g) {

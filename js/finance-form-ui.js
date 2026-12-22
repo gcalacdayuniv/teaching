@@ -1,9 +1,8 @@
+import { esc, peso } from './format.js';
 // Friendlier Log Transaction form. The fields keep their ids (finType_, finAmt_, finDate_, finDesc_,
 // finGroup_, finSubGroupN_, finProject_), so saving, editing, duplicating and templates are unchanged;
 // this layer adds a type switch, quick dates, a live amount preview, recent categories and
 // description autofill, and keeps the Save button's label honest.
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const peso = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const FinanceFormUi = {
     // Local calendar date (toISOString is UTC and gives "yesterday" in Manila before 8 AM)

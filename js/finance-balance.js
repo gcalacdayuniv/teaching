@@ -1,7 +1,5 @@
 import { CONFIG, API } from './globals.js';
-
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const peso = (n) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import { esc, peso } from './format.js';
 const r2 = (n) => Math.round(n * 100) / 100;
 const KIND = {
     Loan: { title: 'Loans I owe', add: 'Loan I owe', more: 'Borrow more', moreHist: 'Borrowed more', verb: 'Pay', past: 'Paid', icon: 'fa-hand-holding-dollar', tone: 'text-rose-600', bar: 'bg-rose-500', cash: -1 },

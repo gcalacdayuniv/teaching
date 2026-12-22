@@ -1,6 +1,5 @@
 import { CONFIG, API } from './globals.js';
-
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc } from './format.js';
 
 const WARN_AT = 0.8;
 

@@ -93,7 +93,6 @@ export const FinanceHistory = {
     showToast(message, actionLabel, onAction) {
         window.Toast.show(message, { actions: actionLabel ? [{ label: actionLabel, run: onAction }] : [], kind: /fail|could not|error/i.test(message) ? 'error' : 'info' });
     },
-    hideToast() {},
 
     // Keeps the header Undo / Redo icons in step with the stacks (tooltip names the action)
     refreshHistoryMenu() {

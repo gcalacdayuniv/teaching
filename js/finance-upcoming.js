@@ -1,8 +1,8 @@
 import { API, CONFIG } from './globals.js';
+import { esc } from './format.js';
 
 const WINDOW_DAYS = 7;
 const OPEN_KEY = 'finUpcomingOpen';
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Same date maths as the Worker, so what is shown here is what will actually be booked
 function recurringDate(start, frequency, n) {

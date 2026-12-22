@@ -1,4 +1,5 @@
 import { CONFIG, API } from './globals.js';
+import { esc } from './format.js';
 
 let resourcesData = [];
 
@@ -47,7 +48,6 @@ export const initResources = () => {
 // ---------------------------------------------------------------------------------------------
 // Presentation: one collapsible card per category, a search box on top, a single "more" menu.
 // ---------------------------------------------------------------------------------------------
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const TILES = [
     'bg-blue-50 text-blue-600', 'bg-violet-50 text-violet-600', 'bg-emerald-50 text-emerald-600',

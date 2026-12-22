@@ -2,29 +2,6 @@ import { CONFIG, API } from './globals.js';
 import { OfflineSync } from './offline.js';
 
 export const FinanceForm = {
-    openNewProjectModal() {
-        document.getElementById('newProjName').value = '';
-        document.getElementById('newProjectModal').classList.remove('hidden');
-    },
-
-    async submitNewProject(e) {
-        e.preventDefault();
-        const name = document.getElementById('newProjName').value;
-        if (!name) return;
-
-        try {
-            const data = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'create_project', name: name });
-            if (data.status === 'success') {
-                document.getElementById('newProjectModal').classList.add('hidden');
-                this.refreshLedger();
-            } else {
-                window.Toast.show("Error: " + data.message, { kind: 'error' });
-            }
-        } catch (error) {
-            window.Toast.show("Network error creating project.", { kind: 'error' });
-        }
-    },
-
     openRecordForm(projectId = null, projectName = null, prefillGroup = null) {
         this.recordEntries = [];
         this.currentProjectId = projectId || null;

@@ -1,4 +1,5 @@
 import { CONFIG, API } from './globals.js';
+import { esc } from './format.js';
 
 const SHEETJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 
@@ -18,8 +19,6 @@ export const HEADER_ALIASES = {
     necessity: ['necessity', 'needwant', 'needorwant', 'needswants', 'need'],
     excluded: ['notcounted', 'excludefromtotal', 'exclude', 'excluded', 'dontcount']
 };
-
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const normHeader = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export function parseCSV(text) {

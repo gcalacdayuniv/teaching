@@ -1,4 +1,5 @@
 import { CONFIG, API, Utils } from './globals.js';
+import { esc } from './format.js';
 
 const FREQ_LABELS = {
     weekly: 'Weekly',
@@ -7,8 +8,6 @@ const FREQ_LABELS = {
     quarterly: 'Every 3 months',
     yearly: 'Yearly'
 };
-
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const FinanceRecurring = {
     recurringRules: [],

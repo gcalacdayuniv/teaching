@@ -64,7 +64,6 @@ export const FinanceManager = {
     init() {
         this.initSettings();
         document.getElementById('financeRecordForm')?.addEventListener('submit', this.submitRecords.bind(this));
-        document.getElementById('newProjectForm')?.addEventListener('submit', this.submitNewProject.bind(this));
         
         document.getElementById('finPrevMonthBtn')?.addEventListener('click', () => this.shiftMonth(-1));
         document.getElementById('finNextMonthBtn')?.addEventListener('click', () => this.shiftMonth(1));

@@ -1,4 +1,4 @@
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc } from './format.js';
 
 // Search + type/project filters. They narrow the same list the date range does, so the totals,
 // charts and exports always match what the ledger shows.

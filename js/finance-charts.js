@@ -1,5 +1,5 @@
 import { DIMS, dimValue, dimLabel } from './finance-insight-filters.js';
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { esc } from './format.js';
 
 const MONTHS_SHOWN = 6;
 const MAX_SPENDING_ROWS = 7;

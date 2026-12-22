@@ -1,3 +1,4 @@
+import { esc } from './format.js';
 // js/toast.js - one toast system for the whole app (window.Toast).
 //  * Stays 4 s + 1 s per word (4 s + 10 s for every 10 words); hovering the stack or switching tabs pauses the timers.
 //  * Bottom of the screen on phones held upright; bottom right in landscape and on desktop.
@@ -10,8 +11,6 @@ const BASE_MS = 4000;
 const PER_WORD_MS = 1000;
 
 const state = { items: [], root: null, hover: false, hidden: false, audio: null };
-
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 
 function ensureRoot() {
