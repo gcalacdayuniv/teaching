@@ -80,13 +80,13 @@ export const ProfileManager = {
         reader.onload = (ev) => {
             const img = new Image();
             img.onload = () => {
-                const MAX = 200;
+                const MAX = 400;
                 let w = img.width, h = img.height;
                 if (w > h) { if (w > MAX) { h *= MAX / w; w = MAX; } } else if (h > MAX) { w *= MAX / h; h = MAX; }
                 const canvas = document.createElement('canvas');
                 canvas.width = w; canvas.height = h;
                 canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                ProfileManager.pendingAvatar = canvas.toDataURL('image/jpeg', 0.6);
+                ProfileManager.pendingAvatar = canvas.toDataURL("image/jpeg", 0.75);
                 document.getElementById('menuAvatar').src = ProfileManager.pendingAvatar;
                 document.getElementById('profPassRow')?.classList.remove('hidden');
             };
@@ -224,7 +224,7 @@ export const ProfileManager = {
             const img = new Image();
             img.onload = function() {
                 const canvas = document.createElement('canvas');
-                const MAX_SIZE = 200; 
+                const MAX_SIZE = 400; 
                 let width = img.width; let height = img.height;
                 if (width > height) { if (width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; } } 
                 else { if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; } }
@@ -233,7 +233,7 @@ export const ProfileManager = {
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, width, height);
                 
-                ProfileManager.pendingAvatar = canvas.toDataURL('image/jpeg', 0.6);
+                ProfileManager.pendingAvatar = canvas.toDataURL("image/jpeg", 0.75);
                 document.getElementById('modalAvatarPreview').src = ProfileManager.pendingAvatar;
             };
             img.src = event.target.result;

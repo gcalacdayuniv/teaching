@@ -117,7 +117,7 @@ export const FinanceUI = {
 
         <div id="imageViewerModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md z-[120] flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
             <button type="button" class="absolute top-4 right-4 text-white hover:text-red-400 text-3xl"><i class="fas fa-times"></i></button>
-            <img id="viewerImage" src="" class="max-w-full max-h-full object-contain rounded shadow-2xl">
+            <img id="viewerImage" src="" alt="" class="w-full h-full object-contain rounded shadow-2xl">
         </div>
 
         <datalist id="dl_Projects"></datalist>
