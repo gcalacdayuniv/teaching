@@ -209,6 +209,15 @@ const ensureSettingsSchema = once(async (env) => {
   )`).run();
 });
 
+// Avatar stays a small picture (it travels with every friend/group list); Avatar_Full is the sharp copy, only sent when someone opens the photo
+const ensureAvatarSchema = once(async (env) => {
+  try {
+    await env.DB.prepare("ALTER TABLE Users ADD COLUMN Avatar_Full TEXT").run();
+  } catch (e) {
+    if (!/duplicate column/i.test(String(e && e.message))) throw e;
+  }
+});
+
 const ensureResourcesSchema = once(async (env) => {
   try {
     await env.DB.prepare("ALTER TABLE Resource_Links ADD COLUMN Is_Archived INTEGER DEFAULT 0").run();
@@ -238,6 +247,8 @@ const ensurePushSchema = once(async (env) => {
 
 // action -> the ensure*() that must have run before that route touches its tables
 const SCHEMA_GUARDS = {
+  update_avatar: ensureAvatarSchema,
+  get_avatar_full: ensureAvatarSchema,
   get_finance_ledger: ensureTagsSchema,
   add_finance_records: ensureTagsSchema,
   get_projects: ensureTagsSchema,
@@ -558,14 +569,21 @@ export default {
         }
 
         if (body.action === 'update_avatar') {
-          const result = await env.DB.prepare("UPDATE Users SET Avatar = ? WHERE User_ID = ? AND Password = ?")
-            .bind(body.avatar, body.id, body.password).run();
+          const full = typeof body.avatarFull === 'string' && body.avatarFull.startsWith('data:image/') && body.avatarFull.length <= 900000 ? body.avatarFull : null;
+          const result = await env.DB.prepare("UPDATE Users SET Avatar = ?, Avatar_Full = ? WHERE User_ID = ? AND Password = ?")
+            .bind(body.avatar, full, body.id, body.password).run();
             
           if (result.meta.changes > 0) {
             return new Response(JSON.stringify({ status: "success", newAvatar: body.avatar }), { headers: { "content-type": "application/json", ...corsHeaders } });
           } else {
             return new Response(JSON.stringify({ status: "error", message: "Incorrect password" }), { headers: { "content-type": "application/json", ...corsHeaders } });
           }
+        }
+
+        // The sharp copy of the signed-in person's own photo (empty if they uploaded before this existed)
+        if (body.action === 'get_avatar_full') {
+          const row = await env.DB.prepare("SELECT Avatar_Full as full FROM Users WHERE User_ID = ?").bind(userId).first();
+          return new Response(JSON.stringify({ status: "success", avatar: (row && row.full) || null }), { headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         if (body.action === 'update_password') {

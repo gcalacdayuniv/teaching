@@ -2,8 +2,28 @@ import { CONFIG, State } from './globals.js';
 import { AuthManager } from './auth.js';
 import { copyDbConnectPrompt } from './db-connect-prompt.js';
 
+// Draws a picture no bigger than `max` px on its longest side as a JPEG data URL
+const scaleJpeg = (img, max, q) => {
+    let w = img.width, h = img.height;
+    const k = Math.min(1, max / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', q);
+};
+
 export const ProfileManager = {
     pendingAvatar: "",
+    pendingAvatarFull: "",
+    // Open the photo large: the small copy shows at once, the sharp copy replaces it when it arrives
+    async viewAvatar() {
+        const src = document.getElementById('menuAvatar')?.src;
+        if (src) window.FinanceManager?.viewImage?.(src);
+        try {
+            const r = await (await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify({ action: 'get_avatar_full', userId: State.currentUser.id }) })).json();
+            const v = document.getElementById('viewerImage');
+            if (r.avatar && v && !document.getElementById('imageViewerModal').classList.contains('hidden')) v.src = r.avatar;
+        } catch { /* the small copy stays */ }
+    },
 
     init: () => {
         window.ProfileManager = ProfileManager;
@@ -32,10 +52,7 @@ export const ProfileManager = {
         document.getElementById('profileEditBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(true));
         document.getElementById('profileCancelBtn')?.addEventListener('click', () => ProfileManager.setInlineEditing(false));
         // Tapping the photo shows it full screen; only the camera badge changes it
-        document.getElementById('profAvatarView')?.addEventListener('click', () => {
-            const src = document.getElementById('menuAvatar')?.src;
-            if (src) window.FinanceManager?.viewImage?.(src);
-        });
+        document.getElementById('profAvatarView')?.addEventListener('click', () => ProfileManager.viewAvatar());
         document.getElementById('profAvatarBtn')?.addEventListener('click', () => {
             ProfileManager.setInlineEditing(true, false);
             document.getElementById('profAvatarInput')?.click();
@@ -80,13 +97,8 @@ export const ProfileManager = {
         reader.onload = (ev) => {
             const img = new Image();
             img.onload = () => {
-                const MAX = 400;
-                let w = img.width, h = img.height;
-                if (w > h) { if (w > MAX) { h *= MAX / w; w = MAX; } } else if (h > MAX) { w *= MAX / h; h = MAX; }
-                const canvas = document.createElement('canvas');
-                canvas.width = w; canvas.height = h;
-                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                ProfileManager.pendingAvatar = canvas.toDataURL("image/jpeg", 0.75);
+                ProfileManager.pendingAvatar = scaleJpeg(img, 200, 0.7);
+                ProfileManager.pendingAvatarFull = scaleJpeg(img, 1280, 0.85);
                 document.getElementById('menuAvatar').src = ProfileManager.pendingAvatar;
                 document.getElementById('profPassRow')?.classList.remove('hidden');
             };
@@ -103,7 +115,7 @@ export const ProfileManager = {
         document.getElementById('profileCancelBtn')?.classList.toggle('hidden', !on);
         if (on) { if (focus) document.getElementById('profName')?.focus(); }
         else {
-            ProfileManager.pendingAvatar = '';
+            ProfileManager.pendingAvatar = ''; ProfileManager.pendingAvatarFull = '';
             const pr = document.getElementById('profPassRow'); pr?.classList.add('hidden');
             const pw = document.getElementById('profAvatarPass'); if (pw) pw.value = '';
             ProfileManager.fillInlineFields();
@@ -133,11 +145,11 @@ export const ProfileManager = {
             if (ProfileManager.pendingAvatar) {
                 const pass = document.getElementById('profAvatarPass').value;
                 if (!pass) { window.FormKit.setError(document.getElementById('profAvatarPass'), 'Enter your password to save the new photo.'); return; }
-                const ar = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify({ action: 'update_avatar', id: State.currentUser.id, avatar: ProfileManager.pendingAvatar, password: pass }) });
+                const ar = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify({ action: 'update_avatar', id: State.currentUser.id, avatar: ProfileManager.pendingAvatar, avatarFull: ProfileManager.pendingAvatarFull, password: pass }) });
                 const ad = await ar.json();
                 if (ad.status !== 'success') { window.FormKit.setError(document.getElementById('profAvatarPass'), 'Photo not saved: ' + (ad.message || 'Incorrect password')); return; }
                 State.currentUser.avatar = ad.newAvatar || ProfileManager.pendingAvatar;
-                ProfileManager.pendingAvatar = '';
+                ProfileManager.pendingAvatar = ''; ProfileManager.pendingAvatarFull = '';
             }
             const res = await fetch(`${CONFIG.API_BASE}${CONFIG.ENDPOINTS.POST_ACTION}`, { method: 'POST', body: JSON.stringify(payload) });
             const data = await res.json();
@@ -175,7 +187,7 @@ export const ProfileManager = {
         document.getElementById('modalAvatarPreview').src = State.currentUser?.avatar || '';
         document.getElementById('modalAvatarInput').value = '';
         document.getElementById('avatarPass').value = '';
-        ProfileManager.pendingAvatar = '';
+        ProfileManager.pendingAvatar = ''; ProfileManager.pendingAvatarFull = '';
         
         const modal = document.getElementById('avatarModal');
         if(modal) {
@@ -223,17 +235,8 @@ export const ProfileManager = {
         reader.onload = function(event) {
             const img = new Image();
             img.onload = function() {
-                const canvas = document.createElement('canvas');
-                const MAX_SIZE = 400; 
-                let width = img.width; let height = img.height;
-                if (width > height) { if (width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; } } 
-                else { if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; } }
-                
-                canvas.width = width; canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, width, height);
-                
-                ProfileManager.pendingAvatar = canvas.toDataURL("image/jpeg", 0.75);
+                ProfileManager.pendingAvatar = scaleJpeg(img, 200, 0.7);
+                ProfileManager.pendingAvatarFull = scaleJpeg(img, 1280, 0.85);
                 document.getElementById('modalAvatarPreview').src = ProfileManager.pendingAvatar;
             };
             img.src = event.target.result;
@@ -333,6 +336,7 @@ export const ProfileManager = {
             action: 'update_avatar',
             id: State.currentUser.id,
             avatar: ProfileManager.pendingAvatar,
+            avatarFull: ProfileManager.pendingAvatarFull,
             password: pass
         };
 
