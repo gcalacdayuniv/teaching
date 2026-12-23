@@ -81,7 +81,7 @@ export const FinanceInsightFilters = {
         const box = document.getElementById('finInsightsTools');
         if (!box) return;
         const tab = this.insightsTab;
-        if (tab === 'budgets') { box.innerHTML = ''; box.classList.add('hidden'); return; }
+        if (tab === 'budgets' || tab === 'goals') { box.innerHTML = ''; box.classList.add('hidden'); return; }
         box.classList.remove('hidden');
         const n = this.insightFilterCount();
         const open = this.insightsFilterOpen;

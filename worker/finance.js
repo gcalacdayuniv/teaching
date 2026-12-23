@@ -193,6 +193,44 @@ export async function handleFinance({ env, body, userId, reply }) {
     return reply({ status: "success" });
   }
 
+  // ---------- Savings goals ----------
+  if (body.action === 'get_goals') {
+    const { results } = await env.DB.prepare("SELECT * FROM Savings_Goals WHERE User_ID = ? ORDER BY Created_At ASC").bind(userId).all();
+    return reply({ status: "success", goals: results });
+  }
+
+  if (body.action === 'save_goal') {
+    const name = String(body.name || '').trim().slice(0, 80);
+    const target = Number(body.target);
+    const due = body.due ? String(body.due) : null;
+    if (!name) return reply({ status: "error", message: "Give the goal a name." });
+    if (!Number.isFinite(target) || target <= 0) return reply({ status: "error", message: "Target must be greater than zero." });
+    if (due && !ISO_DATE.test(due)) return reply({ status: "error", message: "Due date is not valid." });
+    if (body.id) {
+      await env.DB.prepare("UPDATE Savings_Goals SET Name = ?, Target = ?, Due_Date = ? WHERE Goal_ID = ? AND User_ID = ?").bind(name, target, due, body.id, userId).run();
+      return reply({ status: "success", id: body.id });
+    }
+    const id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO Savings_Goals (Goal_ID, User_ID, Name, Target, Saved, Due_Date) VALUES (?, ?, ?, ?, 0, ?)").bind(id, userId, name, target, due).run();
+    return reply({ status: "success", id });
+  }
+
+  if (body.action === 'add_to_goal') {
+    // amount > 0 adds savings, amount < 0 takes money out; the saved total never goes below zero
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount === 0) return reply({ status: "error", message: "Enter an amount." });
+    const g = await env.DB.prepare("SELECT Saved FROM Savings_Goals WHERE Goal_ID = ? AND User_ID = ?").bind(body.id, userId).first();
+    if (!g) return reply({ status: "error", message: "Goal not found." });
+    const saved = Math.max(0, Math.round((Number(g.Saved) + amount) * 100) / 100);
+    await env.DB.prepare("UPDATE Savings_Goals SET Saved = ? WHERE Goal_ID = ? AND User_ID = ?").bind(saved, body.id, userId).run();
+    return reply({ status: "success", saved });
+  }
+
+  if (body.action === 'delete_goal') {
+    await env.DB.prepare("DELETE FROM Savings_Goals WHERE Goal_ID = ? AND User_ID = ?").bind(body.id, userId).run();
+    return reply({ status: "success" });
+  }
+
   if (body.action === 'get_balance') {
     const { results: items } = await env.DB.prepare("SELECT * FROM Balance_Items WHERE User_ID = ? ORDER BY Start_Date DESC").bind(userId).all();
     const { results: payments } = await env.DB.prepare("SELECT * FROM Balance_Payments WHERE User_ID = ? ORDER BY Date DESC, Created_At DESC").bind(userId).all();

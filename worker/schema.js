@@ -130,6 +130,21 @@ export const ensureBudgetsSchema = once(async (env) => {
   ]);
 });
 
+export const ensureGoalsSchema = once(async (env) => {
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS Savings_Goals (
+      Goal_ID TEXT PRIMARY KEY,
+      User_ID TEXT NOT NULL,
+      Name TEXT NOT NULL,
+      Target REAL NOT NULL,
+      Saved REAL NOT NULL DEFAULT 0,
+      Due_Date TEXT,
+      Created_At TEXT DEFAULT CURRENT_TIMESTAMP
+    )`),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_goals_user ON Savings_Goals(User_ID)")
+  ]);
+});
+
 export const ensureSettingsSchema = once(async (env) => {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS User_Settings (
     User_ID TEXT PRIMARY KEY,
@@ -192,6 +207,10 @@ export const SCHEMA_GUARDS = {
   get_settings: ensureSettingsSchema,
   save_settings: ensureSettingsSchema,
   get_budgets: ensureBudgetsSchema,
+  get_goals: ensureGoalsSchema,
+  save_goal: ensureGoalsSchema,
+  add_to_goal: ensureGoalsSchema,
+  delete_goal: ensureGoalsSchema,
   get_balance: ensureBalanceSchema,
   respond_split: ensureBalanceSchema,
   cancel_split: ensureBalanceSchema,

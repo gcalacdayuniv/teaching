@@ -23,6 +23,7 @@ export const FinanceCharts = {
                         <button type="button" role="tab" data-tab="spending" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Spending</button>
                         <button type="button" role="tab" data-tab="trend" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Trend</button>
                         <button type="button" role="tab" data-tab="budgets" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Budgets</button>
+                        <button type="button" role="tab" data-tab="goals" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Goals</button>
                         <button type="button" role="tab" data-tab="reports" class="flex-1 px-2 py-1.5 rounded-[10px] transition">Reports</button>
                     </div>
                     <div id="finInsightsTools" class="order-4 w-full"></div>
@@ -154,6 +155,7 @@ export const FinanceCharts = {
 
         if (this.insightsTab === 'trend') this.renderTrend(body);
         else if (this.insightsTab === 'budgets') this.renderBudgets(body);
+        else if (this.insightsTab === 'goals') this.renderGoals(body);
         else if (this.insightsTab === 'reports') this.renderReports(body);
         else this.renderSpending(body, rangeRows);
 

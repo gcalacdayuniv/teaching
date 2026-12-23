@@ -1,6 +1,6 @@
 import {
   ensureTagsSchema, ensureBalanceSchema, ensureRecurringSchema, ensureBudgetsSchema,
-  ensureImportedDbSchema, ensureSettingsSchema, ensureResourcesSchema,
+  ensureImportedDbSchema, ensureGoalsSchema, ensureSettingsSchema, ensureResourcesSchema,
 } from './schema.js';
 import { ensureLottoSchema } from './lotto.js';
 
@@ -13,6 +13,7 @@ export const BACKUP_TABLES = {
   Finance_Transactions: 'Transaction_ID',
   Recurring_Transactions: 'Recurring_ID',
   Budgets: 'Budget_ID',
+  Savings_Goals: 'Goal_ID',
   Balance_Items: 'Item_ID',
   Balance_Payments: 'Payment_ID',
   Lotto_Bets: 'Bet_ID',
@@ -22,7 +23,7 @@ export const BACKUP_APP = 'my-finances-backup';
 const MAX_ROWS = 20000;
 
 async function ensureAll(env) {
-  for (const f of [ensureTagsSchema, ensureBalanceSchema, ensureRecurringSchema, ensureBudgetsSchema, ensureImportedDbSchema, ensureSettingsSchema, ensureResourcesSchema, ensureLottoSchema]) {
+  for (const f of [ensureTagsSchema, ensureBalanceSchema, ensureRecurringSchema, ensureBudgetsSchema, ensureImportedDbSchema, ensureGoalsSchema, ensureSettingsSchema, ensureResourcesSchema, ensureLottoSchema]) {
     try { await f(env); } catch (e) { console.error('backup schema', e); }
   }
 }

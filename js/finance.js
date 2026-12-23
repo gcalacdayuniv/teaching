@@ -14,6 +14,7 @@ import { FinanceProject } from './finance-project.js';
 import { FinanceCharts } from './finance-charts.js';
 import { FinanceInsightFilters } from './finance-insight-filters.js';
 import { FinanceBudgets } from './finance-budgets.js';
+import { FinanceGoals } from './finance-goals.js';
 import { FinanceViews } from './finance-views.js';
 import { FinanceHistory } from './finance-history.js';
 import { FinanceTemplates } from './finance-templates.js';
@@ -50,6 +51,7 @@ export const FinanceManager = {
     ...FinanceCharts,
     ...FinanceInsightFilters,
     ...FinanceBudgets,
+    ...FinanceGoals,
     ...FinanceViews,
     ...FinanceHistory,
     ...FinanceTemplates,
