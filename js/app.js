@@ -5,6 +5,7 @@ import { AuthManager } from './auth.js';
 import { LoggerManager } from './hours-logger.js';
 import { RecordsManager } from './records-viewer.js';
 import { ProfileManager } from './profile.js';
+import { BackupManager } from './backup.js';
 import { FinanceManager } from './finance.js';
 import { LottoManager } from './lotto.js';
 import { CircleManager } from './circle.js';
@@ -47,6 +48,7 @@ function initApp() {
         LoggerManager.init();
         RecordsManager.init();
         ProfileManager.init();
+        BackupManager.init();
         PushManagerUI.init();
         OfflineSync.init();
         initKeyboard();

@@ -289,6 +289,16 @@ export function injectComponents() {
         </div>
 
         <div class="py-3 border-t border-slate-100">
+            <p class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-box-archive w-5 text-center text-slate-400"></i> Backup &amp; restore</p>
+            <p class="text-[11px] text-slate-400 mt-1 pl-8">One file with your records, projects, teaching, lotto and loans. Split groups and your photo are not included.</p>
+            <div class="grid grid-cols-2 gap-2 mt-2 pl-8">
+                <button type="button" id="backupDownloadBtn" class="tap-s py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 disabled:opacity-50"><i class="fas fa-download mr-1"></i>Download</button>
+                <button type="button" id="backupRestoreBtn" class="tap-s py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700"><i class="fas fa-upload mr-1"></i>Restore</button>
+            </div>
+            <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden">
+        </div>
+
+        <div class="py-3 border-t border-slate-100">
             <div class="flex items-center justify-between gap-2">
                 <span class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-bell w-5 text-center text-slate-400"></i> Notifications</span>
                 <button type="button" id="pushToggleBtn" role="switch" aria-label="Notifications" aria-pressed="false" class="tap-s relative shrink-0 rounded-full bg-gray-300 transition-colors" style="width:44px;height:24px"><span class="push-knob absolute rounded-full bg-white shadow transition-transform" style="top:2px;left:2px;width:20px;height:20px"></span></button>

@@ -8,6 +8,7 @@ import { handleAccount } from './account.js';
 import { handleTeaching } from './teaching.js';
 import { handleFinance } from './finance.js';
 import { handleRecurring } from './recurring.js';
+import { handleBackup } from './backup.js';
 
 // Entry point: CORS, the read endpoint, and the router for POST /api/action. The actions themselves live in
 // account.js, teaching.js, finance.js, recurring.js, push.js (this app) and lotto.js, circle.js, groups.js.
@@ -86,7 +87,7 @@ export default {
           return reply({ status: "error", message: "Unauthorized: Missing User ID" });
         }
 
-        for (const handle of [handleTeaching, handleFinance, handleRecurring]) {
+        for (const handle of [handleTeaching, handleFinance, handleRecurring, handleBackup]) {
           const res = await handle(ctx);
           if (res) return res;
         }
