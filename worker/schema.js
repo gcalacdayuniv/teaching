@@ -93,6 +93,13 @@ export const ensureBalanceSchema = once(async (env) => {
     try { await env.DB.prepare("ALTER TABLE Balance_Payments ADD COLUMN Kind TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
   }
+  // Optional installment plan: Inst_Count payments, monthly, the first on Inst_First (Due_Date holds the last one)
+  const { results: bc } = await env.DB.prepare("PRAGMA table_info(Balance_Items)").all();
+  for (const [col, type] of [['Inst_Count', 'INTEGER'], ['Inst_First', 'TEXT']]) {
+    if ((bc || []).some((c) => c.name === col)) continue;
+    try { await env.DB.prepare(`ALTER TABLE Balance_Items ADD COLUMN ${col} ${type}`).run(); }
+    catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+  }
   // An expense can be linked to a loan entry ("I owe this"): Tx_ID is the Finance_Transactions id.
   const { results: cols } = await env.DB.prepare("PRAGMA table_info(Balance_Items)").all();
   if (!(cols || []).some((c) => c.name === 'Tx_ID')) {

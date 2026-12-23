@@ -1,6 +1,14 @@
 import { CONFIG, API } from './globals.js';
 import { esc, peso } from './format.js';
 const r2 = (n) => Math.round(n * 100) / 100;
+// Same month maths as the Worker: the nth monthly date after `start`, clamped to the month's last day
+function monthlyDate(start, n) {
+    const [y, m, d] = start.split('-').map(Number);
+    const total = (m - 1) + n;
+    const ty = y + Math.floor(total / 12), tm = total % 12;
+    const last = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(ty, tm, Math.min(d, last))).toISOString().slice(0, 10);
+}
 const KIND = {
     Loan: { title: 'Loans I owe', add: 'Loan I owe', more: 'Borrow more', moreHist: 'Borrowed more', verb: 'Pay', past: 'Paid', icon: 'fa-hand-holding-dollar', tone: 'text-rose-600', bar: 'bg-rose-500', cash: -1 },
     Receivable: { title: 'Credit I gave', add: 'Credit I gave', more: 'Lend more', moreHist: 'Lent more', verb: 'Collect', past: 'Collected', icon: 'fa-hand-holding-heart', tone: 'text-emerald-600', bar: 'bg-emerald-500', cash: 1 }
@@ -35,8 +43,8 @@ export const FinanceBalance = {
         const [y, m, d] = today.split('-').map(Number);
         const horizon = new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
         return this.balance.items
-            .filter(i => i.Due_Date && i.Due_Date <= horizon && this.remainingOf(i) > 0)
-            .sort((a, b) => a.Due_Date.localeCompare(b.Due_Date));
+            .filter(i => this.dueOf(i) && this.dueOf(i) <= horizon && this.remainingOf(i) > 0)
+            .sort((a, b) => this.dueOf(a).localeCompare(this.dueOf(b)));
     },
 
     // Payments/collections reduce the balance; "more borrowed/lent" lines (Kind 'Add') raise it on the same entry.
@@ -45,13 +53,26 @@ export const FinanceBalance = {
     totalOf(item) { return r2(Number(item.Principal) + this.addedOf(item.Item_ID)); },
     remainingOf(item) { return Math.max(0, r2(this.totalOf(item) - this.paidOf(item.Item_ID))); },
 
+    // Installment plan state: which installment is next, its amount and date (null when the entry has no plan or is settled)
+    planOf(i) {
+        const n = Number(i.Inst_Count);
+        if (!n || !i.Inst_First) return null;
+        const each = r2(this.totalOf(i) / n);
+        const done = Math.min(n, Math.floor((this.paidOf(i.Item_ID) + 0.005) / each));
+        if (done >= n || this.remainingOf(i) <= 0) return { n, each, done: n, next: null, date: null };
+        const k = done + 1;
+        return { n, each, done, next: k, date: monthlyDate(i.Inst_First, k - 1), amount: k === n ? this.remainingOf(i) : each };
+    },
+    // The date that matters for alerts: the next installment, else the plain due date
+    dueOf(i) { const p = this.planOf(i); return p ? p.date : (i.Due_Date || null); },
+
     balanceTotals() {
         const today = this.manilaToday();
         const t = { owe: 0, owed: 0, overdue: 0 };
         this.balance.items.forEach(i => {
             const left = this.remainingOf(i);
             if (i.Kind === 'Loan') t.owe += left; else t.owed += left;
-            if (left > 0 && i.Due_Date && i.Due_Date < today) t.overdue++;
+            if (left > 0 && this.dueOf(i) && this.dueOf(i) < today) t.overdue++;
         });
         t.owe = r2(t.owe); t.owed = r2(t.owed);
         return t;
@@ -111,6 +132,11 @@ export const FinanceBalance = {
                             <div class="grid grid-cols-2 gap-3">
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Date</label><input id="finBalStart" type="date" required class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"></div>
                                 <div><label class="block text-xs font-semibold text-slate-600 mb-1">Due <span class="text-slate-400 font-normal">(optional)</span></label><input id="finBalDue" type="date" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Installments <span class="text-slate-400 font-normal">(optional)</span></label><input id="finBalInst" type="text" inputmode="numeric" data-num="int" data-min="2" placeholder="e.g. 12" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">First due</label><input id="finBalFirst" type="date" class="w-full border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"></div>
+                                <p id="finBalInstHint" class="col-span-2 text-[11px] text-slate-400 -mt-1">Monthly payments. The due date above is then the last installment.</p>
                             </div>
                             <div><label class="block text-xs font-semibold text-slate-600 mb-1">Note <span class="text-slate-400 font-normal">(optional)</span></label>
                                 <input id="finBalNote" maxlength="300" class="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500" placeholder="What it was for"></div>
@@ -240,7 +266,7 @@ export const FinanceBalance = {
         this.setBalKind(item ? item.Kind : kind);
         const set = (id, v) => { document.getElementById(id).value = v ?? ''; };
         set('finBalParty', item ? item.Party : party); set('finBalAmount', item?.Principal);
-        set('finBalStart', item?.Start_Date || this.manilaToday()); set('finBalDue', item?.Due_Date); set('finBalNote', item?.Note);
+        set('finBalStart', item?.Start_Date || this.manilaToday()); set('finBalDue', item?.Due_Date); set('finBalInst', item?.Inst_Count); set('finBalFirst', item?.Inst_First); set('finBalNote', item?.Note);
         this.fillPartyList();
         this.updatePartyHint();
         this.fillTxList(item?.Tx_ID || '');
@@ -255,7 +281,8 @@ export const FinanceBalance = {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'save_balance_item', item: {
                 id: this._balEdit, kind: this._balKind, party: document.getElementById('finBalParty').value,
                 principal: document.getElementById('finBalAmount').value, startDate: document.getElementById('finBalStart').value,
-                dueDate: document.getElementById('finBalDue').value || null, note: document.getElementById('finBalNote').value,
+                dueDate: document.getElementById('finBalDue').value || null,
+                installments: document.getElementById('finBalInst').value || null, firstDue: document.getElementById('finBalFirst').value || null, note: document.getElementById('finBalNote').value,
                 txId: this._balKind === 'Loan' ? (document.getElementById('finBalTx').value || null) : null
             } });
             if (res.status !== 'success') { this.balMsg(res.message || 'Could not save.'); return; }
@@ -325,7 +352,7 @@ export const FinanceBalance = {
         const section = (kind) => {
             const k = KIND[kind];
             const all = this.balance.items.filter(i => i.Kind === kind);
-            const open = all.filter(i => this.remainingOf(i) > 0).sort((a, b) => String(a.Due_Date || '9999').localeCompare(String(b.Due_Date || '9999')));
+            const open = all.filter(i => this.remainingOf(i) > 0).sort((a, b) => String(this.dueOf(a) || '9999').localeCompare(String(this.dueOf(b) || '9999')));
             const done = all.filter(i => this.remainingOf(i) <= 0);
             const left = r2(open.reduce((a, i) => a + this.remainingOf(i), 0));
             return `
@@ -368,11 +395,13 @@ export const FinanceBalance = {
         const paid = this.paidOf(i.Item_ID), added = this.addedOf(i.Item_ID), total = this.totalOf(i), left = this.remainingOf(i), pct = Math.min(100, Math.round(paid / total * 100));
         let badge = '';
         if (left <= 0) badge = '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600"><i class="fas fa-check mr-0.5"></i>Settled</span>';
-        else if (i.Due_Date) {
-            const days = Math.round((new Date(i.Due_Date) - new Date(today)) / 86400000);
+        else if (this.dueOf(i)) {
+            const days = Math.round((new Date(this.dueOf(i)) - new Date(today)) / 86400000);
             badge = days < 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700"><i class="fas fa-triangle-exclamation mr-0.5"></i>Overdue ${-days}d</span>`
                 : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">${days === 0 ? 'Due today' : `Due in ${days}d`}</span>`;
         }
+        const plan = this.planOf(i);
+        const planLine = plan ? `<p class="text-[11px] font-semibold text-slate-600 mt-0.5" data-plan><i class="fas fa-calendar-check mr-1 text-slate-400"></i>${plan.next ? `Installment ${plan.next} of ${plan.n} · ${peso(plan.amount)} due ${esc(plan.date)}` : `All ${plan.n} installments paid`} <span class="text-slate-400 font-normal">· ${plan.done} paid</span></p>` : '';
         const pays = this.balance.payments.filter(p => p.Item_ID === i.Item_ID);
         const id = esc(i.Item_ID);
         const adding = this._balMode === 'Add';
@@ -393,7 +422,7 @@ export const FinanceBalance = {
                 </div>
                 <div class="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="h-full ${k.bar}" style="width:${pct}%"></div></div>
                 <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-500"><span>${k.past} ${peso(paid)} of ${peso(total)} · ${pct}%</span>${badge}</div>
-                <p class="text-[10px] text-slate-400 mt-0.5">${added ? `${peso(i.Principal)} + ${peso(added)} more · ` : ''}${esc(i.Start_Date)}${i.Due_Date ? ` → due ${esc(i.Due_Date)}` : ''}</p>
+                ${planLine}<p class="text-[10px] text-slate-400 mt-0.5">${added ? `${peso(i.Principal)} + ${peso(added)} more · ` : ''}${esc(i.Start_Date)}${i.Due_Date ? ` → due ${esc(i.Due_Date)}` : ''}</p>
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     ${left > 0 ? `<button type="button" data-act="pay" data-id="${id}" class="${btn} !bg-blue-600 !text-white !border-blue-600">${k.verb}</button>` : ''}
                     <button type="button" data-act="hist" data-id="${id}" class="${btn}">History${pays.length ? ` (${pays.length})` : ''}</button>

@@ -1,5 +1,6 @@
 import { ISO_DATE } from './http.js';
 import { NECESSITY_VALUES, REGULARITY_VALUES, ensureBalanceSchema, pickTag } from './schema.js';
+import { recurringDate } from './recurring.js';
 import { prepareSplits, ensureCircleSchema } from './circle.js';
 
 export async function handleFinance({ env, body, userId, reply }) {
@@ -247,6 +248,15 @@ export async function handleFinance({ env, body, userId, reply }) {
     if (!ISO.test(i.startDate || '')) return balErr('Date is required.');
     if (i.dueDate && (!ISO.test(i.dueDate) || i.dueDate < i.startDate)) return balErr('Due date cannot be before the start date.');
     const note = String(i.note || '').trim().slice(0, 300) || null;
+    // Optional installments: N monthly payments, the first on firstDue. The entry's due date becomes the last one.
+    let instCount = null, instFirst = null, dueDate = i.dueDate || null;
+    if (i.installments) {
+      instCount = Number(i.installments);
+      if (!Number.isInteger(instCount) || instCount < 2 || instCount > 360) return balErr('Installments must be a whole number from 2 to 360.');
+      if (!ISO.test(i.firstDue || '') || i.firstDue < i.startDate) return balErr('First installment date cannot be before the start date.');
+      instFirst = i.firstDue;
+      dueDate = recurringDate(instFirst, 'monthly', instCount - 1);
+    }
     let txId = null;
     if (i.txId) {
       const tx = await env.DB.prepare("SELECT Transaction_ID, Type FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?").bind(i.txId, userId).first();
@@ -259,13 +269,13 @@ export async function handleFinance({ env, body, userId, reply }) {
     if (i.id) {
       const paid = await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN Kind = 'Add' THEN -Amount ELSE Amount END),0) AS t FROM Balance_Payments WHERE Item_ID = ? AND User_ID = ?").bind(i.id, userId).first();
       if (principal < (paid?.t || 0)) return balErr('Amount cannot be less than what is already paid.');
-      await env.DB.prepare("UPDATE Balance_Items SET Kind = ?, Party = ?, Principal = ?, Start_Date = ?, Due_Date = ?, Note = ?, Tx_ID = ? WHERE Item_ID = ? AND User_ID = ?")
-        .bind(i.kind, party, principal, i.startDate, i.dueDate || null, note, txId, i.id, userId).run();
+      await env.DB.prepare("UPDATE Balance_Items SET Kind = ?, Party = ?, Principal = ?, Start_Date = ?, Due_Date = ?, Note = ?, Tx_ID = ?, Inst_Count = ?, Inst_First = ? WHERE Item_ID = ? AND User_ID = ?")
+        .bind(i.kind, party, principal, i.startDate, dueDate, note, txId, instCount, instFirst, i.id, userId).run();
       return balOk({ id: i.id });
     }
     const id = crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note, Tx_ID) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, userId, i.kind, party, principal, i.startDate, i.dueDate || null, note, txId).run();
+    await env.DB.prepare("INSERT INTO Balance_Items (Item_ID, User_ID, Kind, Party, Principal, Start_Date, Due_Date, Note, Tx_ID, Inst_Count, Inst_First) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, userId, i.kind, party, principal, i.startDate, dueDate, note, txId, instCount, instFirst).run();
     return balOk({ id });
   }
 

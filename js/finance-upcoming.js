@@ -166,7 +166,7 @@ export const FinanceUpcoming = {
         const due = items.filter(i => i.date <= today && i.pending);
         const soon = items.filter(i => !(i.date <= today && i.pending));
         const bal = this.balanceAlerts ? this.balanceAlerts(today) : [];
-        const balOverdue = bal.filter(i => i.Due_Date < today).length;
+        const balOverdue = bal.filter(i => this.dueOf(i) < today).length;
 
         const badge = document.getElementById('finBellBadge');
         if (badge) {
@@ -187,12 +187,12 @@ export const FinanceUpcoming = {
         const section = (title, list) => list.length
             ? `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">${title}</p><ul class="divide-y divide-slate-100">${list.map(i => this.upcomingRow(i, today)).join('')}</ul>` : '';
         const balRows = bal.map(i => {
-            const left = this.remainingOf(i), over = i.Due_Date < today, loan = i.Kind === 'Loan';
-            const when = over ? `Overdue ${Math.round((new Date(today) - new Date(i.Due_Date)) / 86400000)}d` : i.Due_Date === today ? 'Due today' : `Due ${this.dueLabel(i.Due_Date, today)}`;
+            const left = this.remainingOf(i), dd = this.dueOf(i), over = dd < today, loan = i.Kind === 'Loan', plan = this.planOf(i);
+            const when = over ? `Overdue ${Math.round((new Date(today) - new Date(dd)) / 86400000)}d` : dd === today ? 'Due today' : `Due ${this.dueLabel(dd, today)}`;
             return `<li class="py-2.5"><button type="button" data-open-balance class="w-full flex items-center gap-3 text-left">
                 <span class="w-[72px] shrink-0 text-[11px] font-bold ${over ? 'text-red-600' : 'text-amber-600'}">${over ? '<i class="fas fa-triangle-exclamation mr-0.5"></i>' : ''}${esc(when)}</span>
-                <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(i.Party)}</span><span class="block text-[11px] text-slate-400">${loan ? 'You owe' : 'Owes you'}</span></span>
-                <span class="shrink-0 text-sm font-bold ${loan ? 'text-rose-600' : 'text-emerald-600'}">₱${this.formatMoney(left)}</span></button></li>`;
+                <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(i.Party)}</span><span class="block text-[11px] text-slate-400">${loan ? 'You owe' : 'Owes you'}${plan && plan.next ? ` · installment ${plan.next}/${plan.n}` : ''}</span></span>
+                <span class="shrink-0 text-sm font-bold ${loan ? 'text-rose-600' : 'text-emerald-600'}">₱${this.formatMoney(plan && plan.next ? plan.amount : left)}</span></button></li>`;
         }).join('');
         body.innerHTML = lottoHtml + section(`To confirm · ${due.length}`, due)
             + (bal.length ? `<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-2">Loans &amp; credit · ${bal.length}</p><ul class="divide-y divide-slate-100">${balRows}</ul>` : '')
