@@ -116,6 +116,7 @@ export const AuthManager = {
             }
         } catch (e) { /* ignore */ }
         localStorage.removeItem('teachingPortalUser');
+        window.AppLock?.disable();
         wipeUserData();
         State.currentUser = null;
         document.getElementById('loginForm')?.reset();

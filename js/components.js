@@ -288,6 +288,25 @@ export function injectComponents() {
             <button type="button" onclick="window.openChangePasswordModal()" class="w-full py-3 border-t border-slate-100 font-semibold text-sm text-slate-700 flex items-center gap-3 text-left"><i class="fas fa-lock w-5 text-center text-slate-400"></i> Change Password</button>
         </div>
 
+        <div class="py-3 border-t border-slate-100" id="appLockRow">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-lock w-5 text-center text-slate-400"></i> App lock</span>
+                <span id="appLockState" class="text-xs font-bold text-slate-400">Off</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1 pl-8">Ask for a 4-digit PIN when the app opens. Kept on this device only.</p>
+            <div class="pl-8 mt-2">
+                <button type="button" id="appLockOn" class="tap-s w-full py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700">Set a PIN</button>
+                <div id="appLockOpts" style="display:none">
+                    <label class="flex items-center justify-between gap-2 text-xs text-slate-600">Lock after leaving the app for
+                        <select id="appLockGrace" class="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white"><option value="0">right away</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <button type="button" id="appLockChange" class="tap-s py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-700">Change PIN</button>
+                        <button type="button" id="appLockOff" class="tap-s py-2 rounded-lg border border-slate-200 text-xs font-bold text-red-600">Turn off</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="py-3 border-t border-slate-100">
             <p class="text-sm font-semibold text-slate-700 flex items-center gap-3"><i class="fas fa-box-archive w-5 text-center text-slate-400"></i> Backup &amp; restore</p>
             <p class="text-[11px] text-slate-400 mt-1 pl-8">One file with your records, projects, teaching, lotto and loans. Split groups and your photo are not included.</p>

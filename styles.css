@@ -519,3 +519,10 @@ p.fk-bad[data-sum], p.fk-bad[data-paysum] { box-shadow: none; border: 0; }
 #fkCalcBar { position: fixed; left: 0; right: 0; z-index: 330; display: flex; gap: 6px; padding: 6px 8px; background: #e2e8f0; border-top: 1px solid #cbd5e1; }
 #fkCalcBar button { flex: 1; height: 38px; border-radius: 8px; background: #fff; font-size: 18px; font-weight: 700; color: #0f172a; min-height: 0 !important; box-shadow: 0 1px 0 #94a3b8; }
 #fkCalcBar button[data-k="="] { background: #2563eb; color: #fff; }
+
+/* App lock keypad */
+.applock-key { height: 64px; border-radius: 9999px; background: #fff; border: 1px solid #e2e8f0; font-size: 22px; font-weight: 700; color: #0f172a; }
+.applock-key:active { background: #e0ecff; }
+.applock-minor { background: transparent; border-color: transparent; font-size: 13px; font-weight: 600; color: #64748b; }
+.applock-dot { width: 14px; height: 14px; border-radius: 9999px; border: 2px solid #94a3b8; }
+.applock-dot.on { background: #3b82f6; border-color: #3b82f6; }
