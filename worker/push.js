@@ -1,6 +1,6 @@
 import { nullSafeDb, once } from './http.js';
 import { ensureBalanceSchema, ensurePushSchema, ensureRecurringSchema } from './schema.js';
-import { manilaToday } from './recurring.js';
+import { manilaToday, recurringDate } from './recurring.js';
 
 // ---------------------------------------------------------------------------
 // Web Push (bill + loan reminders at 08:00 and 17:00 Asia/Manila)
@@ -81,11 +81,25 @@ export async function pushCounts(env, userId) {
   } catch (e) { console.error('push bills count failed', e); }
   try {
     await ensureBalanceSchema(env);
+    // Open entries with what is paid so far; an installment plan alerts on its next installment, not the final date
     const { results } = await env.DB.prepare(
-      `SELECT b.Item_ID, b.Due_Date FROM Balance_Items b WHERE b.User_ID = ? AND b.Due_Date IS NOT NULL AND b.Due_Date <= ?
-       AND b.Principal - COALESCE((SELECT SUM(CASE WHEN p.Kind = 'Add' THEN -p.Amount ELSE p.Amount END) FROM Balance_Payments p WHERE p.Item_ID = b.Item_ID), 0) > 0.005`
-    ).bind(userId, soon).all();
-    for (const l of results || []) { loans++; keys.push(`l:${l.Item_ID}:${l.Due_Date}:${l.Due_Date < today ? 'over' : 'soon'}`); }
+      `SELECT b.Item_ID, b.Due_Date, b.Inst_Count, b.Inst_First,
+         b.Principal - COALESCE((SELECT SUM(CASE WHEN p.Kind = 'Add' THEN -p.Amount ELSE p.Amount END) FROM Balance_Payments p WHERE p.Item_ID = b.Item_ID), 0) AS Left_Amt,
+         b.Principal + COALESCE((SELECT SUM(p.Amount) FROM Balance_Payments p WHERE p.Item_ID = b.Item_ID AND p.Kind = 'Add'), 0) AS Total_Amt
+       FROM Balance_Items b WHERE b.User_ID = ? AND (b.Due_Date IS NOT NULL OR b.Inst_First IS NOT NULL)`
+    ).bind(userId).all();
+    for (const l of results || []) {
+      if (!(l.Left_Amt > 0.005)) continue;
+      let due = l.Due_Date;
+      if (l.Inst_Count > 1 && l.Inst_First) {
+        const each = Math.round(l.Total_Amt / l.Inst_Count * 100) / 100;
+        const done = Math.min(l.Inst_Count, Math.floor((l.Total_Amt - l.Left_Amt + 0.005) / each));
+        due = recurringDate(l.Inst_First, 'monthly', Math.min(done, l.Inst_Count - 1));
+      }
+      if (!due || due > soon) continue;
+      loans++;
+      keys.push(`l:${l.Item_ID}:${due}:${due < today ? 'over' : 'soon'}`);
+    }
   } catch (e) { console.error('push loans count failed', e); }
   return { bills, loans, keys };
 }
