@@ -198,6 +198,24 @@ export const FinanceReports = {
     },
 
     // ---- view -------------------------------------------------------------------------
+    // A monthly-summary notification opens the app at /?report=YYYY-MM#/finance: show that month's report, then tidy the address
+    openReportFromUrl() {
+        let m = null;
+        try { m = new URLSearchParams(window.location.search).get('report'); } catch (e) { /* ignore */ }
+        if (!m) return false;
+        try {
+            const u = new URL(window.location.href);
+            u.searchParams.delete('report');
+            history.replaceState(null, '', u.pathname + u.search + u.hash);
+        } catch (e) { /* ignore */ }
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return false;
+        this.reportMode = 'month';
+        this.reportMonth = m;
+        this.insightsTab = 'reports';
+        this.openCharts();
+        return true;
+    },
+
     renderReports(body) {
         const today = this.manilaToday();
         if (!this.reportMonth) this.reportMonth = this.insightsMonth();

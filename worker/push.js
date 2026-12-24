@@ -71,7 +71,7 @@ export async function pushCounts(env, userId) {
   const today = manilaToday();
   const soon = new Date(Date.now() + 8 * 3600 * 1000 + 3 * 86400000).toISOString().slice(0, 10);
   const keys = [];
-  let bills = 0, loans = 0, summary = null;
+  let bills = 0, loans = 0, summary = null, summaryMonth = null;
   try {
     await ensureRecurringSchema(env);
     const { results } = await env.DB.prepare(
@@ -119,11 +119,12 @@ export async function pushCounts(env, userId) {
         const net = row.Inc - row.Exp;
         const name = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][pm - 1];
         summary = `${name}: earned ${peso(row.Inc)}, spent ${peso(row.Exp)}, ${net >= 0 ? 'saved' : 'over by'} ${peso(net)}`;
+        summaryMonth = ym;
         keys.push(`m:${ym}`);
       }
     }
   } catch (e) { console.error('push summary failed', e); }
-  return { bills, loans, summary, keys };
+  return { bills, loans, summary, summaryMonth, keys };
 }
 
 export function pushText({ bills, loans, summary }) {
@@ -188,7 +189,8 @@ export async function handlePushPublic({ env, body, userId, reply }) {
     }
     const counts = await pushCounts(env, sub.User_ID);
     const text = pushText(counts) || "Nothing due right now. Tap to open.";
-    return reply({ status: "success", title: "My Finances", body: text });
+    const url = counts.summaryMonth ? `/?report=${counts.summaryMonth}#/finance` : undefined;
+    return reply({ status: "success", title: "My Finances", body: text, url });
   }
 
   return null;

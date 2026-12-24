@@ -55,6 +55,7 @@ function initApp() {
         OfflineSync.init();
         initKeyboard();
         FinanceManager.init();
+        FinanceManager.openReportFromUrl();
         
         console.log("Teaching Portal Modular Architecture Loaded Successfully");
     } catch (error) {

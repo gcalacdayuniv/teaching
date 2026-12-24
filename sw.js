@@ -43,6 +43,7 @@ self.addEventListener('push', (event) => {
     event.waitUntil((async () => {
         let title = 'My Finances';
         let body = 'Open the app to review your bills and loans.';
+        let url = '/#/finance';
         try {
             const sub = await self.registration.pushManager.getSubscription();
             if (sub) {
@@ -55,6 +56,7 @@ self.addEventListener('push', (event) => {
                 if (data && data.status === 'success') {
                     title = data.title || title;
                     body = data.body || body;
+                    if (typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')) url = data.url;
                 }
             }
         } catch (e) { /* keep the fallback text */ }
@@ -63,7 +65,7 @@ self.addEventListener('push', (event) => {
             tag: 'mf-daily',
             renotify: true,
             icon: 'https://cdn-icons-png.flaticon.com/512/3135/3135679.png',
-            data: { url: '/#/finance' }
+            data: { url }
         });
     })());
 });
