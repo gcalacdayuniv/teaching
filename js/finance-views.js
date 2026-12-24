@@ -42,6 +42,7 @@ export const FinanceViews = {
             panel.addEventListener('click', (e) => {
                 const b = e.target.closest('button[data-move]');
                 if (b) this.moveLevel(b.dataset.level, Number(b.dataset.move));
+                if (e.target.closest('#finLevelClose')) return this.toggleLevelPanel(false);
                 if (e.target.closest('#finLevelReset')) { this.levelOrder = [...DEFAULT_ORDER]; this.saveLevelOrder(); }
             });
             panel.addEventListener('pointerdown', (e) => this.startLevelDrag(e));
@@ -174,7 +175,10 @@ export const FinanceViews = {
         el.innerHTML = `
             <div class="flex items-center justify-between mb-2">
                 <p class="text-xs font-semibold text-slate-600">Group order <span class="font-normal text-slate-400">· drag <i class="fas fa-grip-vertical text-[10px]"></i> or use arrows</span></p>
-                <button type="button" id="finLevelReset" class="text-[11px] text-blue-600 font-semibold">Reset</button>
+                <span class="flex items-center gap-1">
+                    <button type="button" id="finLevelReset" class="tap-s text-[11px] text-blue-600 font-semibold px-1.5">Reset</button>
+                    <button type="button" id="finLevelClose" class="tap-s w-7 h-7 rounded-md text-slate-500 hover:bg-slate-100" aria-label="Close group order"><i class="fas fa-xmark"></i></button>
+                </span>
             </div>
             <ol id="finLevelList" class="space-y-1">${this.levelOrder.map((k, i) => `
                 <li data-level="${k}" class="flex items-center justify-between bg-slate-50 rounded-lg pl-1 pr-1 py-1 text-sm">
