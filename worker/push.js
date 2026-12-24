@@ -1,5 +1,5 @@
 import { nullSafeDb, once } from './http.js';
-import { ensureBalanceSchema, ensurePushSchema, ensureRecurringSchema } from './schema.js';
+import { ensureBalanceSchema, ensurePushSchema, ensureRecurringSchema, ensureTagsSchema } from './schema.js';
 import { manilaToday, recurringDate } from './recurring.js';
 
 // ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ export async function pushCounts(env, userId) {
   const today = manilaToday();
   const soon = new Date(Date.now() + 8 * 3600 * 1000 + 3 * 86400000).toISOString().slice(0, 10);
   const keys = [];
-  let bills = 0, loans = 0;
+  let bills = 0, loans = 0, summary = null;
   try {
     await ensureRecurringSchema(env);
     const { results } = await env.DB.prepare(
@@ -101,11 +101,34 @@ export async function pushCounts(env, userId) {
       keys.push(`l:${l.Item_ID}:${due}:${due < today ? 'over' : 'soon'}`);
     }
   } catch (e) { console.error('push loans count failed', e); }
-  return { bills, loans, keys };
+  // Monthly summary: during the first 7 days of a month, one line about the month that just ended (announced once)
+  try {
+    const day = Number(today.slice(8, 10));
+    if (day <= 7) {
+      await ensureTagsSchema(env);
+      const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+      const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+      const ym = `${py}-${String(pm).padStart(2, '0')}`;
+      const row = await env.DB.prepare(
+        `SELECT COALESCE(SUM(CASE WHEN Type = 'Income' THEN Amount ELSE 0 END), 0) AS Inc,
+                COALESCE(SUM(CASE WHEN Type = 'Expense' THEN Amount ELSE 0 END), 0) AS Exp
+         FROM Finance_Transactions WHERE User_ID = ? AND Date >= ? AND Date <= ? AND COALESCE(Exclude_From_Total, 0) = 0`
+      ).bind(userId, `${ym}-01`, `${ym}-31`).first();
+      if (row && (row.Inc > 0 || row.Exp > 0)) {
+        const peso = (n) => '₱' + Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        const net = row.Inc - row.Exp;
+        const name = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][pm - 1];
+        summary = `${name}: earned ${peso(row.Inc)}, spent ${peso(row.Exp)}, ${net >= 0 ? 'saved' : 'over by'} ${peso(net)}`;
+        keys.push(`m:${ym}`);
+      }
+    }
+  } catch (e) { console.error('push summary failed', e); }
+  return { bills, loans, summary, keys };
 }
 
-export function pushText({ bills, loans }) {
+export function pushText({ bills, loans, summary }) {
   const parts = [];
+  if (summary) parts.push(summary);
   if (bills) parts.push(`${bills} recurring bill${bills === 1 ? '' : 's'} to confirm`);
   if (loans) parts.push(`${loans} loan/credit item${loans === 1 ? '' : 's'} due soon`);
   return parts.join(' · ');
