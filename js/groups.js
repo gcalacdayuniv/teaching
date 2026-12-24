@@ -83,6 +83,7 @@ export const GroupManager = {
         this.say('');
         if (this.view === 'list') { title.textContent = ''; body.innerHTML = this.listHtml(); }
         else if (this.view === 'form') { title.textContent = this.draft.id ? 'Group settings' : 'Start a new group'; body.innerHTML = this.formHtml(); }
+        else if (this.view === 'item' && this.draft.pay) { title.textContent = this.draft.id ? 'Edit payment' : 'Record a payment'; body.innerHTML = this.payHtml(); }
         else if (this.view === 'item') { title.textContent = this.draft.id ? 'Edit expense' : 'Add an expense'; body.innerHTML = this.itemHtml(); this.sumCheck(); }
         else if (this.view === 'import') { title.textContent = 'Import expenses'; body.innerHTML = this.importHtml(); }
         else { title.textContent = this.g.name; body.innerHTML = this.detailHtml(); }
@@ -197,13 +198,22 @@ export const GroupManager = {
             const head = i.date !== last ? `<p class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">${esc(this.dayLabel(i.date))}</p>` : '';
             last = i.date;
             const openRow = this.openItem === i.id;
+            if (i.transfer) {
+                const from = i.payers[0].memberId, to = i.shares[0] ? i.shares[0].memberId : '';
+                const mineT = from === g.meId ? 'you gave' : to === g.meId ? 'you received' : '';
+                return head + `<div class="border-b border-slate-100"><button type="button" data-row="${esc(i.id)}" class="w-full text-left py-2.5 flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0" aria-hidden="true"><i class="fas fa-right-left text-xs"></i></span>
+                    <span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-800 truncate">${esc(this.name(from))} paid ${esc(this.name(to))}</span><span class="block text-xs text-slate-500 truncate">${i.title && i.title !== 'Payment' ? esc(i.title) : 'Payment'}</span></span>
+                    <span class="shrink-0 text-right"><span class="block text-sm font-extrabold text-emerald-600">${money(i.amount)}</span><span class="block text-[11px] text-slate-400">${mineT}</span></span></button>
+                    ${openRow && i.canEdit ? `<div class="pb-2.5 text-xs flex gap-4 font-bold"><button type="button" data-edititem="${esc(i.id)}" class="text-violet-700">Edit</button><button type="button" data-delitem="${esc(i.id)}" class="text-red-500">Delete</button></div>` : ''}</div>`;
+            }
             return head + `<div class="border-b border-slate-100"><button type="button" data-row="${esc(i.id)}" class="w-full text-left py-2.5 flex items-center gap-3">
                 <span class="min-w-0 flex-1"><span class="block text-sm font-bold text-slate-800 truncate">${esc(i.title)}</span><span class="block text-xs text-slate-500 truncate">Paid by ${i.payers.length === 1 ? esc(this.name(i.payers[0].memberId)) : i.payers.map((p) => `${esc(this.name(p.memberId))} ${money(p.amount)}`).join(' + ')}</span></span>
                 <span class="shrink-0 text-right"><span class="block text-sm font-extrabold text-slate-800">${money(i.amount)}</span><span class="block text-[11px] ${mine ? 'text-slate-500' : 'text-slate-300'}">${mine ? 'your share ' + money(mine.amount) : 'not in this'}</span></span></button>
                 ${openRow ? `<div class="pb-2.5 text-xs text-slate-500 space-y-1"><p>${eq || i.shares.length === 1 ? 'Split equally' : 'Split unequally'} · ${who}${eq ? ` · ${money(i.shares[0].amount)} each` : ''}</p>${cat ? `<p>Category: ${cat}</p>` : ''}
                     ${i.canEdit ? `<div class="flex gap-4 pt-0.5 font-bold"><button type="button" data-edititem="${esc(i.id)}" class="text-violet-700">Edit</button><button type="button" data-delitem="${esc(i.id)}" class="text-red-500">Delete</button></div>` : ''}</div>` : ''}</div>`;
         }).join('');
-        return `${open ? `<button type="button" data-additem class="${BTN} w-full"><i class="fas fa-plus mr-1.5"></i>Add an expense</button>` : ''}${rows || '<p class="text-sm text-slate-400 text-center py-6">No expenses yet. Add what was paid, who paid and how it is split.</p>'}`;
+        return `${open ? `<div class="flex gap-2"><button type="button" data-additem class="${BTN} flex-1"><i class="fas fa-plus mr-1.5"></i>Add an expense</button><button type="button" data-addpay class="h-10 px-4 rounded-xl border border-emerald-300 text-emerald-700 bg-white text-sm font-bold"><i class="fas fa-right-left mr-1.5"></i>Payment</button></div>` : ''}${rows || '<p class="text-sm text-slate-400 text-center py-6">No expenses yet. Add what was paid, who paid and how it is split.</p>'}`;
     },
     balancesHtml() {
         const g = this.g, open = g.status === 'open';
@@ -218,7 +228,26 @@ export const GroupManager = {
     },
 
     // ---- line item editor ----
+    // A payment: money one member handed to another (paying back a debt, or giving cash). It moves the balances but is not spending.
+    newPay(it) {
+        const g = this.g, me = g.meId || g.members[0].id, other = (g.members.find((m) => m.id !== me) || g.members[0]).id;
+        this.draft = it ? { pay: true, id: it.id, from: it.payers[0].memberId, to: it.shares[0].memberId, amount: String(it.amount), date: it.date, title: it.title === 'Payment' ? '' : it.title }
+            : { pay: true, from: me, to: other, amount: '', date: today(), title: '' };
+        this.view = 'item'; this.render();
+    },
+    payHtml() {
+        const d = this.draft, g = this.g;
+        const sel = (f, v) => `<select data-f="${f}" aria-label="${f === 'from' ? 'Who gave the money' : 'Who received it'}" class="${INP}">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === v ? 'selected' : ''}>${esc(m.name)}${m.id === g.meId ? ' (you)' : ''}</option>`).join('')}</select>`;
+        return `<div class="max-w-xl mx-auto space-y-3"><div class="${CARD} space-y-2">
+            <div><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Who gave the money</label>${sel('from', d.from)}</div>
+            <div><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Who received it</label>${sel('to', d.to)}</div>
+            <div class="flex gap-2"><input data-f="amount" data-num="calc" data-min="0.01" data-fl="Amount" data-msg="Enter the amount." required inputmode="decimal" value="${esc(d.amount)}" class="${INP} flex-1 min-w-0"><input data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" class="${INP} flex-1 min-w-0"></div>
+            <input data-f="title" data-fl="Note (optional)" maxlength="100" value="${esc(d.title)}" placeholder="Note (optional), e.g. GCash" class="${INP}">
+            <p class="text-[11px] text-slate-500">Use this when someone pays back what they owe, or hands over money. The giver is credited and the receiver owes it. It is not counted as spending and is not added to anyone's Finances.</p>
+        </div><button type="button" data-saveitem class="${BTN} w-full">Save payment</button></div>`;
+    },
     newItem(it) {
+        if (it && it.transfer) return this.newPay(it);
         const g = this.g, me = g.meId || g.members[0].id;
         this.draft = it ? { id: it.id, mainGroup: it.mainGroup || '', subs: [it.s1, it.s2, it.s3, it.s4, it.s5].map((x) => x || ''), title: it.title, amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])), val: { percent: {}, shares: {}, adjust: {} } }
             : { mainGroup: '', subs: ['', '', '', '', ''], title: '', amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {}, mode: 'equal', who: new Set(g.members.map((m) => m.id)), custom: {}, val: { percent: {}, shares: {}, adjust: {} } };
@@ -286,8 +315,9 @@ export const GroupManager = {
     },
     // A rejected expense is explained next to the part that is wrong (payments, split, or the form as a whole)
     itemError(msg) {
-        const m = String(msg || 'Could not save the expense.');
-        const el = /pay/i.test(m) && document.querySelector('#groupsBody [data-paysum]') ? document.querySelector('#groupsBody [data-paysum]')
+        const m = String(msg || 'Could not save.');
+        const el = this.draft?.pay ? document.querySelector(/different people|gave|received/i.test(m) ? '#groupsBody select[data-f="to"]' : '#groupsBody [data-f="amount"]')
+            : /pay/i.test(m) && document.querySelector('#groupsBody [data-paysum]') ? document.querySelector('#groupsBody [data-paysum]')
             : /share|split|person|people|add up/i.test(m) ? document.querySelector('#groupsBody [data-sum]') : document.querySelector('#groupsBody [data-f="amount"]');
         window.FormKit.setError(el, m);
         el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
@@ -295,6 +325,12 @@ export const GroupManager = {
     async saveItem() {
         const d = this.draft;
         if (!window.FormKit.validate(document.getElementById('groupsBody'))) return;
+        if (d.pay) {
+            if (d.from === d.to) return this.itemError('Choose two different people.');
+            const r = await post({ action: 'save_group_item', groupId: this.g.id, id: d.id, title: d.title, amount: Number(d.amount), date: d.date, transfer: { from: d.from, to: d.to } });
+            if (r.status !== 'success') { this.itemError(r.message); return; }
+            await this.refresh(); this.view = 'detail'; this.tab = 'items'; this.render(); return;
+        }
         const p = { action: 'save_group_item', groupId: this.g.id, id: d.id, title: d.title, amount: Number(d.amount), date: d.date, mainGroup: d.mainGroup, s1: d.subs[0], s2: d.subs[1], s3: d.subs[2], s4: d.subs[3], s5: d.subs[4] };
         if (d.multi) p.payers = [...d.payWho].map((memberId) => ({ memberId, amount: Number(d.payAmt[memberId]) || 0 })); else p.payer = d.payer;
         if (d.mode === 'equal') p.participants = [...d.who];
@@ -421,9 +457,11 @@ export const GroupManager = {
             await this.refresh(); return this.render();
         }
         if ('additem' in ds) return this.newItem();
+        if ('addpay' in ds) return this.newPay();
         if (ds.edititem) return this.newItem(this.g.items.find((i) => i.id === ds.edititem));
         if (ds.delitem) {
-            if (!confirm('Delete this expense?')) return;
+            const wasPay = (this.g.items.find((x) => x.id === ds.delitem) || {}).transfer;
+            if (!confirm(wasPay ? 'Delete this payment?' : 'Delete this expense?')) return;
             const r = await post({ action: 'delete_group_item', groupId: this.g.id, id: ds.delitem });
             if (r.status !== 'success') return this.say(r.message);
             await this.refresh(); return this.render();

@@ -23,7 +23,7 @@ function parseParts(text) {
 
 export function exportCsv(g) {
     const nameOf = (id) => (g.members.find((m) => m.id === id) || {}).name || '';
-    const rows = [...g.items].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((i) => {
+    const rows = g.items.filter((i) => !i.transfer).sort((a, b) => String(a.date).localeCompare(String(b.date))).map((i) => {
         const payers = i.payers || [{ memberId: i.payer, amount: i.amount }];
         const paid = payers.length === 1 ? nameOf(payers[0].memberId) : payers.map((p) => `${nameOf(p.memberId)}:${p.amount}`).join('; ');
         const amts = i.shares.map((s) => s.amount);

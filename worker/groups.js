@@ -25,8 +25,8 @@ export function ensureGroupSchema(env) {
       // Each person's saved guest list: friends without an account, reusable across groups
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS Guest_List (User_ID TEXT NOT NULL, Name TEXT NOT NULL, PRIMARY KEY (User_ID, Name))`)
     ]).then(async (r) => {
-      for (const col of ['Main_Group', 'Sub_Group_1', 'Sub_Group_2', 'Sub_Group_3', 'Sub_Group_4', 'Sub_Group_5']) {
-        try { await env.DB.prepare(`ALTER TABLE Group_Items ADD COLUMN ${col} TEXT`).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+      for (const col of ['Main_Group', 'Sub_Group_1', 'Sub_Group_2', 'Sub_Group_3', 'Sub_Group_4', 'Sub_Group_5', 'Is_Transfer INTEGER DEFAULT 0']) {
+        try { await env.DB.prepare(`ALTER TABLE Group_Items ADD COLUMN ${col.includes(' ') ? col : col + ' TEXT'}`).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
       }
       return r;
     }).catch((e) => { schemaReady = null; throw e; });
@@ -75,7 +75,7 @@ async function load(env, gid, userId) {
   if (!g) return null;
   const members = (await env.DB.prepare('SELECT Member_ID as id, User_ID as userId, Name as name FROM Group_Members WHERE Group_ID = ? ORDER BY rowid').bind(gid).all()).results.map((m) => ({ ...m, userId: m.userId ? String(m.userId) : null }));
   if (String(g.Owner) !== userId && !members.some((m) => m.userId === userId)) return null;
-  const items = (await env.DB.prepare('SELECT Item_ID as id, Title as title, Amount as amount, Date as date, Payer as payer, Created_By as createdBy, Main_Group as mainGroup, Sub_Group_1 as s1, Sub_Group_2 as s2, Sub_Group_3 as s3, Sub_Group_4 as s4, Sub_Group_5 as s5 FROM Group_Items WHERE Group_ID = ? ORDER BY Date DESC, rowid DESC').bind(gid).all()).results;
+  const items = (await env.DB.prepare('SELECT Item_ID as id, Title as title, Amount as amount, Date as date, Payer as payer, Created_By as createdBy, COALESCE(Is_Transfer, 0) as transfer, Main_Group as mainGroup, Sub_Group_1 as s1, Sub_Group_2 as s2, Sub_Group_3 as s3, Sub_Group_4 as s4, Sub_Group_5 as s5 FROM Group_Items WHERE Group_ID = ? ORDER BY Date DESC, rowid DESC').bind(gid).all()).results;
   const shares = items.length ? (await env.DB.prepare(`SELECT Item_ID as itemId, Member_ID as memberId, Amount as amount FROM Group_Shares WHERE Item_ID IN (${items.map(() => '?').join(',')})`).bind(...items.map((i) => i.id)).all()).results : [];
   const pays = items.length ? (await env.DB.prepare(`SELECT Item_ID as itemId, Member_ID as memberId, Amount as amount FROM Group_Payers WHERE Item_ID IN (${items.map(() => '?').join(',')})`).bind(...items.map((i) => i.id)).all()).results : [];
   // Items saved before several payers were possible have one payer for the full amount
@@ -137,7 +137,7 @@ function settleWipe(env, gid) {
 function view(d, userId) {
   const rec = reconcile(d.members, d.items, d.shares);
   const me = d.members.find((m) => m.userId === userId);
-  const total = r2(d.items.reduce((s, i) => s + i.amount, 0));
+  const total = r2(d.items.filter((i) => !i.transfer).reduce((s, i) => s + i.amount, 0));
   const acc = accounts(d);
   const pr = d.proposal ? {
     kind: d.proposal.kind, by: d.proposal.by === userId ? 'You' : ((d.members.find((m) => m.userId === d.proposal.by) || {}).name || 'Someone'),
@@ -178,7 +178,7 @@ export async function handleGroups(env, body, userId) {
       if (!d) continue;
       const v = view(d, userId);
       const last = d.items.reduce((m, i) => (i.date > m ? i.date : m), '') || String(d.g.Created_At || '').slice(0, 10);
-      out.push({ id: v.id, name: v.name, status: v.status, total: v.total, members: v.members.length, myNet: v.myNet, created: d.g.Created_At, lastDate: last, expenses: d.items.length, pending: v.pending ? { kind: v.pending.kind, needMe: v.pending.needMe } : null });
+      out.push({ id: v.id, name: v.name, status: v.status, total: v.total, members: v.members.length, myNet: v.myNet, created: d.g.Created_At, lastDate: last, expenses: d.items.filter((i) => !i.transfer).length, pending: v.pending ? { kind: v.pending.kind, needMe: v.pending.needMe } : null });
     }
     // Newest activity first
     out.sort((x, y) => String(y.lastDate).localeCompare(String(x.lastDate)) || String(y.created).localeCompare(String(x.created)));
@@ -352,17 +352,26 @@ export async function handleGroups(env, body, userId) {
 
 async function saveItemCore(env, d, userId, body) {
   const err = (message) => ({ status: 'error', message });
-  const title = String(body.title || '').trim().slice(0, 100);
+  const isTransfer = !!body.transfer;
+  const title = String(body.title || '').trim().slice(0, 100) || (isTransfer ? 'Payment' : '');
   const amount = r2(Number(body.amount));
   const date = String(body.date || '');
   if (!title) return err('Enter a description.');
-  const cat = { mainGroup: clean(body.mainGroup), s1: clean(body.s1), s2: clean(body.s2), s3: clean(body.s3), s4: clean(body.s4), s5: clean(body.s5) };
-  if (!cat.mainGroup) return err('Pick a main group.');
+  const cat = isTransfer ? { mainGroup: '', s1: '', s2: '', s3: '', s4: '', s5: '' } : { mainGroup: clean(body.mainGroup), s1: clean(body.s1), s2: clean(body.s2), s3: clean(body.s3), s4: clean(body.s4), s5: clean(body.s5) };
+  if (!isTransfer && !cat.mainGroup) return err('Pick a main group.');
   if (!(amount > 0) || amount > 100000000) return err('Enter the amount paid.');
   if (!DATE_RE.test(date)) return err('Pick a date.');
   const ids = new Set(d.members.map((m) => m.id));
   let payers;
-  if (Array.isArray(body.payers) && body.payers.length) {
+  let shares;
+  if (isTransfer) {
+    // Money handed from one member to another: the giver is credited, the receiver is debited, nothing is booked as spending
+    const from = String(body.transfer.from || ''), to = String(body.transfer.to || '');
+    if (!ids.has(from) || !ids.has(to)) return err('Pick who gave and who received.');
+    if (from === to) return err('Choose two different people.');
+    payers = [{ memberId: from, amount }];
+    shares = [{ memberId: to, amount }];
+  } else if (Array.isArray(body.payers) && body.payers.length) {
     payers = body.payers.map((p) => ({ memberId: String(p.memberId), amount: r2(Number(p.amount)) })).filter((p) => p.amount > 0);
     if (!payers.length || payers.some((p) => !ids.has(p.memberId))) return err('Pick who paid.');
     if (new Set(payers.map((p) => p.memberId)).size !== payers.length) return err('A payer is listed twice.');
@@ -371,8 +380,8 @@ async function saveItemCore(env, d, userId, body) {
     if (!ids.has(body.payer)) return err('Pick who paid.');
     payers = [{ memberId: body.payer, amount }];
   }
-  let shares;
-  if (Array.isArray(body.custom) && body.custom.length) {
+  if (isTransfer) { /* shares already set */ }
+  else if (Array.isArray(body.custom) && body.custom.length) {
     shares = body.custom.map((s) => ({ memberId: String(s.memberId), amount: r2(Number(s.amount)) })).filter((s) => s.amount > 0);
     if (!shares.length || shares.some((s) => !ids.has(s.memberId))) return err('Check who shares this item.');
     if (new Set(shares.map((s) => s.memberId)).size !== shares.length) return err('A person is listed twice.');
@@ -388,18 +397,20 @@ async function saveItemCore(env, d, userId, body) {
     const old = d.items.find((i) => i.id === iid);
     if (!old) return err('Item not found.');
     if (String(d.g.Owner) !== userId && old.createdBy !== userId) return err('Only the organizer or whoever added it can edit this item.');
+    if (!!old.transfer !== isTransfer) return err('A payment cannot be turned into an expense, or the other way round.');
     st.push(env.DB.prepare('UPDATE Group_Items SET Title = ?, Amount = ?, Date = ?, Payer = ?, Main_Group = ?, Sub_Group_1 = ?, Sub_Group_2 = ?, Sub_Group_3 = ?, Sub_Group_4 = ?, Sub_Group_5 = ? WHERE Item_ID = ?').bind(title, amount, date, payers[0].memberId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5, iid));
     st.push(env.DB.prepare('DELETE FROM Group_Payers WHERE Item_ID = ?').bind(iid));
     st.push(env.DB.prepare('DELETE FROM Group_Shares WHERE Item_ID = ?').bind(iid));
   } else {
     iid = uid('i');
-    st.push(env.DB.prepare('INSERT INTO Group_Items (Item_ID, Group_ID, Title, Amount, Date, Payer, Created_By, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(iid, d.g.Group_ID, title, amount, date, payers[0].memberId, userId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5));
+    st.push(env.DB.prepare('INSERT INTO Group_Items (Item_ID, Group_ID, Title, Amount, Date, Payer, Created_By, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Is_Transfer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(iid, d.g.Group_ID, title, amount, date, payers[0].memberId, userId, cat.mainGroup, cat.s1, cat.s2, cat.s3, cat.s4, cat.s5, isTransfer ? 1 : 0));
   }
   payers.forEach((p) => st.push(env.DB.prepare('INSERT INTO Group_Payers (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, p.memberId, p.amount)));
   shares.forEach((s) => st.push(env.DB.prepare('INSERT INTO Group_Shares (Item_ID, Member_ID, Amount) VALUES (?, ?, ?)').bind(iid, s.memberId, s.amount)));
   // Everyone's share lands in their own Finances right away
   const d2 = { ...d, shares: [...d.shares.filter((x) => x.itemId !== iid), ...shares.map((x) => ({ itemId: iid, memberId: x.memberId, amount: x.amount }))] };
-  st.push(...(await financeStatements(env, d2, { id: iid, title, date, ...cat })));
+  if (isTransfer) st.push(env.DB.prepare('DELETE FROM Finance_Transactions WHERE Transaction_ID LIKE ?').bind(`grp:${iid}:%`));
+  else st.push(...(await financeStatements(env, d2, { id: iid, title, date, ...cat })));
   await env.DB.batch(st);
   return { status: 'success', id: iid };
 }

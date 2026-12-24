@@ -7,9 +7,12 @@ export function summaryText(g) {
   const dates = g.items.map((i) => i.date).filter(Boolean).sort();
   const L = [`${g.name}${g.status === 'settled' ? ' - settled' : ' - not settled yet'}`];
   if (dates.length) L.push(dates[0] === dates[dates.length - 1] ? day(dates[0]) : `${day(dates[0])} to ${day(dates[dates.length - 1])}`);
-  L.push(`${g.items.length} expense${g.items.length === 1 ? '' : 's'}, ${money(g.total)} in total`, '');
+  const spend = g.items.filter((i) => !i.transfer), pays = g.items.filter((i) => i.transfer);
+  L.push(`${spend.length} expense${spend.length === 1 ? '' : 's'}, ${money(g.total)} in total`);
+  if (pays.length) L.push(`${pays.length} payment${pays.length === 1 ? '' : 's'} between members, ${money(pays.reduce((t, i) => t + i.amount, 0))}`);
+  L.push('');
   const cats = new Map();
-  g.items.forEach((i) => { const k = i.mainGroup || 'Other'; cats.set(k, (cats.get(k) || 0) + i.amount); });
+  g.items.filter((i) => !i.transfer).forEach((i) => { const k = i.mainGroup || 'Other'; cats.set(k, (cats.get(k) || 0) + i.amount); });
   if (cats.size > 1) { L.push('Spent on'); [...cats].sort((a, b) => b[1] - a[1]).slice(0, 8).forEach(([k, v]) => L.push(`- ${k}: ${money(v)}`)); L.push(''); }
   L.push('Each person (paid / share)');
   g.balances.forEach((b) => L.push(`- ${nm(b.id)}: ${money(b.paid)} / ${money(b.owed)}`));
