@@ -203,7 +203,48 @@ export const FinanceFormUi = {
             try { const dt = new DataTransfer(); dt.items.add(file); const inp = $('finFile'); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { /* attachment is optional */ }
             $('finType').value = 'Expense'; this.syncEntry(idx); this.updateSaveLabel();
             show(`${r.total != null && r.date ? 'Filled' : 'Partly filled'}: ${notes.join(' · ')}. Check it against the receipt, then save.`, r.total == null || !r.date);
+            // Several purchased lines were read: offer to log each as its own entry
+            const items = r.items || [];
+            if (items.length >= 2) {
+                const sum = Math.round(items.reduce((t, i) => t + i.amount, 0) * 100) / 100;
+                const same = r.total != null && Math.abs(sum - r.total) < 0.01;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ml-1 underline font-bold text-blue-600';
+                btn.dataset.receiptSplit = '';
+                btn.textContent = `List ${items.length} items as separate entries`;
+                btn.addEventListener('click', () => { this.splitReceiptItems(idx, r); });
+                msg.appendChild(document.createElement('br'));
+                msg.appendChild(btn);
+                const note = document.createElement('span');
+                note.className = 'text-slate-400';
+                note.textContent = same ? ' (adds up to the total)' : ` (items add up to ${peso(sum)}${r.total != null ? `, total is ${peso(r.total)}` : ''}; check)`;
+                msg.appendChild(note);
+            }
         } catch (e) { show(String(e.message || 'Could not read the receipt.') + ' You can still type it in.', true); }
+    },
+
+    // One entry per purchased line: this entry becomes item 1, the rest are added after it. The photo stays on item 1.
+    splitReceiptItems(idx, r) {
+        const items = r.items || [];
+        if (!items.length) return;
+        const fill = (i, it) => {
+            const $ = (id) => document.getElementById(`${id}_${i}`);
+            $('finType').value = 'Expense';
+            $('finAmt').value = it.amount.toFixed(2);
+            if (r.date) $('finDate').value = r.date;
+            $('finDesc').value = it.name;
+            this.syncEntry(i);
+            this.autofillFromDescription(i);
+        };
+        fill(idx, items[0]);
+        items.slice(1).forEach((it) => {
+            this.addRecordEntry();
+            fill(this.recordEntries[this.recordEntries.length - 1].idx, it);
+        });
+        this.updateSaveLabel();
+        const msg = document.getElementById(`finScanMsg_${idx}`);
+        if (msg) { msg.textContent = `Listed ${items.length} items${r.merchant ? ' from ' + r.merchant : ''}. Check each one, set its group if needed, then save.`; msg.className = 'text-[11px] mb-1.5 text-slate-500'; }
     },
 
     // "Save 3 records · ₱1,250.00" while logging; edit/duplicate keep their own wording

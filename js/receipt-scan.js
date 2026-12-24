@@ -57,9 +57,44 @@ export const ReceiptScan = {
         }
         return null;
     },
-    parse(text, todayIso) { return { total: this.total(text), date: this.date(text, todayIso), merchant: this.merchant(text) }; },
+    // The purchased lines: "NAME ... price" (the last amount on the line is that line's total). Totals, tax, cash, change and the like are skipped.
+    items(text) {
+        const skip = /sub\s*-?\s*total|total|amount\s*due|amt\s*due|balance|cash|change|tender|vat|tax|disc|service|s\.?\s*charge|tip\b|card|visa|master|gcash|maya|point|senior|pwd|exempt|zero.?rated|qty|item\s*count|invoice|receipt|\bor\s*(no|#)|\btin\b|serial|terminal|cashier|table|order|date|time|tel\b|phone|ref\b|thank|www\./i;
+        const lines = String(text).split(/\n/).map((l) => l.trim());
+        const out = [];
+        const clean = (n) => n.replace(/^[\s\d.,xX*@#:\-]+(?=[A-Za-z])/, (q) => (/^\s*\d{1,3}\s*[xX*]?\s*$/.test(q) ? q.replace(/\s+/g, '') + ' ' : '')).replace(/[^A-Za-z0-9&'.\-+ \/]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[\s.\-]+$/, '').slice(0, 50);
+        const isName = (n) => (n.match(/[A-Za-z]/g) || []).length >= 3;
+        lines.forEach((line, i) => {
+            if (!line || skip.test(line)) return;
+            MONEY.lastIndex = 0;
+            const ms = []; let m;
+            while ((m = MONEY.exec(line))) ms.push({ at: m.index + m[0].indexOf(m[1]), v: Number(m[1].replace(/,/g, '') + '.' + m[2]) });
+            if (!ms.length) return;
+            const price = ms[ms.length - 1].v;
+            if (!(price > 0)) return;
+            let name = clean(line.slice(0, ms[0].at));
+            // "2 x 25.00   50.00" under a name-only line: take the name from the line above
+            if (!isName(name) && i > 0 && lines[i - 1] && !skip.test(lines[i - 1]) && !this.amounts(lines[i - 1]).length) name = clean(lines[i - 1]);
+            if (!isName(name) || (name.match(/[A-Za-z]/g) || []).length < name.replace(/\s/g, '').length * 0.5) return;
+            if (name === name.toUpperCase()) name = name.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+            out.push({ name: name.charAt(0).toUpperCase() + name.slice(1), amount: price });
+        });
+        return out.slice(0, 40);
+    },
+    parse(text, todayIso) { return { total: this.total(text), date: this.date(text, todayIso), merchant: this.merchant(text), items: this.items(text) }; },
 
     // ---- image + OCR (reuses the ticket scanner's helpers) ----
+    // Scale by WIDTH so a long, narrow tape receipt keeps readable text (the ticket scanner caps the longest side, which would shrink a tape to mush).
+    async toCanvas(file) {
+        const bmp = await (window.createImageBitmap ? createImageBitmap(file) : new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }));
+        const w0 = bmp.width, h0 = bmp.height;
+        // aim for 1600 px wide (at most 2x up), inside ~12 megapixels and 8000 px tall
+        const scale = Math.min(1600 / w0, 2, Math.sqrt(12e6 / (w0 * h0)), 8000 / h0);
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * scale)); c.height = Math.max(1, Math.round(h0 * scale));
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, c.width, c.height);
+        return c;
+    },
+
     async scan(file, { onProgress, tesseractUrl, workerOptions, todayIso } = {}) {
         const say = (m) => onProgress && onProgress(m);
         say('Loading scanner…');
@@ -67,7 +102,7 @@ export const ReceiptScan = {
         const worker = await T.createWorker('eng', 1, workerOptions || {});
         try {
             say('Reading the receipt…');
-            const canvas = await TicketScan.toCanvas(file);
+            const canvas = await this.toCanvas(file);
             await worker.setParameters({ tessedit_pageseg_mode: '4' });
             let text = (await worker.recognize(canvas)).data.text || '';
             let r = this.parse(text, todayIso);
