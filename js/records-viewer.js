@@ -318,6 +318,9 @@ export const RecordsManager = {
         document.getElementById('recSelectRow').style.display = boxes.length ? 'flex' : 'none';
         const all = document.getElementById('selectAllRecords');
         if (all) { all.checked = boxes.length > 0 && checked.length === boxes.length; all.indeterminate = checked.length > 0 && checked.length < boxes.length; }
+        // Paid records can be edited, duplicated or deleted, but not marked paid again
+        const markPaid = document.getElementById('markPaidBtn');
+        if (markPaid) markPaid.style.display = checked.some(b => b.dataset.paid) ? 'none' : '';
         boxes.forEach(b => b.closest('[data-row]')?.classList.toggle('ring-2', b.checked));
         boxes.forEach(b => b.closest('[data-row]')?.classList.toggle('ring-blue-400', b.checked));
     },
@@ -337,8 +340,8 @@ export const RecordsManager = {
                 : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Pay ${RecordsManager.fmtDate(pd)}</span>`;
         }
         return `
-            <label data-row class="flex items-start gap-3 px-3 py-2.5 ${paid ? '' : 'cursor-pointer'} rounded-xl transition">
-                <span class="w-5 pt-0.5 shrink-0 flex justify-center">${paid ? '<i class="fas fa-circle-check text-green-500 text-sm"></i>' : `<input type="checkbox" value="${esc(r.Entry_ID)}" data-earn="${earn}" class="record-checkbox w-4 h-4 rounded text-blue-600">`}</span>
+            <label data-row class="flex items-start gap-3 px-3 py-2.5 cursor-pointer rounded-xl transition">
+                <span class="w-5 pt-0.5 shrink-0 flex justify-center"><input type="checkbox" value="${esc(r.Entry_ID)}" data-earn="${earn}" data-paid="${paid ? '1' : ''}" aria-label="Select ${esc(r.Subject_Code)} ${esc(RecordsManager.day(r.Date))}" class="record-checkbox w-4 h-4 rounded ${paid ? 'text-green-600' : 'text-blue-600'}"></span>
                 <span class="flex-1 min-w-0">
                     <span class="flex items-baseline justify-between gap-2"><span class="font-bold text-sm text-slate-800 truncate">${esc(r.Subject_Code)}</span><span class="font-bold text-sm text-slate-800 shrink-0">${RecordsManager.money(earn)}</span></span>
                     <span class="block text-[11px] text-slate-500 truncate">${RecordsManager.fmtDate(r.Date, { weekday: 'short', month: 'short', day: 'numeric' })}${t1 ? ` · ${t1}${t2 ? '–' + t2 : ''}` : ''} · ${parseFloat(r.Total_Hours || 0)} hr${parseFloat(r.Total_Hours) === 1 ? '' : 's'}</span>

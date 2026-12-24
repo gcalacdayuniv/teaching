@@ -9,6 +9,7 @@ export const RecordsEdit = {
         if (checkedBoxes.length === 0) {
             return window.Toast.show("Select at least one record to mark as paid.");
         }
+        if ([...checkedBoxes].some(b => b.dataset.paid)) return window.Toast.show("Some selected records are already paid.");
         document.getElementById('selectedPaymentDate').value = new Date().toISOString().split('T')[0];
         const modal = document.getElementById('paymentModal');
         modal.classList.remove('hidden');

@@ -449,7 +449,7 @@ export function injectComponents() {
                 <button id="deleteRecordsBtn" type="button" class="w-9 h-9 rounded-xl text-red-300 hover:bg-white/10" title="Delete selected" aria-label="Delete selected"><i class="fas fa-trash"></i></button>
             </div>
 
-            <label id="recSelectRow" style="display:none" class="flex items-center gap-2 px-1 text-xs font-semibold text-slate-500 select-none"><input type="checkbox" id="selectAllRecords" class="w-4 h-4 rounded text-blue-600"> Select all unpaid</label>
+            <label id="recSelectRow" style="display:none" class="flex items-center gap-2 px-1 text-xs font-semibold text-slate-500 select-none"><input type="checkbox" id="selectAllRecords" class="w-4 h-4 rounded text-blue-600"> Select all</label>
 
             <div id="dataTableBody" class="space-y-3"><p class="py-10 text-center text-sm text-slate-400">Loading…</p></div>
 
