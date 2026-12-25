@@ -1,86 +1,108 @@
 import { CONFIG, API } from './globals.js';
+import { esc } from './format.js';
 
-// Select several ledger rows and delete them in one go (undoable), from "Select" in a row's menu.
+// "Delete several": a checklist window of the records on screen, so many can be picked and deleted at once (undoable).
 export const FinanceSelect = {
-    selecting: false,
     selected: new Set(),
 
-    initSelect() {
-        const list = document.getElementById('financeGroupsContainer');
-        if (!list || list._selectBound) return;
-        list._selectBound = true;
-        // While selecting, a tap on a row toggles it instead of opening the editor
-        list.addEventListener('click', (e) => {
-            if (!this.selecting) return;
-            const tr = e.target.closest('tr[data-rid]');
-            if (!tr) return;
-            e.stopPropagation(); e.preventDefault();
-            if (tr.dataset.ext === '1') return window.Toast.show('This row comes from another feature and cannot be deleted here.');
-            this.toggleSelected(tr.dataset.rid);
-        }, true);
-        // Rows are re-drawn on every change: put the marks back
-        new MutationObserver(() => { if (this.selecting) this.markSelected(); }).observe(list, { childList: true, subtree: true });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.selecting) this.exitSelect(); });
+    // Called from a row's menu / swipe bar; that row starts ticked
+    enterSelect(firstId) { this.openSelectModal(firstId); },
+
+    selectableRecords() {
+        const list = (this.filtered?.transactions || this.rawData.transactions || []).filter(t => !t.isExternal && !t._pending);
+        return list.slice().sort((a, b) => String(this.getGMT8Date(b.Date)).localeCompare(String(this.getGMT8Date(a.Date))));
     },
 
-    enterSelect(firstId) {
-        this.initSelect();
-        this.selecting = true;
-        this.selected = new Set();
-        document.getElementById('financeGroupsContainer')?.classList.add('fin-selecting');
-        this.ensureSelectBar().classList.remove('hidden');
-        if (firstId) this.toggleSelected(firstId); else this.updateSelectBar();
-    },
-
-    exitSelect() {
-        this.selecting = false;
-        this.selected = new Set();
-        document.getElementById('financeGroupsContainer')?.classList.remove('fin-selecting');
-        document.getElementById('finSelectBar')?.classList.add('hidden');
-        this.markSelected();
-    },
-
-    toggleSelected(id) {
-        if (this.selected.has(id)) this.selected.delete(id); else this.selected.add(id);
-        this.markSelected();
-        this.updateSelectBar();
-    },
-
-    markSelected() {
-        document.querySelectorAll('#financeGroupsContainer tr[data-rid]').forEach((tr) => {
-            const on = this.selecting && this.selected.has(tr.dataset.rid);
-            if (on) { if (tr.dataset.sel !== '1') tr.dataset.sel = '1'; } else if (tr.dataset.sel) delete tr.dataset.sel;
-        });
-    },
-
-    ensureSelectBar() {
-        let bar = document.getElementById('finSelectBar');
-        if (bar) return bar;
-        document.body.insertAdjacentHTML('beforeend', `
-            <div id="finSelectBar" role="toolbar" aria-label="Selected records" class="hidden fixed left-2 right-2 z-[96] bg-slate-800 text-white rounded-2xl shadow-2xl px-2 py-2 flex items-center gap-1" style="bottom:calc(env(safe-area-inset-bottom,0px) + 76px)">
-                <span id="finSelectCount" class="flex-1 min-w-0 pl-2 text-sm font-bold truncate" role="status" aria-live="polite"></span>
-                <button type="button" id="finSelectAll" class="tap-s h-9 px-3 rounded-xl text-xs font-bold hover:bg-white/10">Select all</button>
-                <button type="button" id="finSelectDelete" class="tap-s h-9 px-3 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-500 disabled:opacity-40"><i class="fas fa-trash-can mr-1"></i>Delete</button>
-                <button type="button" id="finSelectCancel" class="tap-s w-9 h-9 rounded-xl hover:bg-white/10" aria-label="Cancel selecting"><i class="fas fa-xmark"></i></button>
+    openSelectModal(firstId) {
+        this._selAll = this.selectableRecords();
+        this.selected = new Set(firstId ? [String(firstId)] : []);
+        let m = document.getElementById('finSelectModal');
+        if (!m) {
+            document.body.insertAdjacentHTML('beforeend', `
+            <div id="finSelectModal" class="hidden fixed inset-0 z-[110] bg-slate-900/50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="finSelTitle">
+                <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col" style="max-height:88vh">
+                    <div class="flex items-center justify-between px-4 pt-4 pb-2">
+                        <h3 id="finSelTitle" class="text-base font-extrabold text-slate-800">Delete several records</h3>
+                        <button type="button" id="finSelClose" class="tap-s w-9 h-9 rounded-full hover:bg-slate-100 text-slate-500" aria-label="Close"><i class="fas fa-xmark"></i></button>
+                    </div>
+                    <div class="px-4 pb-2 flex gap-2">
+                        <input id="finSelSearch" type="search" placeholder="Search records" class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-200 text-sm" aria-label="Search records">
+                        <button type="button" id="finSelAll" class="h-10 px-3 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 whitespace-nowrap">Select all</button>
+                    </div>
+                    <p class="px-4 pb-1 text-[11px] text-slate-400">Shows the records in the current filter.</p>
+                    <div id="finSelList" class="flex-1 overflow-y-auto px-2 border-y border-slate-100" style="min-height:120px"></div>
+                    <div class="p-3 flex gap-2" style="padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px)">
+                        <button type="button" id="finSelCancel" class="flex-1 h-11 rounded-xl border border-slate-200 text-sm font-bold text-slate-600">Cancel</button>
+                        <button type="button" id="finSelDelete" class="flex-[2] h-11 rounded-xl bg-red-600 text-white text-sm font-bold disabled:opacity-40"><i class="fas fa-trash-can mr-1.5"></i><span id="finSelDeleteText">Delete</span></button>
+                    </div>
+                </div>
             </div>`);
-        bar = document.getElementById('finSelectBar');
-        document.getElementById('finSelectAll').addEventListener('click', () => {
-            const rows = [...document.querySelectorAll('#financeGroupsContainer tr[data-rid]')].filter(tr => tr.dataset.ext !== '1');
-            const all = rows.every(tr => this.selected.has(tr.dataset.rid));
-            rows.forEach(tr => { if (all) this.selected.delete(tr.dataset.rid); else this.selected.add(tr.dataset.rid); });
-            this.markSelected(); this.updateSelectBar();
-        });
-        document.getElementById('finSelectDelete').addEventListener('click', () => this.deleteSelected());
-        document.getElementById('finSelectCancel').addEventListener('click', () => this.exitSelect());
-        return bar;
+            m = document.getElementById('finSelectModal');
+            const close = () => this.closeSelectModal();
+            m.addEventListener('click', (e) => { if (e.target === m) close(); });
+            document.getElementById('finSelClose').addEventListener('click', close);
+            document.getElementById('finSelCancel').addEventListener('click', close);
+            document.getElementById('finSelSearch').addEventListener('input', () => this.renderSelectList());
+            document.getElementById('finSelList').addEventListener('change', (e) => {
+                const cb = e.target.closest('input[data-sel-id]'); if (!cb) return;
+                if (cb.checked) this.selected.add(cb.dataset.selId); else this.selected.delete(cb.dataset.selId);
+                this.updateSelectCount();
+            });
+            document.getElementById('finSelAll').addEventListener('click', () => {
+                const ids = this.visibleSelectIds();
+                const all = ids.length && ids.every(id => this.selected.has(id));
+                ids.forEach(id => { if (all) this.selected.delete(id); else this.selected.add(id); });
+                this.renderSelectList();
+            });
+            document.getElementById('finSelDelete').addEventListener('click', () => this.deleteSelected());
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.classList.contains('hidden')) close(); });
+        }
+        document.getElementById('finSelSearch').value = '';
+        m.classList.remove('hidden');
+        this.renderSelectList();
+        const first = firstId && m.querySelector(`input[data-sel-id="${CSS.escape(String(firstId))}"]`);
+        first?.closest('label')?.scrollIntoView({ block: 'center' });
     },
 
-    updateSelectBar() {
+    closeSelectModal() {
+        document.getElementById('finSelectModal')?.classList.add('hidden');
+        this.selected = new Set();
+    },
+
+    selectRowsShown() {
+        const q = (document.getElementById('finSelSearch')?.value || '').trim().toLowerCase();
+        const rows = this._selAll || [];
+        if (!q) return rows;
+        return rows.filter(t => [t.Description, t.Main_Group, t.Sub_Group_1, t.Sub_Group_2, t.Type, t.Date, t.Amount].join(' ').toLowerCase().includes(q));
+    },
+
+    recordKey(t) { return String(t.ID || t.id || t.Entry_ID || t.Transaction_ID || t.Record_ID || t.transaction_id); },
+    visibleSelectIds() { return this.selectRowsShown().map(t => this.recordKey(t)); },
+
+    renderSelectList() {
+        const box = document.getElementById('finSelList');
+        const rows = this.selectRowsShown();
+        box.innerHTML = rows.length ? rows.map((t) => {
+            const id = this.recordKey(t), inc = t.Type === 'Income';
+            const what = t.Description || t.Main_Group || '(no description)';
+            const sub = [this.getGMT8Date(t.Date), t.Main_Group].filter(Boolean).join(' · ');
+            return `<label class="flex items-center gap-3 px-2 py-2.5 rounded-xl hover:bg-slate-50 cursor-pointer">
+                <input type="checkbox" data-sel-id="${esc(id)}" class="w-5 h-5 shrink-0 accent-red-600" ${this.selected.has(id) ? 'checked' : ''}>
+                <span class="flex-1 min-w-0"><span class="block text-sm font-semibold text-slate-800 truncate">${esc(what)}</span><span class="block text-[11px] text-slate-400 truncate">${esc(sub)}</span></span>
+                <span class="text-sm font-bold shrink-0 ${inc ? 'text-emerald-600' : 'text-slate-700'}">${inc ? '+' : '-'}₱${this.formatMoney(Math.abs(parseFloat(t.Amount) || 0))}</span>
+            </label>`;
+        }).join('') : '<p class="text-center text-sm text-slate-400 py-10">No records to show.</p>';
+        this.updateSelectCount();
+    },
+
+    updateSelectCount() {
         const n = this.selected.size;
-        const c = document.getElementById('finSelectCount');
-        if (c) c.textContent = n ? `${n} selected` : 'Tap rows to select';
-        const d = document.getElementById('finSelectDelete');
+        const d = document.getElementById('finSelDelete');
         if (d) d.disabled = !n;
+        const t = document.getElementById('finSelDeleteText');
+        if (t) t.textContent = n ? `Delete ${n} record${n === 1 ? '' : 's'}` : 'Delete';
+        const all = document.getElementById('finSelAll');
+        if (all) { const ids = this.visibleSelectIds(); all.textContent = ids.length && ids.every(id => this.selected.has(id)) ? 'Clear all' : 'Select all'; }
     },
 
     async deleteSelected() {
@@ -92,7 +114,7 @@ export const FinanceSelect = {
         try {
             const res = await API.post(CONFIG.ENDPOINTS.POST_ACTION, { action: 'delete_finance_records', ids });
             if (res.status !== 'success') throw new Error(res.message || 'Could not delete.');
-            this.exitSelect();
+            this.closeSelectModal();
             let currentIds = ids;
             if (payloads.length) {
                 this.pushHistory({

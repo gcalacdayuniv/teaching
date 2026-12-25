@@ -527,9 +527,3 @@ p.fk-bad[data-sum], p.fk-bad[data-paysum] { box-shadow: none; border: 0; }
 .applock-dot { width: 14px; height: 14px; border-radius: 9999px; border: 2px solid #94a3b8; }
 .applock-dot.on { background: #3b82f6; border-color: #3b82f6; }
 
-/* Selecting several ledger rows */
-.fin-selecting tr[data-rid] { cursor: pointer; }
-tr[data-rid][data-sel="1"] { background: #dbeafe !important; box-shadow: inset 4px 0 0 #2563eb; }
-.fin-selecting tr[data-rid]:not([data-ext="1"]) td:first-child::before { content: "\25CB"; color: #94a3b8; margin-right: 6px; font-size: 14px; }
-tr[data-rid][data-sel="1"] td:first-child::before { content: "\2714"; color: #2563eb; }
-.fin-selecting { padding-bottom: 96px; }
