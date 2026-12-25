@@ -68,12 +68,13 @@ export const FinanceSwipe = {
                 this.closeSwipeBar();
                 if (b.dataset.swipe === 'edit') this.editRecord(rid);
                 else if (b.dataset.swipe === 'duplicate') this.duplicateRecord(rid);
+                else if (b.dataset.swipe === 'select') this.enterSelect(rid);
                 else this.deleteRecord(rid);
             });
         }
         const btn = (act, icon, label, cls) => `<button type="button" data-swipe="${act}" class="${cls} text-white w-16 py-2 flex flex-col items-center justify-center gap-1 text-[11px] font-bold"><i class="fas ${icon} text-sm"></i>${label}</button>`;
         bar.innerHTML = btn('edit', 'fa-pen', 'Edit', 'bg-blue-500')
-            + (external ? '' : btn('duplicate', 'fa-copy', 'Copy', 'bg-emerald-600') + btn('delete', 'fa-trash-can', 'Delete', 'bg-red-600'));
+            + (external ? '' : btn('duplicate', 'fa-copy', 'Copy', 'bg-emerald-600') + btn('select', 'fa-square-check', 'Select', 'bg-slate-600') + btn('delete', 'fa-trash-can', 'Delete', 'bg-red-600'));
         bar.dataset.rid = id;
         bar.classList.remove('hidden');
         bar.classList.add('flex');

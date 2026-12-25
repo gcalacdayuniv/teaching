@@ -203,6 +203,8 @@ export const SCHEMA_GUARDS = {
   get_finance_ledger: ensureTagsSchema,
   add_finance_records: ensureTagsSchema,
   get_projects: ensureTagsSchema,
+  delete_finance_records: ensureTagsSchema,
+  delete_project: async (env) => { await ensureTagsSchema(env); await ensureRecurringSchema(env); },
   get_project_ledger: ensureTagsSchema,
   set_project_excluded: ensureTagsSchema,
   get_recurring: ensureTagsSchema,

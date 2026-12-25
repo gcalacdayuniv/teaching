@@ -21,6 +21,7 @@ import { FinanceTemplates } from './finance-templates.js';
 import { FinanceUpcoming } from './finance-upcoming.js';
 import { FinanceSearch } from './finance-search.js';
 import { FinanceSwipe } from './finance-swipe.js';
+import { FinanceSelect } from './finance-select.js';
 import { FinanceReports } from './finance-reports.js';
 import { FinanceCollapse } from './finance-collapse.js';
 import { FinanceSettings } from './finance-settings.js';
@@ -58,6 +59,7 @@ export const FinanceManager = {
     ...FinanceUpcoming,
     ...FinanceSearch,
     ...FinanceSwipe,
+    ...FinanceSelect,
     ...FinanceReports,
     ...FinanceCollapse,
     ...FinanceSettings,

@@ -138,6 +138,49 @@ export async function handleFinance({ env, body, userId, reply }) {
     return reply({ status: "success" });
   }
 
+  // Delete many records at once (same loan handling as a single delete)
+  if (body.action === 'delete_finance_records') {
+    const ids = Array.isArray(body.ids) ? [...new Set(body.ids.map(String))].filter(Boolean) : [];
+    if (!ids.length) return reply({ status: "error", message: "Nothing selected." });
+    if (ids.length > 500) return reply({ status: "error", message: "Select up to 500 records at a time." });
+    try { await ensureBalanceSchema(env); } catch (e) { console.error('balance schema failed', e); }
+    for (let i = 0; i < ids.length; i += 40) {
+      const part = ids.slice(i, i + 40), st = [];
+      for (const id of part) {
+        st.push(env.DB.prepare("DELETE FROM Balance_Items WHERE Tx_ID = ? AND User_ID = ? AND NOT EXISTS (SELECT 1 FROM Balance_Payments p WHERE p.Item_ID = Balance_Items.Item_ID)").bind(id, userId));
+        st.push(env.DB.prepare("UPDATE Balance_Items SET Tx_ID = NULL WHERE Tx_ID = ? AND User_ID = ?").bind(id, userId));
+        st.push(env.DB.prepare("DELETE FROM Finance_Transactions WHERE Transaction_ID = ? AND User_ID = ?").bind(id, userId));
+      }
+      await env.DB.batch(st);
+    }
+    return reply({ status: "success", count: ids.length });
+  }
+
+  // Delete a whole project: with its records, or keep the records and just remove the project
+  if (body.action === 'delete_project') {
+    const pid = String(body.projectId || '');
+    const proj = await env.DB.prepare("SELECT Project_ID FROM Projects WHERE Project_ID = ? AND User_ID = ?").bind(pid, userId).first();
+    if (!proj) return reply({ status: "error", message: "Project not found." });
+    let count = 0;
+    try { await ensureBalanceSchema(env); } catch (e) { console.error('balance schema failed', e); }
+    const st = [];
+    if (!body.keepRecords) {
+      const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM Finance_Transactions WHERE Project_ID = ? AND User_ID = ?").bind(pid, userId).first();
+      count = c ? c.n : 0;
+      const inProject = "(SELECT Transaction_ID FROM Finance_Transactions WHERE Project_ID = ? AND User_ID = ?)";
+      st.push(env.DB.prepare(`DELETE FROM Balance_Items WHERE User_ID = ? AND Tx_ID IN ${inProject} AND NOT EXISTS (SELECT 1 FROM Balance_Payments p WHERE p.Item_ID = Balance_Items.Item_ID)`).bind(userId, pid, userId));
+      st.push(env.DB.prepare(`UPDATE Balance_Items SET Tx_ID = NULL WHERE User_ID = ? AND Tx_ID IN ${inProject}`).bind(userId, pid, userId));
+      st.push(env.DB.prepare("DELETE FROM Finance_Transactions WHERE Project_ID = ? AND User_ID = ?").bind(pid, userId));
+    } else {
+      st.push(env.DB.prepare("UPDATE Finance_Transactions SET Project_ID = NULL WHERE Project_ID = ? AND User_ID = ?").bind(pid, userId));
+    }
+    // Recurring rules that pointed at the project keep running, just without it
+    st.push(env.DB.prepare("UPDATE Recurring_Transactions SET Project_ID = NULL WHERE Project_ID = ? AND User_ID = ?").bind(pid, userId));
+    st.push(env.DB.prepare("DELETE FROM Projects WHERE Project_ID = ? AND User_ID = ?").bind(pid, userId));
+    await env.DB.batch(st);
+    return reply({ status: "success", deleted: count, kept: !!body.keepRecords });
+  }
+
   // ---------- Budgets ----------
   if (body.action === 'get_settings') {
     if (!userId) return reply({ status: "error", message: "Not signed in." });

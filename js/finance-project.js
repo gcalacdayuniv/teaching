@@ -24,6 +24,10 @@ export const FinanceProject = {
                         <button type="button" id="projOptExport" class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700"><i class="fas fa-file-export mr-1.5 text-sky-600"></i>Export</button>
                         <button type="button" id="projOptImport" class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700"><i class="fas fa-file-import mr-1.5 text-emerald-600"></i>Import</button>
                     </div>
+                    <div class="px-4 pb-4 flex gap-2">
+                        <button type="button" id="projOptRemove" class="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 leading-tight">Remove project<br><span class="font-medium text-slate-400">keep records</span></button>
+                        <button type="button" id="projOptDelete" class="flex-1 h-10 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-600 leading-tight"><i class="fas fa-trash-can mr-1"></i>Delete project<br><span class="font-medium text-red-400">and records</span></button>
+                    </div>
                 </div>
             </div>`);
             m = document.getElementById('projectOptionsPop');
@@ -32,6 +36,8 @@ export const FinanceProject = {
             document.getElementById('projOptSplit').addEventListener('change', () => { this.toggleProjectSplit(this._optProject, true); });
             document.getElementById('projOptDate').addEventListener('change', () => { this.toggleProjectByDate(this._optProject, true); });
             document.getElementById('projOptCounted').addEventListener('change', async () => { await this.toggleProjectExcluded(this._optProject, true); this.syncProjectOptions(); });
+            document.getElementById('projOptRemove').addEventListener('click', () => this.deleteProject(this._optProject, true));
+            document.getElementById('projOptDelete').addEventListener('click', () => this.deleteProject(this._optProject, false));
             document.getElementById('projOptExport').addEventListener('click', () => this.exportProject(this._optProject));
             document.getElementById('projOptImport').addEventListener('click', () => { const pid = this._optProject; this.closeProjectOptions(); this.openImportModal(pid); });
             window.addEventListener('resize', () => this.placeProjectOptions());

@@ -62,13 +62,14 @@ export const FinanceViews = {
         }
         const item = (act, icon, color, label) => `<button type="button" data-act="${act}" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 flex items-center gap-3 text-sm font-semibold text-slate-700"><i class="fas ${icon} w-4 text-center ${color}"></i>${label}</button>`;
         menu.innerHTML = item('edit', 'fa-pen', 'text-blue-500', 'Edit')
-            + (external ? '' : item('duplicate', 'fa-copy', 'text-emerald-600', 'Duplicate') + item('recurring', 'fa-rotate', 'text-amber-500', 'Make recurring'));
+            + (external ? '' : item('duplicate', 'fa-copy', 'text-emerald-600', 'Duplicate') + item('recurring', 'fa-rotate', 'text-amber-500', 'Make recurring') + item('select', 'fa-square-check', 'text-slate-500', 'Select several'));
         menu.onclick = (e) => {
             const b = e.target.closest('button[data-act]');
             if (!b) return;
             menu.classList.add('hidden');
             if (b.dataset.act === 'edit') this.editRecord(id);
             else if (b.dataset.act === 'duplicate') this.duplicateRecord(id);
+            else if (b.dataset.act === 'select') this.enterSelect(id);
             else this.openRecurringFromRecord(id);
         };
         menu.classList.remove('hidden');
