@@ -6,14 +6,14 @@ const SHEETJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.ful
 export const HEADER_ALIASES = {
     date: ['date', 'transactiondate'],
     type: ['type', 'transactiontype'],
-    amount: ['amount', 'total', 'value'],
+    amount: ['amount', 'total', 'value', 'cost', 'price', 'amt'],
     group: ['maingroup', 'group', 'category'],
     sub1: ['subgroup1', 'sub1', 'subgroup'],
     sub2: ['subgroup2', 'sub2'],
     sub3: ['subgroup3', 'sub3'],
     sub4: ['subgroup4', 'sub4'],
     sub5: ['subgroup5', 'sub5'],
-    desc: ['description', 'desc', 'details', 'particulars', 'notes'],
+    desc: ['description', 'desc', 'details', 'particulars', 'notes', 'item', 'name', 'title', 'expense'],
     project: ['project', 'projectname', 'event'],
     regularity: ['regularity', 'regular', 'recurrence'],
     necessity: ['necessity', 'needwant', 'needorwant', 'needswants', 'need'],
@@ -21,10 +21,21 @@ export const HEADER_ALIASES = {
 };
 export const normHeader = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+// Excel in many regions saves CSV with ; (or tabs) instead of commas: look at the header line and pick the one used most
+function sniffDelimiter(text) {
+    const first = text.split(/\r\n|\n|\r/, 1)[0] || '';
+    let best = ',', bestN = 0, q = false;
+    const n = { ',': 0, ';': 0, '\t': 0 };
+    for (const ch of first) { if (ch === '"') q = !q; else if (!q && ch in n) n[ch]++; }
+    for (const d of [',', ';', '\t']) if (n[d] > bestN) { best = d; bestN = n[d]; }
+    return best;
+}
+
 export function parseCSV(text) {
     const rows = [];
     let row = [], cell = '', inQuotes = false;
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    const delim = sniffDelimiter(text);
 
     for (let i = 0; i < text.length; i++) {
         const ch = text[i];
@@ -35,7 +46,7 @@ export function parseCSV(text) {
             } else cell += ch;
         } else if (ch === '"') {
             inQuotes = true;
-        } else if (ch === ',') {
+        } else if (ch === delim) {
             row.push(cell); cell = '';
         } else if (ch === '\n' || ch === '\r') {
             if (ch === '\r' && text[i + 1] === '\n') i++;
@@ -143,7 +154,7 @@ export const FinanceImport = {
                             <span id="finImportFileName" class="text-sm font-semibold text-slate-700 break-all">Choose a CSV or Excel file</span>
                             <span class="text-[11px] text-slate-400">.csv, .xlsx, .xls</span>
                         </label>
-                        <input type="file" id="finImportFile" accept=".csv,.xlsx,.xls" class="hidden">
+                        <input type="file" id="finImportFile" accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
                         <div class="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
                             <div class="flex items-center gap-2">
                                 <label for="finImportDateFormat" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Date format</label>

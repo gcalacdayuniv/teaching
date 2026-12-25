@@ -52,14 +52,16 @@ export function templateCsv() {
 }
 
 export async function readFile(file) {
-    const ext = file.name.split('.').pop().toLowerCase();
-    if (ext === 'csv') return parseCSV(await file.text());
-    if (ext === 'xlsx' || ext === 'xls') {
+    const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+    const type = String(file.type || '').toLowerCase();
+    // Phones sometimes hand over a CSV with no extension or an odd one: go by the type too
+    if (['csv', 'tsv', 'txt'].includes(ext) || /csv|text\/plain|comma-separated/.test(type)) return parseCSV(await file.text());
+    if (ext === 'xlsx' || ext === 'xls' || /spreadsheetml|ms-excel/.test(type)) {
         await loadSheetJS();
         const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
         return window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
     }
-    throw new Error('Unsupported file type. Use .csv, .xlsx or .xls.');
+    throw new Error('Unsupported file type. Use a .csv, .xlsx or .xls file.');
 }
 
 // matrix -> [{ line, errors[], item }] ready for the import_group_items action
@@ -72,8 +74,9 @@ export function parseRows(matrix, g, fmt = 'mdy') {
         const n = normHeader(h);
         for (const [field, aliases] of Object.entries({ ...HEADER_ALIASES, ...EXTRA })) if (aliases.includes(n) && map[field] === undefined) map[field] = i;
     });
-    const missing = ['date', 'amount', 'group'].filter((f) => map[f] === undefined);
-    if (missing.length) throw new Error('Missing required column(s): ' + missing.map((m) => ({ date: 'Date', amount: 'Amount', group: 'Main Group' }[m])).join(', '));
+    // Main Group is optional here: a plain list of expenses (Date, Description, Amount) imports under "Other"
+    const missing = ['date', 'amount'].filter((f) => map[f] === undefined);
+    if (missing.length) throw new Error('Missing required column(s): ' + missing.map((m) => ({ date: 'Date', amount: 'Amount' }[m])).join(', ') + `. Found: ${nonEmpty[0].map((h) => String(h).trim()).filter(Boolean).slice(0, 8).join(', ') || 'nothing'}`);
 
     const byName = new Map(g.members.map((m) => [m.name.trim().toLowerCase(), m.id]));
     const who = (name) => (/^(me|you|i|myself)$/i.test(name) ? g.meId : byName.get(name.toLowerCase()));
@@ -89,8 +92,7 @@ export function parseRows(matrix, g, fmt = 'mdy') {
         const type = text(get(row, 'type')).toLowerCase();
         if (['income', 'in', 'credit', 'cr'].includes(type)) errors.push('Income cannot be split');
         amount = isNaN(amount) ? 0 : r2(Math.abs(amount));
-        const mainGroup = text(get(row, 'group'));
-        if (!mainGroup) errors.push('Missing main group');
+        const mainGroup = text(get(row, 'group')) || 'Other';
         const title = (text(get(row, 'desc')) || mainGroup).slice(0, 100);
 
         const item = { groupId: g.id, title, amount, date, mainGroup, s1: text(get(row, 'sub1')), s2: text(get(row, 'sub2')), s3: text(get(row, 'sub3')), s4: text(get(row, 'sub4')), s5: text(get(row, 'sub5')) };
