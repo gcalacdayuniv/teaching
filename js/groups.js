@@ -156,7 +156,13 @@ export const GroupManager = {
         const tabs = ['items', 'balances'].map((t) => `<button type="button" data-tab="${t}" class="flex-1 py-2 rounded-lg text-sm font-bold ${this.tab === t ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}">${t === 'items' ? `Expenses · ${g.items.length}` : 'Balances'}</button>`).join('');
         const head = `<div class="${CARD} flex items-center justify-between"><div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total group spending${open ? '' : ' · Settled'}</p><p class="text-xl font-extrabold text-slate-800">${money(g.total)}</p></div>
             <div class="text-right">${this.netChip(g.myNet)}<button type="button" data-rename class="block mt-1 text-xs font-bold text-violet-700 ml-auto"><i class="fas fa-pen mr-1"></i>Rename</button><button type="button" data-people class="block mt-1 text-xs font-bold text-violet-700 ml-auto"><i class="fas fa-user-group mr-1"></i>${g.members.length} people</button></div></div>`;
-        return `<div class="max-w-xl mx-auto space-y-3">${head}${this.pendingHtml()}<div class="flex gap-1 bg-slate-100 rounded-xl p-1">${tabs}</div>${this.tab === 'items' ? this.itemsHtml() : this.balancesHtml()}${this.footerHtml()}</div>`;
+        return `<div class="max-w-xl mx-auto space-y-3">${head}${this.pendingHtml()}${this.projectHtml()}<div class="flex gap-1 bg-slate-100 rounded-xl p-1">${tabs}</div>${this.tab === 'items' ? this.itemsHtml() : this.balancesHtml()}${this.footerHtml()}</div>`;
+    },
+    // Per person: file this group's shares under a project in my Finances, or as ordinary (non-project) expenses
+    projectHtml() {
+        const g = this.g; if (!g.meId) return '';
+        return `<label class="${CARD} flex items-start gap-3 cursor-pointer"><input type="checkbox" data-asproject class="w-5 h-5 mt-0.5 accent-violet-600 shrink-0" ${g.asProject ? 'checked' : ''}>
+            <span class="text-xs text-slate-600"><b class="text-slate-800 text-sm">File under a project in my Finances</b><br>${g.asProject ? 'My share of each expense goes into a project named after this group. Untick to book it as ordinary expenses instead.' : 'My share is booked as ordinary expenses, not in any project.'}</span></label>`;
     },
     // A delete / reopen request that needs every member with an account to agree
     pendingHtml() {
@@ -251,6 +257,7 @@ export const GroupManager = {
         const g = this.g, me = g.meId || g.members[0].id;
         this.draft = it ? { id: it.id, mainGroup: it.mainGroup || '', subs: [it.s1, it.s2, it.s3, it.s4, it.s5].map((x) => x || ''), title: it.title, amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])), val: { percent: {}, shares: {}, adjust: {} } }
             : { mainGroup: '', subs: ['', '', '', '', ''], title: '', amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {}, mode: 'equal', who: new Set(g.members.map((m) => m.id)), custom: {}, val: { percent: {}, shares: {}, adjust: {} } };
+        this.scan = null;
         this.draft.subShown = Math.max(1, ...this.draft.subs.map((x, n) => (x ? n + 1 : 0)));
         this.view = 'item'; this.render();
     },
@@ -274,6 +281,7 @@ export const GroupManager = {
         return `<div class="max-w-xl mx-auto space-y-3">
             <div class="${CARD} space-y-2">
                 <input data-f="title" data-fl="Description (e.g. Hotel)" data-msg="Describe the expense." required value="${esc(d.title)}" maxlength="100" class="${INP}">
+                ${d.id ? '' : this.scanHtml()}
                 <div class="flex gap-2"><input data-f="amount" data-num="calc" data-min="0.01" data-fl="Amount" data-msg="Enter the amount." required value="${esc(d.amount)}" class="${INP} flex-1 min-w-0"><input data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" class="${INP} flex-1 min-w-0"></div>
                 <div class="flex gap-2"><input data-f="mainGroup" list="dl_MainGroup" data-fl="Main group" data-msg="Pick a main group, like Food or Travel." required value="${esc(d.mainGroup)}" maxlength="80" autocomplete="off" class="${INP} flex-1 min-w-0"></div>
                 ${Array.from({ length: d.subShown }, (_, n) => `<div class="flex items-center gap-1.5"><i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i><input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" data-fl="Sub-group ${n + 1}" autocomplete="off" class="${INP} flex-1 min-w-0"></div>`).join('')}
@@ -285,6 +293,49 @@ export const GroupManager = {
                 <div class="flex flex-wrap gap-1 text-[11px] font-bold mb-1" role="group" aria-label="How to split">${MODES.map(([k, l]) => `<button type="button" data-mode="${k}" aria-pressed="${d.mode === k}" class="tap-s px-2.5 py-1 rounded-lg ${d.mode === k ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${l}</button>`).join('')}</div>
                 <div class="divide-y divide-slate-100">${people}</div><p data-sum class="mt-1 text-[11px] text-slate-500"></p></div>
             <button type="button" data-saveitem class="${BTN} w-full">Save</button></div>`;
+    },
+    // Receipt photo: fills description, amount and date, and can list every purchased line as its own expense
+    scanHtml() {
+        const sc = this.scan || {};
+        const list = sc.items && sc.items.length >= 2 ? `<br><button type="button" data-scanlist class="underline font-bold text-violet-700">List ${sc.items.length} items as separate expenses</button> <span class="text-slate-400">${sc.same ? '(adds up to the total)' : '(items add up to ' + money(sc.sum) + (sc.total != null ? ', total is ' + money(sc.total) : '') + '; check)'}</span>` : '';
+        return `<div><label class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-dashed border-violet-300 text-xs font-bold text-violet-700 cursor-pointer"><i class="fas fa-camera"></i>Scan a receipt<input type="file" accept="image/*" data-scanfile class="hidden"></label>
+            <p data-scanmsg role="status" class="mt-1 text-[11px] ${sc.bad ? 'text-amber-700' : 'text-slate-500'}">${esc(sc.msg || '')}${list}</p></div>`;
+    },
+    async scanReceipt(file) {
+        const d = this.draft, say = (t, bad) => { this.scan = { ...(this.scan || {}), msg: t, bad: !!bad }; const el = document.querySelector('#groupsBody [data-scanmsg]'); if (el) { el.textContent = t; el.className = 'mt-1 text-[11px] ' + (bad ? 'text-amber-700' : 'text-slate-500'); } };
+        this.scan = null; say('Reading the receipt… the first scan downloads the reader (a few MB).');
+        try {
+            const { ReceiptScan } = await import('./receipt-scan.js');
+            const r = await ReceiptScan.scan(file, { onProgress: (t) => say(t) });
+            if (this.draft !== d) return;
+            const notes = [];
+            if (r.total != null) { d.amount = r.total.toFixed(2); notes.push(money(r.total)); } else notes.push('No total found, type the amount');
+            if (r.date) { d.date = r.date; notes.push(r.date); } else notes.push('check the date');
+            if (r.merchant && !String(d.title).trim()) { d.title = r.merchant; notes.push(r.merchant); }
+            const items = r.items || [], sum = Math.round(items.reduce((t, i) => t + i.amount, 0) * 100) / 100;
+            this.scan = { msg: `${r.total != null && r.date ? 'Filled' : 'Partly filled'}: ${notes.join(' · ')}. Check it against the receipt, then save.`, bad: r.total == null || !r.date, items, sum, total: r.total, date: r.date, merchant: r.merchant, same: r.total != null && Math.abs(sum - r.total) < 0.01 };
+            this.render();
+        } catch (e) { say(String(e.message || 'Could not read the receipt.') + ' You can still type it in.', true); }
+    },
+    // One expense per purchased line, with the payer, split and group currently chosen on the form
+    async saveScanItems() {
+        const d = this.draft, sc = this.scan, g = this.g;
+        const fail = (m, sel) => { const el = document.querySelector(sel); if (el) { window.FormKit.setError(el, m); el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); } else this.say(m); };
+        if (!sc || !sc.items?.length) return;
+        if (d.multi) return fail('Choose one person who paid before listing the items.', '#groupsBody [data-multipay]');
+        if (d.mode !== 'equal') return fail('Switch to an equal split before listing the items.', '#groupsBody [data-sum]');
+        if (!d.who.size) return fail('Pick at least one person who shares it.', '#groupsBody [data-sum]');
+        if (!String(d.mainGroup).trim()) return fail('Pick a main group first, like Food or Groceries.', '#groupsBody [data-f="mainGroup"]');
+        if (!confirm(`Save ${sc.items.length} separate expenses from this receipt, each split the same way?`)) return;
+        let saved = 0;
+        for (const it of sc.items) {
+            const r = await post({ action: 'save_group_item', groupId: g.id, title: it.name, amount: it.amount, date: sc.date || d.date, mainGroup: d.mainGroup, s1: d.subs[0], s2: d.subs[1], s3: d.subs[2], s4: d.subs[3], s5: d.subs[4], payer: d.payer, participants: [...d.who] });
+            if (r.status !== 'success') { await this.refresh(); this.say(`Saved ${saved} of ${sc.items.length}. "${it.name}" failed: ${r.message || 'could not save'}.`); return; }
+            saved++;
+        }
+        this.scan = null;
+        await this.refresh(); this.view = 'detail'; this.tab = 'items'; this.render();
+        window.Toast.show(`Saved ${saved} expenses. Your share is in Finances.`, { kind: 'success' });
     },
     // What each mode types in (shares start at 1 each)
     valsFor() { const d = this.draft; if (d.mode !== 'shares') return d.val[d.mode] || {}; const v = {}; d.who.forEach((id) => { v[id] = d.val.shares[id] ?? '1'; }); return v; },
@@ -374,7 +425,9 @@ export const GroupManager = {
     onInput(e) {
         if (this.view === 'import') { if (e.type === 'change') this.onIoChange(e.target); return; }
         const t = e.target, d = this.draft;
+        if (t.dataset.asproject !== undefined) { if (e.type === 'change') this.setAsProject(t.checked); return; }
         if (!d) return;
+        if (t.dataset.scanfile !== undefined) { const f = t.files && t.files[0]; t.value = ''; if (f && e.type === 'change') this.scanReceipt(f); return; }
         const f = t.dataset.f;
         if (f && (this.view === 'form' || this.view === 'item')) {
             if (f === 'guest') return;
@@ -394,6 +447,12 @@ export const GroupManager = {
             document.querySelectorAll('#groupsBody [data-eq]').forEach((el) => { el.textContent = this.eqText(el.dataset.eq); });
             document.querySelectorAll('#groupsBody [data-sum]').forEach((x) => window.FormKit.clear(x));
         }
+    },
+    async setAsProject(on) {
+        const r = await post({ action: 'set_group_project', id: this.g.id, asProject: on });
+        if (r.status !== 'success') { this.say(r.message || 'Could not change that.'); await this.refresh(); return this.render(); }
+        await this.refresh(); this.render();
+        window.Toast.show(on ? 'Your share now goes under a project in Finances.' : 'Your share is now booked as ordinary expenses.', { kind: 'success', key: 'grp-proj' });
     },
     async onClick(e) {
         const b = e.target.closest('button'); if (!b) return;
@@ -486,6 +545,7 @@ export const GroupManager = {
             else if (r === 'failed') window.Toast.show('Could not share or copy the summary.', { kind: 'error', key: 'grp-share' });
             return;
         }
+        if ('scanlist' in ds) return this.saveScanItems();
         if ('saveitem' in ds) return this.saveItem();
         if ('settle' in ds) {
             if (!confirm('Settle up this group? Expenses lock and the balances are filed on each person\'s Balance sheet.')) return;

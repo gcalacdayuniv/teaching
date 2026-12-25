@@ -2,7 +2,7 @@
 // Members are circle friends or guests (name only). Each line item has a payer and the people who share it;
 // the group nets everyone out (paid minus share) and settling files a Loan / Receivable on each real user's Balance sheet.
 
-export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'rename_group', 'remove_group_member', 'save_group_item', 'delete_group_item', 'settle_group', 'propose_group_action', 'respond_group_action', 'get_guests', 'save_guest', 'delete_guest', 'import_group_items']);
+export const GROUP_ACTIONS = new Set(['get_groups', 'get_group', 'save_group', 'rename_group', 'remove_group_member', 'set_group_project', 'save_group_item', 'delete_group_item', 'settle_group', 'propose_group_action', 'respond_group_action', 'get_guests', 'save_guest', 'delete_guest', 'import_group_items']);
 
 let schemaReady = null;
 export function ensureGroupSchema(env) {
@@ -28,6 +28,7 @@ export function ensureGroupSchema(env) {
       for (const col of ['Main_Group', 'Sub_Group_1', 'Sub_Group_2', 'Sub_Group_3', 'Sub_Group_4', 'Sub_Group_5', 'Is_Transfer INTEGER DEFAULT 0']) {
         try { await env.DB.prepare(`ALTER TABLE Group_Items ADD COLUMN ${col.includes(' ') ? col : col + ' TEXT'}`).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
       }
+      try { await env.DB.prepare('ALTER TABLE Group_Names ADD COLUMN No_Project INTEGER DEFAULT 0').run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
       return r;
     }).catch((e) => { schemaReady = null; throw e; });
   }
@@ -80,7 +81,7 @@ async function load(env, gid, userId) {
   const pays = items.length ? (await env.DB.prepare(`SELECT Item_ID as itemId, Member_ID as memberId, Amount as amount FROM Group_Payers WHERE Item_ID IN (${items.map(() => '?').join(',')})`).bind(...items.map((i) => i.id)).all()).results : [];
   // Items saved before several payers were possible have one payer for the full amount
   items.forEach((i) => { const p = pays.filter((x) => x.itemId === i.id).map((x) => ({ memberId: x.memberId, amount: x.amount })); i.payers = p.length ? p : [{ memberId: i.payer, amount: i.amount }]; });
-  const names = (await env.DB.prepare('SELECT User_ID as userId, Name as name, Project_ID as projectId, Own_Project as own FROM Group_Names WHERE Group_ID = ?').bind(gid).all()).results.map((n) => ({ ...n, userId: String(n.userId) }));
+  const names = (await env.DB.prepare('SELECT User_ID as userId, Name as name, Project_ID as projectId, Own_Project as own, COALESCE(No_Project, 0) as noProject FROM Group_Names WHERE Group_ID = ?').bind(gid).all()).results.map((n) => ({ ...n, userId: String(n.userId) }));
   const proposal = await env.DB.prepare('SELECT Kind as kind, Proposed_By as by FROM Group_Proposals WHERE Group_ID = ?').bind(gid).first();
   const approvals = proposal ? (await env.DB.prepare('SELECT User_ID as u FROM Group_Approvals WHERE Group_ID = ?').bind(gid).all()).results.map((r) => String(r.u)) : [];
   return { g, members, items, shares, names, proposal: proposal ? { kind: proposal.kind, by: String(proposal.by) } : null, approvals };
@@ -115,7 +116,9 @@ async function financeStatements(env, d, item) {
     if (!m.userId) continue;
     const sh = mine.find((s) => s.memberId === m.id);
     if (!sh || !(sh.amount > 0)) continue;
-    const pid = await ensureProject(env, d, m.userId);
+    // A person can keep the group out of their projects: its shares then count as ordinary (non-project) expenses
+    const nm = d.names.find((x) => x.userId === m.userId);
+    const pid = nm && nm.noProject ? null : await ensureProject(env, d, m.userId);
     out.push(env.DB.prepare(`INSERT OR REPLACE INTO Finance_Transactions (Transaction_ID, User_ID, Date, Type, Main_Group, Sub_Group_1, Sub_Group_2, Sub_Group_3, Sub_Group_4, Sub_Group_5, Description, Amount, Project_ID, Attachment) VALUES (?, ?, ?, 'Expense', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
       .bind(`grp:${item.id}:${m.userId}`, m.userId, item.date, item.mainGroup || 'Shared expenses', item.s1 || null, item.s2 || null, item.s3 || null, item.s4 || null, item.s5 || null, item.title, sh.amount, pid));
   }
@@ -145,7 +148,7 @@ function view(d, userId) {
   } : null;
   return {
     id: d.g.Group_ID, name: myName(d, userId), defaultName: d.g.Name, status: d.g.Status, isOwner: String(d.g.Owner) === userId, meId: me ? me.id : null,
-    members: d.members, total, pending: pr,
+    members: d.members, total, pending: pr, asProject: !((d.names.find((x) => x.userId === userId) || {}).noProject),
     items: d.items.map((i) => ({ ...i, shares: d.shares.filter((s) => s.itemId === i.id).map((s) => ({ memberId: s.memberId, amount: s.amount })), canEdit: d.g.Status === 'open' && (String(d.g.Owner) === userId || i.createdBy === userId) })),
     balances: rec.balances, transfers: rec.transfers,
     myNet: me ? (rec.balances.find((b) => b.id === me.id) || {}).net || 0 : 0
@@ -238,6 +241,20 @@ export async function handleGroups(env, body, userId) {
     }
     await env.DB.batch(st);
     return { status: 'success', id: gid };
+  }
+
+  // Choose whether this group's shares are filed under a project in the caller's own Finances, or as ordinary expenses
+  if (a === 'set_group_project') {
+    const d = await load(env, String(body.id || ''), userId);
+    if (!d || !accounts(d).includes(userId)) return err('Group not found.');
+    const asProject = body.asProject !== false && body.asProject !== 0;
+    await env.DB.prepare('INSERT INTO Group_Names (Group_ID, User_ID, Name, No_Project) VALUES (?, ?, ?, ?) ON CONFLICT(Group_ID, User_ID) DO UPDATE SET No_Project = excluded.No_Project').bind(d.g.Group_ID, userId, myName(d, userId), asProject ? 0 : 1).run();
+    const n = d.names.find((x) => x.userId === userId);
+    if (n) n.noProject = asProject ? 0 : 1; else d.names.push({ userId, name: myName(d, userId), projectId: null, own: 0, noProject: asProject ? 0 : 1 });
+    const pid = asProject ? await ensureProject(env, d, userId) : null;
+    const st = d.items.filter((i) => !i.transfer).map((i) => env.DB.prepare('UPDATE Finance_Transactions SET Project_ID = ? WHERE Transaction_ID = ? AND User_ID = ?').bind(pid, `grp:${i.id}:${userId}`, userId));
+    for (let k = 0; k < st.length; k += 50) await env.DB.batch(st.slice(k, k + 50));
+    return { status: 'success', asProject };
   }
 
   if (a === 'rename_group') {
