@@ -255,13 +255,14 @@ export const GroupManager = {
     newItem(it) {
         if (it && it.transfer) return this.newPay(it);
         const g = this.g, me = g.meId || g.members[0].id;
-        this.draft = it ? { id: it.id, lines: [this.newLine({ mainGroup: it.mainGroup || '', subs: [it.s1, it.s2, it.s3, it.s4, it.s5].map((x) => x || ''), title: it.title, amount: String(it.amount) })], amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])), val: { percent: {}, shares: {}, adjust: {} } }
-            : { lines: [this.newLine()], amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {}, mode: 'equal', who: new Set(g.members.map((m) => m.id)), custom: {}, val: { percent: {}, shares: {}, adjust: {} } };
+        this.draft = it ? { id: it.id, lines: [this.newLine({ mainGroup: it.mainGroup || '', subs: [it.s1, it.s2, it.s3, it.s4, it.s5].map((x) => x || ''), title: it.title, amount: String(it.amount), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])) })], amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])) }
+            : { lines: [this.newLine({ who: new Set(g.members.map((m) => m.id)) })], amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {} };
         this.scan = null;
         this.view = 'item'; this.render();
     },
     newLine(o = {}) {
-        const l = { title: '', amount: '', mainGroup: '', subs: ['', '', '', '', ''], ...o };
+        const l = { title: '', amount: '', mainGroup: '', subs: ['', '', '', '', ''], mode: 'equal', who: new Set(), custom: {}, ...o };
+        l.val = { percent: {}, shares: {}, adjust: {}, ...(o.val || {}) };
         l.subShown = Math.max(1, ...l.subs.map((x, n) => (x ? n + 1 : 0)));
         return l;
     },
@@ -284,20 +285,11 @@ export const GroupManager = {
     _isEqual(it) { return it.shares.every((s) => Math.abs(s.amount - it.shares[0].amount) < 0.02); },
     itemHtml() {
         const d = this.draft, g = this.g;
-        const calc = ['percent', 'shares', 'adjust'].includes(d.mode);
-        const ph = { percent: '%', shares: '1', adjust: '+0.00' }[d.mode];
-        const vals = this.valsFor();
-        const people = g.members.map((m) => {
-            const on = d.who.has(m.id);
-            const right = !on ? '' : d.mode === 'custom' ? `<input data-cust="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(d.custom[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">`
-                : calc ? `<input data-val="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(vals[m.id] ?? '')}" placeholder="${ph}" aria-label="${esc(m.name)} ${d.mode === 'percent' ? 'percent' : d.mode === 'shares' ? 'shares' : 'adjustment'}" class="w-16 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right"><span data-eq="${esc(m.id)}" class="text-xs text-slate-500 w-20 text-right">${this.eqText(m.id)}</span>`
-                : `<span data-eq="${esc(m.id)}" class="text-xs text-slate-400 w-24 text-right">${this.eqText(m.id)}</span>`;
-            return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-who="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${right}</div>`;
-        }).join('');
         const payRows = g.members.map((m) => {
             const on = d.payWho.has(m.id);
             return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-payw="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${on ? `<input data-paya="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(d.payAmt[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : ''}</div>`;
         }).join('');
+        const splits = d.lines.map((l, i) => this.splitHtml(l, i)).join('');
         return `<div class="max-w-xl mx-auto space-y-3">
             <div class="${CARD} space-y-2">
                 <input data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" aria-label="Date" class="${INP}">
@@ -305,13 +297,28 @@ export const GroupManager = {
                 ${d.lines.map((l, i) => this.lineHtml(l, i)).join('')}
                 ${d.id ? '' : `<button type="button" data-addline class="w-full h-10 rounded-xl border border-dashed border-violet-300 text-xs font-bold text-violet-700"><i class="fas fa-plus mr-1.5"></i>Add another item</button>`}
                 ${d.lines.length > 1 ? `<p data-linetotal class="text-xs font-bold text-slate-700 text-right">${d.lines.length} items · ${money(Number(d.amount) || 0)}</p>` : ''}
-                <div><div class="flex items-center justify-between"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label>${d.lines.length > 1 ? '' : `<button type="button" data-multipay class="text-[11px] font-bold text-violet-700">${d.multi ? 'One person paid' : 'Several people paid'}</button>`}</div>
+                <div><div class="flex items-center justify-between"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label><button type="button" data-multipay class="text-[11px] font-bold text-violet-700">${d.multi ? 'One person paid' : 'Several people paid'}</button></div>
                 ${d.multi ? `<div class="divide-y divide-slate-100 mt-1">${payRows}</div><p data-paysum class="mt-1 text-[11px] text-slate-500"></p>` : `<select data-f="payer" class="${INP} mt-1">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`}</div>
             </div>
-            <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Split between</p>
-                <div class="flex flex-wrap gap-1 text-[11px] font-bold mb-1" role="group" aria-label="How to split">${MODES.filter(([k]) => d.lines.length < 2 || !['custom', 'adjust'].includes(k)).map(([k, l]) => `<button type="button" data-mode="${k}" aria-pressed="${d.mode === k}" class="tap-s px-2.5 py-1 rounded-lg ${d.mode === k ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${l}</button>`).join('')}</div>
-                <div class="divide-y divide-slate-100">${people}</div><p data-sum class="mt-1 text-[11px] text-slate-500"></p></div>
+            ${splits}
             <button type="button" data-saveitem class="${BTN} w-full">Save</button></div>`;
+    },
+    // Who shares one item and how (every item has its own split)
+    splitHtml(l, i) {
+        const d = this.draft, g = this.g, many = d.lines.length > 1;
+        const calc = ['percent', 'shares', 'adjust'].includes(l.mode);
+        const ph = { percent: '%', shares: '1', adjust: '+0.00' }[l.mode];
+        const vals = this.valsFor(l);
+        const people = g.members.map((m) => {
+            const on = l.who.has(m.id);
+            const right = !on ? '' : l.mode === 'custom' ? `<input data-sl="${i}" data-cust="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(l.custom[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">`
+                : calc ? `<input data-sl="${i}" data-val="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(vals[m.id] ?? '')}" placeholder="${ph}" aria-label="${esc(m.name)} ${l.mode === 'percent' ? 'percent' : l.mode === 'shares' ? 'shares' : 'adjustment'}" class="w-16 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right"><span data-sl="${i}" data-eq="${esc(m.id)}" class="text-xs text-slate-500 w-20 text-right">${this.eqText(m.id, l)}</span>`
+                : `<span data-sl="${i}" data-eq="${esc(m.id)}" class="text-xs text-slate-400 w-24 text-right">${this.eqText(m.id, l)}</span>`;
+            return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-sl="${i}" data-who="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${right}</div>`;
+        }).join('');
+        return `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Split between${many ? ` · <span class="text-slate-600 normal-case tracking-normal">${esc(l.title || 'Item ' + (i + 1))}</span>` : ''}</p>
+                <div class="flex flex-wrap gap-1 text-[11px] font-bold mb-1" role="group" aria-label="How to split">${MODES.map(([k, lab]) => `<button type="button" data-sl="${i}" data-mode="${k}" aria-pressed="${l.mode === k}" class="tap-s px-2.5 py-1 rounded-lg ${l.mode === k ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${lab}</button>`).join('')}</div>
+                <div class="divide-y divide-slate-100">${people}</div><p data-sl="${i}" data-sum class="mt-1 text-[11px] text-slate-500"></p></div>`;
     },
     // Receipt photo (same reader as the transaction log): fills the first item, and can list every purchased line as an item
     scanHtml() {
@@ -340,52 +347,49 @@ export const GroupManager = {
     listScanItems() {
         const d = this.draft, sc = this.scan; if (!sc?.items?.length) return;
         const base = d.lines[0];
-        d.lines = sc.items.map((it) => this.newLine({ title: it.name, amount: it.amount.toFixed(2), mainGroup: base.mainGroup, subs: [...base.subs] }));
-        this.forceSimple();
+        d.lines = sc.items.map((it) => this.newLine({ title: it.name, amount: it.amount.toFixed(2), mainGroup: base.mainGroup, subs: [...base.subs], who: new Set(base.who), mode: base.mode === 'equal' ? 'equal' : 'equal' }));
         this.syncTotal();
         this.scan = { ...sc, items: null, msg: `Listed ${d.lines.length} items${sc.merchant ? ' from ' + sc.merchant : ''}. Check each one, set its group if needed, then save.`, bad: false };
         this.render();
     },
-    // With several items the split must work per item: only equal, percent and shares, and one payer
-    forceSimple() {
-        const d = this.draft;
-        if (d.lines.length < 2) return;
-        if (['custom', 'adjust'].includes(d.mode)) d.mode = 'equal';
-        if (d.multi) { d.multi = false; d.payer = [...d.payWho][0] || d.payer; }
-    },
     // What each mode types in (shares start at 1 each)
-    valsFor() { const d = this.draft; if (d.mode !== 'shares') return d.val[d.mode] || {}; const v = {}; d.who.forEach((id) => { v[id] = d.val.shares[id] ?? '1'; }); return v; },
-    // The split as the server will get it, people in the group's order
-    calcSplit(amount) {
-        const d = this.draft, ids = this.g.members.map((m) => m.id).filter((id) => d.who.has(id));
-        return computeShares(d.mode === 'custom' ? 'custom' : d.mode, amount ?? d.amount, ids, d.mode === 'custom' ? d.custom : this.valsFor());
+    valsFor(l) { l = l || this.draft.lines[0]; if (l.mode !== 'shares') return l.val[l.mode] || {}; const v = {}; l.who.forEach((id) => { v[id] = l.val.shares[id] ?? '1'; }); return v; },
+    // One item's split as the server will get it, people in the group's order
+    calcSplit(amount, l) {
+        l = l || this.draft.lines[0];
+        const ids = this.g.members.map((m) => m.id).filter((id) => l.who.has(id));
+        return computeShares(l.mode, amount ?? l.amount, ids, l.mode === 'custom' ? l.custom : this.valsFor(l));
     },
-    eqText(id) {
-        const d = this.draft; if (!(Number(String(d.amount).replace(/,/g, '')) > 0) || !d.who.has(id)) return '';
-        if (d.mode === 'custom') return '';
-        const s = this.calcSplit().shares.find((x) => x.memberId === id);
+    eqText(id, l) {
+        l = l || this.draft.lines[0];
+        if (!(Number(String(l.amount).replace(/,/g, '')) > 0) || !l.who.has(id) || l.mode === 'custom') return '';
+        const s = this.calcSplit(undefined, l).shares.find((x) => x.memberId === id);
         return s ? money(s.amount) : '';
     },
+    refreshEq() { const d = this.draft; if (!d?.lines) return; document.querySelectorAll('#groupsBody [data-eq]').forEach((el) => { el.textContent = this.eqText(el.dataset.eq, d.lines[Number(el.dataset.sl)]); }); },
     sumCheck() {
+        const d = this.draft; if (!d || !d.lines) return;
         const pe = document.querySelector('#groupsBody [data-paysum]');
-        if (pe && this.draft) {
-            const dd = this.draft, a = Number(dd.amount) || 0, t = [...dd.payWho].reduce((x, id) => x + (Number(dd.payAmt[id]) || 0), 0), l = Math.round((a - t) * 100) / 100;
-            pe.textContent = l === 0 ? 'Payments add up.' : l > 0 ? `${money(l)} left to assign` : `${money(-l)} over`;
-            pe.className = 'mt-1 text-[11px] ' + (l === 0 ? 'text-emerald-600' : 'text-amber-600');
+        if (pe) {
+            const a = Number(d.amount) || 0, t = [...d.payWho].reduce((x, id) => x + (Number(d.payAmt[id]) || 0), 0), r = Math.round((a - t) * 100) / 100;
+            pe.textContent = r === 0 ? 'Payments add up.' : r > 0 ? `${money(r)} left to assign` : `${money(-r)} over`;
+            pe.className = 'mt-1 text-[11px] ' + (r === 0 ? 'text-emerald-600' : 'text-amber-600');
         }
-        const el = document.querySelector('#groupsBody [data-sum]'); if (!el || !this.draft) return;
-        const d = this.draft, amt = Number(d.amount) || 0;
-        if (d.mode === 'equal') { el.textContent = d.who.size ? `${d.who.size} ${d.who.size === 1 ? 'person' : 'people'}, split equally` : 'Pick at least one person'; el.className = 'mt-1 text-[11px] text-slate-500'; return; }
-        const r = this.calcSplit(), ok = !r.error;
-        el.textContent = !(amt > 0) ? { custom: 'Enter the amount first.', percent: 'Enter the amount, then the percent for each person.', shares: 'Enter the amount first. Each share is a part, so 2 pays double 1.', adjust: 'Enter the amount first. Adjustments are extras one person pays on top of an equal split.' }[d.mode] : (r.note || r.error || '');
-        el.className = 'mt-1 text-[11px] ' + (!(amt > 0) ? 'text-slate-500' : ok ? 'text-emerald-600' : 'text-amber-600');
+        document.querySelectorAll('#groupsBody [data-sum]').forEach((el) => {
+            const l = d.lines[Number(el.dataset.sl)]; if (!l) return;
+            const amt = Number(String(l.amount).replace(/,/g, '')) || 0;
+            if (l.mode === 'equal') { el.textContent = l.who.size ? `${l.who.size} ${l.who.size === 1 ? 'person' : 'people'}, split equally` : 'Pick at least one person'; el.className = 'mt-1 text-[11px] text-slate-500'; return; }
+            const r = this.calcSplit(undefined, l), ok = !r.error;
+            el.textContent = !(amt > 0) ? { custom: 'Enter the amount first.', percent: 'Enter the amount, then the percent for each person.', shares: 'Enter the amount first. Each share is a part, so 2 pays double 1.', adjust: 'Enter the amount first. Adjustments are extras one person pays on top of an equal split.' }[l.mode] : (r.note || r.error || '');
+            el.className = 'mt-1 text-[11px] ' + (!(amt > 0) ? 'text-slate-500' : ok ? 'text-emerald-600' : 'text-amber-600');
+        });
     },
     // A rejected expense is explained next to the part that is wrong (payments, split, or the form as a whole)
-    itemError(msg) {
+    itemError(msg, line) {
         const m = String(msg || 'Could not save.');
         const el = this.draft?.pay ? document.querySelector(/different people|gave|received/i.test(m) ? '#groupsBody select[data-f="to"]' : '#groupsBody [data-f="amount"]')
             : /pay/i.test(m) && document.querySelector('#groupsBody [data-paysum]') ? document.querySelector('#groupsBody [data-paysum]')
-            : /share|split|person|people|add up/i.test(m) ? document.querySelector('#groupsBody [data-sum]') : document.querySelector('#groupsBody [data-lf="amount"]');
+            : /share|split|person|people|add up/i.test(m) ? document.querySelector(`#groupsBody [data-sum]${line != null ? `[data-sl="${line}"]` : ''}`) : document.querySelector('#groupsBody [data-lf="amount"]');
         window.FormKit.setError(el, m);
         el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     },
@@ -398,22 +402,32 @@ export const GroupManager = {
             if (r.status !== 'success') { this.itemError(r.message); return; }
             await this.refresh(); this.view = 'detail'; this.tab = 'items'; this.render(); return;
         }
-        const lines = d.lines, many = lines.length > 1;
-        if (many && ['custom', 'adjust'].includes(d.mode)) return this.itemError('With several items, split equally or by percent or shares.');
+        const lines = d.lines;
         const base = (l) => ({ action: 'save_group_item', groupId: this.g.id, title: l.title, amount: Number(String(l.amount).replace(/,/g, '')), date: d.date, mainGroup: l.mainGroup, s1: l.subs[0], s2: l.subs[1], s3: l.subs[2], s4: l.subs[3], s5: l.subs[4] });
-        const split = (amount) => {
-            const out = {};
-            if (d.mode === 'equal') out.participants = [...d.who];
-            else { const r = this.calcSplit(amount); if (r.error) return { error: r.error }; out.custom = r.shares.filter((x) => x.amount > 0); }
-            return out;
+        const split = (l, amount) => {
+            if (!l.who.size) return { error: 'Pick at least one person who shares it.' };
+            if (l.mode === 'equal') return { participants: [...l.who] };
+            const r = this.calcSplit(amount, l); if (r.error) return { error: r.error };
+            return { custom: r.shares.filter((x) => x.amount > 0) };
+        };
+        const total = Math.round(lines.reduce((t, l) => t + (Number(String(l.amount).replace(/,/g, '')) || 0), 0) * 100) / 100;
+        const contrib = d.multi ? [...d.payWho].map((memberId) => ({ memberId, amount: Number(d.payAmt[memberId]) || 0 })) : null;
+        if (contrib) {
+            const sum = Math.round(contrib.reduce((t, c) => t + c.amount, 0) * 100) / 100;
+            if (sum !== total) return this.itemError(`The payments add up to ${money(sum)} but the total is ${money(total)}.`);
+        }
+        // Several payers: each pays the same share of every item, the last one takes the rounding
+        const payersFor = (amount) => {
+            let left = amount;
+            return contrib.map((c, k) => { const a = k === contrib.length - 1 ? Math.round(left * 100) / 100 : Math.round(amount * c.amount / total * 100) / 100; left -= a; return { memberId: c.memberId, amount: a }; }).filter((x) => x.amount > 0);
         };
         // Work out every item first so nothing is saved when one of them is wrong
         const posts = [];
-        for (const l of lines) {
+        for (const [i, l] of lines.entries()) {
             const p = { ...base(l), ...(d.id ? { id: d.id } : {}) };
-            if (d.multi && !many) p.payers = [...d.payWho].map((memberId) => ({ memberId, amount: Number(d.payAmt[memberId]) || 0 })); else p.payer = d.payer;
-            const sp = split(p.amount);
-            if (sp.error) { this.itemError(sp.error); return; }
+            if (contrib) p.payers = payersFor(p.amount); else p.payer = d.payer;
+            const sp = split(l, p.amount);
+            if (sp.error) { this.itemError(sp.error, i); return; }
             posts.push({ ...p, ...sp });
         }
         let saved = 0;
@@ -467,18 +481,19 @@ export const GroupManager = {
         if (f && (this.view === 'form' || this.view === 'item')) {
             if (f === 'guest') return;
             d[f] = t.value;
-            if (this.view === 'item' && (f === 'amount')) { this.sumCheck(); document.querySelectorAll('#groupsBody [data-eq]').forEach((el) => { el.textContent = this.eqText(el.dataset.eq); }); }
+            if (this.view === 'item' && (f === 'amount')) { this.sumCheck(); this.refreshEq(); }
         }
         if (t.dataset.pickguest !== undefined) { const n = t.dataset.pickguest; if (t.checked) { if (!d.guests.includes(n)) d.guests.push(n); } else d.guests = d.guests.filter((x) => x !== n); }
         if (t.dataset.pick !== undefined) { t.checked ? d.picked.add(t.dataset.pick) : d.picked.delete(t.dataset.pick); }
-        if (t.dataset.who !== undefined) { t.checked ? d.who.add(t.dataset.who) : d.who.delete(t.dataset.who); if (e.type === 'change') this.render(); }
+        const sl = t.dataset.sl !== undefined && d.lines ? d.lines[Number(t.dataset.sl)] : null;
+        if (t.dataset.who !== undefined && sl) { t.checked ? sl.who.add(t.dataset.who) : sl.who.delete(t.dataset.who); if (e.type === 'change') this.render(); }
         if (t.dataset.lf !== undefined) {
             const l = d.lines[Number(t.dataset.li)];
             if (l) {
                 l[t.dataset.lf] = t.value;
                 if (t.dataset.lf === 'amount') {
                     this.syncTotal(); this.sumCheck();
-                    document.querySelectorAll('#groupsBody [data-eq]').forEach((el) => { el.textContent = this.eqText(el.dataset.eq); });
+                    this.refreshEq();
                     const lt = document.querySelector('#groupsBody [data-linetotal]'); if (lt) lt.textContent = `${d.lines.length} items · ${money(Number(d.amount) || 0)}`;
                 }
             }
@@ -487,10 +502,10 @@ export const GroupManager = {
         if (t.dataset.payw !== undefined) { t.checked ? d.payWho.add(t.dataset.payw) : d.payWho.delete(t.dataset.payw); if (e.type === 'change') this.render(); }
         if (t.dataset.paya !== undefined) { d.payAmt[t.dataset.paya] = t.value; this.sumCheck(); }
         if (t.dataset.cust !== undefined || t.dataset.paya !== undefined || t.dataset.who !== undefined || t.dataset.payw !== undefined) document.querySelectorAll('#groupsBody [data-sum], #groupsBody [data-paysum]').forEach((x) => window.FormKit.clear(x));
-        if (t.dataset.cust !== undefined) { d.custom[t.dataset.cust] = t.value; this.sumCheck(); }
-        if (t.dataset.val !== undefined) {
-            d.val[d.mode][t.dataset.val] = t.value; this.sumCheck();
-            document.querySelectorAll('#groupsBody [data-eq]').forEach((el) => { el.textContent = this.eqText(el.dataset.eq); });
+        if (t.dataset.cust !== undefined && sl) { sl.custom[t.dataset.cust] = t.value; this.sumCheck(); }
+        if (t.dataset.val !== undefined && sl) {
+            sl.val[sl.mode][t.dataset.val] = t.value; this.sumCheck();
+            this.refreshEq();
             document.querySelectorAll('#groupsBody [data-sum]').forEach((x) => window.FormKit.clear(x));
         }
     },
@@ -542,8 +557,8 @@ export const GroupManager = {
         if (ds.addlsub !== undefined) { const l = this.draft.lines[Number(ds.addlsub)]; l.subShown = Math.min(5, l.subShown + 1); return this.render(); }
         if ('addline' in ds) {
             const d = this.draft, last = d.lines[d.lines.length - 1];
-            d.lines.push(this.newLine({ mainGroup: last.mainGroup, subs: [...last.subs] }));
-            this.forceSimple(); this.syncTotal(); return this.render();
+            d.lines.push(this.newLine({ mainGroup: last.mainGroup, subs: [...last.subs], who: new Set(last.who) }));
+            this.syncTotal(); return this.render();
         }
         if (ds.rmline !== undefined) { const d = this.draft; if (d.lines.length > 1) { d.lines.splice(Number(ds.rmline), 1); this.syncTotal(); this.render(); } return; }
         if (ds.row) { this.openItem = this.openItem === ds.row ? null : ds.row; return this.render(); }
@@ -584,12 +599,12 @@ export const GroupManager = {
             return this.render();
         }
         if (ds.mode) {
-            const d = this.draft;
+            const l = this.draft.lines[Number(ds.sl)];
             // Typing exact amounts after another mode starts from what that mode worked out
-            if (ds.mode === 'custom' && ['percent', 'shares', 'adjust'].includes(d.mode) && !Object.values(d.custom).some((v) => Number(v) > 0)) {
-                const r = this.calcSplit(); if (!r.error) r.shares.forEach((x) => { d.custom[x.memberId] = x.amount ? String(x.amount) : ''; });
+            if (ds.mode === 'custom' && ['percent', 'shares', 'adjust'].includes(l.mode) && !Object.values(l.custom).some((v) => Number(v) > 0)) {
+                const r = this.calcSplit(undefined, l); if (!r.error) r.shares.forEach((x) => { l.custom[x.memberId] = x.amount ? String(x.amount) : ''; });
             }
-            d.mode = ds.mode; return this.render();
+            l.mode = ds.mode; return this.render();
         }
         if ('share' in ds) {
             const r = await shareSummary(this.g);
