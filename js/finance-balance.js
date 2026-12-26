@@ -103,7 +103,7 @@ export const FinanceBalance = {
 
     initBalance() {
         if (document.getElementById('financeBalanceModal')) return;
-        document.getElementById('main-view').insertAdjacentHTML('beforeend', `
+        document.body.insertAdjacentHTML('beforeend', `
             <div id="financeBalanceModal" class="hidden fixed inset-0 bg-white z-[110] flex">
                 <div class="bg-white w-full h-full overflow-hidden flex flex-col">
                     <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center shrink-0">

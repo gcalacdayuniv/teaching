@@ -140,7 +140,7 @@ export const FinanceImport = {
             `);
         }
 
-        document.getElementById('main-view').insertAdjacentHTML('beforeend', `
+        document.body.insertAdjacentHTML('beforeend', `
             <div id="financeImportModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
                 <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
                     <div class="bg-white border-b border-slate-100 p-3 sm:p-4 flex justify-between items-center shrink-0">
