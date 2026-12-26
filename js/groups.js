@@ -462,7 +462,7 @@ export const GroupManager = {
         const t = e.target, d = this.draft;
         if (t.dataset.asproject !== undefined) { if (e.type === 'change') this.setAsProject(t.checked); return; }
         if (!d) return;
-        if (t.dataset.scanfile !== undefined) { const f = t.files && t.files[0]; t.value = ''; if (f && e.type === 'change') this.scanReceipt(f); return; }
+        if (t.dataset.scanfile !== undefined) { if (e.type !== 'change') return; const f = t.files && t.files[0]; t.value = ''; if (f) this.scanReceipt(f); return; }
         const f = t.dataset.f;
         if (f && (this.view === 'form' || this.view === 'item')) {
             if (f === 'guest') return;
