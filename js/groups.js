@@ -255,9 +255,10 @@ export const GroupManager = {
     newItem(it) {
         if (it && it.transfer) return this.newPay(it);
         const g = this.g, me = g.meId || g.members[0].id;
-        this.draft = it ? { id: it.id, lines: [this.newLine({ mainGroup: it.mainGroup || '', subs: [it.s1, it.s2, it.s3, it.s4, it.s5].map((x) => x || ''), title: it.title, amount: String(it.amount), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])) })], amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])) }
-            : { lines: [this.newLine({ who: new Set(g.members.map((m) => m.id)) })], amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {} };
+        this.draft = it ? { id: it.id, mainGroup: it.mainGroup || '', subs: [it.s1, it.s2, it.s3, it.s4, it.s5].map((x) => x || ''), lines: [this.newLine({ title: it.title, amount: String(it.amount), mode: this._isEqual(it) ? 'equal' : 'custom', who: new Set(it.shares.map((s) => s.memberId)), custom: Object.fromEntries(it.shares.map((s) => [s.memberId, String(s.amount)])) })], amount: String(it.amount), date: it.date, payer: it.payers[0].memberId, multi: it.payers.length > 1, payWho: new Set(it.payers.map((p) => p.memberId)), payAmt: Object.fromEntries(it.payers.map((p) => [p.memberId, String(p.amount)])) }
+            : { mainGroup: '', subs: ['', '', '', '', ''], lines: [this.newLine({ who: new Set(g.members.map((m) => m.id)) })], amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {} };
         this.scan = null;
+        this.draft.subShown = Math.max(1, ...this.draft.subs.map((x, n) => (x ? n + 1 : 0)));
         this.view = 'item'; this.render();
     },
     newLine(o = {}) {
@@ -274,13 +275,10 @@ export const GroupManager = {
     lineHtml(l, i) {
         const d = this.draft, many = d.lines.length > 1;
         const scan = i === 0 && !d.id ? `<label for="grpScan" title="Scan a receipt" aria-label="Scan a receipt" class="cursor-pointer text-slate-400 hover:text-violet-600 w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0"><i class="fas fa-receipt"></i></label><input type="file" id="grpScan" accept="image/*" data-scanfile class="hidden">` : '';
-        return `<div class="${many ? 'rounded-xl border border-slate-200 p-2' : ''} space-y-2" data-line="${i}">
-            ${many ? `<div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Item ${i + 1}</span><button type="button" data-rmline="${i}" class="tap-s text-xs font-bold text-red-500" aria-label="Remove item ${i + 1}"><i class="fas fa-xmark mr-1"></i>Remove</button></div>` : ''}
-            <div class="flex gap-2"><input data-li="${i}" data-lf="title" data-fl="Description (e.g. Hotel)" data-msg="Describe the expense." required value="${esc(l.title)}" maxlength="100" placeholder="Description (e.g. Hotel)" class="${INP} flex-1 min-w-0">${scan}</div>
-            <input data-li="${i}" data-lf="amount" data-num="calc" data-min="0.01" data-fl="Amount" data-msg="Enter the amount." required inputmode="decimal" value="${esc(l.amount)}" placeholder="Amount" class="${INP}">
-            <input data-li="${i}" data-lf="mainGroup" list="dl_MainGroup" data-fl="Main group" data-msg="Pick a main group, like Food or Travel." required value="${esc(l.mainGroup)}" placeholder="Main group" maxlength="80" autocomplete="off" class="${INP}">
-            ${Array.from({ length: l.subShown }, (_, n) => `<div class="flex items-center gap-1.5"><i class="fas fa-turn-up rotate-90 text-gray-300 text-[10px] ml-1 shrink-0"></i><input data-li="${i}" data-lsub="${n}" list="dl_SubGroup${n + 1}" value="${esc(l.subs[n])}" maxlength="80" data-fl="Sub-group ${n + 1}" autocomplete="off" class="${INP} flex-1 min-w-0"></div>`).join('')}
-            ${l.subShown < 5 ? `<button type="button" data-addlsub="${i}" class="text-xs font-bold text-blue-600"><i class="fas fa-plus text-[10px] mr-1"></i>${l.subShown ? 'Another sub-group' : 'Sub-group'}</button>` : ''}</div>`;
+        const rm = many ? `<button type="button" data-rmline="${i}" class="tap-s w-9 h-10 text-slate-400 hover:text-red-500 shrink-0" aria-label="Remove item ${i + 1}"><i class="fas fa-xmark"></i></button>` : '';
+        return `<div class="${many ? 'rounded-xl border border-slate-200 bg-slate-50/60 p-2' : ''}" data-line="${i}">
+            <div class="flex gap-1.5"><input data-li="${i}" data-lf="title" data-fl="Description (e.g. Hotel)" data-msg="Describe the expense." required value="${esc(l.title)}" maxlength="100" placeholder="${many ? 'Item ' + (i + 1) : 'Description (e.g. Hotel)'}" aria-label="Description" class="${INP} flex-1 min-w-0"><input data-li="${i}" data-lf="amount" data-num="calc" data-min="0.01" data-fl="Amount" data-msg="Enter the amount." required inputmode="decimal" value="${esc(l.amount)}" placeholder="Amount" aria-label="Amount" class="${INP} !w-24 shrink-0 text-right">${scan}${rm}</div>
+            ${this.splitHtml(l, i)}</div>`;
     },
     _isEqual(it) { return it.shares.every((s) => Math.abs(s.amount - it.shares[0].amount) < 0.02); },
     itemHtml() {
@@ -289,36 +287,43 @@ export const GroupManager = {
             const on = d.payWho.has(m.id);
             return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-payw="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${on ? `<input data-paya="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(d.payAmt[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : ''}</div>`;
         }).join('');
-        const splits = d.lines.map((l, i) => this.splitHtml(l, i)).join('');
-        return `<div class="max-w-xl mx-auto space-y-3">
+        const subs = Array.from({ length: d.subShown }, (_, n) => `<input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" data-fl="Sub-group ${n + 1}" placeholder="Sub-group ${n + 1}" aria-label="Sub-group ${n + 1}" autocomplete="off" class="${INP} flex-1 min-w-[7rem]">`).join('');
+        return `<div class="max-w-xl mx-auto space-y-2">
             <div class="${CARD} space-y-2">
-                <input data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" aria-label="Date" class="${INP}">
+                <div class="flex gap-1.5 items-end"><div class="shrink-0"><label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5" for="grpDate">Date</label><input id="grpDate" data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" class="${INP} !w-[9.5rem]"></div>
+                    <div class="flex-1 min-w-0"><div class="flex items-center justify-between mb-0.5"><label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400" for="grpPayer">Paid by</label><button type="button" data-multipay class="text-[10px] font-bold text-violet-700">${d.multi ? 'One person' : 'Several people'}</button></div>
+                    ${d.multi ? `<div class="h-10 flex items-center text-xs text-slate-500">${[...d.payWho].length} paying, see below</div>` : `<select id="grpPayer" data-f="payer" class="${INP}">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`}</div></div>
+                ${d.multi ? `<div class="divide-y divide-slate-100 rounded-xl border border-slate-200 px-2">${payRows}</div><p data-paysum class="text-[11px] text-slate-500"></p>` : ''}
+                <div class="flex flex-wrap gap-1.5 items-center"><input data-f="mainGroup" list="dl_MainGroup" data-fl="Main group" data-msg="Pick a main group, like Food or Travel." required value="${esc(d.mainGroup)}" placeholder="Main group (whole receipt)" aria-label="Main group" maxlength="80" autocomplete="off" class="${INP} flex-1 min-w-[9rem]">${subs}${d.subShown < 5 ? `<button type="button" data-addsub class="text-xs font-bold text-blue-600 px-1"><i class="fas fa-plus text-[10px] mr-1"></i>Sub-group</button>` : ''}</div>
                 ${d.id ? '' : this.scanHtml()}
-                ${d.lines.map((l, i) => this.lineHtml(l, i)).join('')}
-                ${d.id ? '' : `<button type="button" data-addline class="w-full h-10 rounded-xl border border-dashed border-violet-300 text-xs font-bold text-violet-700"><i class="fas fa-plus mr-1.5"></i>Add another item</button>`}
-                ${d.lines.length > 1 ? `<p data-linetotal class="text-xs font-bold text-slate-700 text-right">${d.lines.length} items · ${money(Number(d.amount) || 0)}</p>` : ''}
-                <div><div class="flex items-center justify-between"><label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid by</label><button type="button" data-multipay class="text-[11px] font-bold text-violet-700">${d.multi ? 'One person paid' : 'Several people paid'}</button></div>
-                ${d.multi ? `<div class="divide-y divide-slate-100 mt-1">${payRows}</div><p data-paysum class="mt-1 text-[11px] text-slate-500"></p>` : `<select data-f="payer" class="${INP} mt-1">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`}</div>
             </div>
-            ${splits}
+            <div class="${CARD} space-y-2">
+                ${d.lines.map((l, i) => this.lineHtml(l, i)).join('')}
+                ${d.id ? '' : `<button type="button" data-addline class="w-full h-9 rounded-xl border border-dashed border-violet-300 text-xs font-bold text-violet-700"><i class="fas fa-plus mr-1.5"></i>Add another item</button>`}
+                ${d.lines.length > 1 ? `<p data-linetotal class="text-xs font-bold text-slate-700 text-right">${d.lines.length} items · ${money(Number(d.amount) || 0)}</p>` : ''}
+            </div>
             <button type="button" data-saveitem class="${BTN} w-full">Save</button></div>`;
     },
-    // Who shares one item and how (every item has its own split)
+    // Who shares one item and how: a one-line summary that opens into the full split
     splitHtml(l, i) {
-        const d = this.draft, g = this.g, many = d.lines.length > 1;
+        const g = this.g;
         const calc = ['percent', 'shares', 'adjust'].includes(l.mode);
         const ph = { percent: '%', shares: '1', adjust: '+0.00' }[l.mode];
         const vals = this.valsFor(l);
+        const names = g.members.filter((m) => l.who.has(m.id)).map((m) => m.name);
+        const who = !names.length ? 'nobody' : names.length === g.members.length ? 'Everyone' : names.length <= 3 ? names.join(', ') : `${names.length} people`;
+        const modeLab = (MODES.find(([k]) => k === l.mode) || [])[1] || 'equal';
+        const sum = `<button type="button" data-togglesplit="${i}" aria-expanded="${!!l.open}" class="mt-1.5 w-full flex items-center gap-1.5 text-left text-[11px] text-slate-500"><i class="fas fa-users text-[10px] text-violet-500"></i><span class="font-bold text-slate-700 truncate">${esc(who)}</span><span class="shrink-0">· ${esc(String(modeLab).toLowerCase())}</span><i class="fas fa-chevron-${l.open ? 'up' : 'down'} ml-auto text-[10px]"></i></button>`;
+        if (!l.open) return sum + `<p data-sl="${i}" data-sum class="hidden"></p>`;
         const people = g.members.map((m) => {
             const on = l.who.has(m.id);
-            const right = !on ? '' : l.mode === 'custom' ? `<input data-sl="${i}" data-cust="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(l.custom[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">`
-                : calc ? `<input data-sl="${i}" data-val="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(vals[m.id] ?? '')}" placeholder="${ph}" aria-label="${esc(m.name)} ${l.mode === 'percent' ? 'percent' : l.mode === 'shares' ? 'shares' : 'adjustment'}" class="w-16 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right"><span data-sl="${i}" data-eq="${esc(m.id)}" class="text-xs text-slate-500 w-20 text-right">${this.eqText(m.id, l)}</span>`
+            const right = !on ? '' : l.mode === 'custom' ? `<input data-sl="${i}" data-cust="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(l.custom[m.id] ?? '')}" placeholder="0.00" class="w-24 h-8 px-2 rounded-lg border border-slate-200 text-sm text-right">`
+                : calc ? `<input data-sl="${i}" data-val="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(vals[m.id] ?? '')}" placeholder="${ph}" aria-label="${esc(m.name)} ${l.mode === 'percent' ? 'percent' : l.mode === 'shares' ? 'shares' : 'adjustment'}" class="w-16 h-8 px-2 rounded-lg border border-slate-200 text-sm text-right"><span data-sl="${i}" data-eq="${esc(m.id)}" class="text-xs text-slate-500 w-20 text-right">${this.eqText(m.id, l)}</span>`
                 : `<span data-sl="${i}" data-eq="${esc(m.id)}" class="text-xs text-slate-400 w-24 text-right">${this.eqText(m.id, l)}</span>`;
-            return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-sl="${i}" data-who="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${right}</div>`;
+            return `<div class="flex items-center gap-2 py-1"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-sl="${i}" data-who="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${right}</div>`;
         }).join('');
-        return `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Split between${many ? ` · <span class="text-slate-600 normal-case tracking-normal">${esc(l.title || 'Item ' + (i + 1))}</span>` : ''}</p>
-                <div class="flex flex-wrap gap-1 text-[11px] font-bold mb-1" role="group" aria-label="How to split">${MODES.map(([k, lab]) => `<button type="button" data-sl="${i}" data-mode="${k}" aria-pressed="${l.mode === k}" class="tap-s px-2.5 py-1 rounded-lg ${l.mode === k ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${lab}</button>`).join('')}</div>
-                <div class="divide-y divide-slate-100">${people}</div><p data-sl="${i}" data-sum class="mt-1 text-[11px] text-slate-500"></p></div>`;
+        return sum + `<div class="mt-1 rounded-xl bg-white border border-slate-200 p-2"><div class="flex flex-wrap gap-1 text-[11px] font-bold mb-1" role="group" aria-label="How to split">${MODES.map(([k, lab]) => `<button type="button" data-sl="${i}" data-mode="${k}" aria-pressed="${l.mode === k}" class="tap-s px-2.5 py-1 rounded-lg ${l.mode === k ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'}">${lab}</button>`).join('')}</div>
+            <div class="divide-y divide-slate-100">${people}</div><p data-sl="${i}" data-sum class="mt-1 text-[11px] text-slate-500"></p></div>`;
     },
     // Receipt photo (same reader as the transaction log): fills the first item, and can list every purchased line as an item
     scanHtml() {
@@ -347,7 +352,7 @@ export const GroupManager = {
     listScanItems() {
         const d = this.draft, sc = this.scan; if (!sc?.items?.length) return;
         const base = d.lines[0];
-        d.lines = sc.items.map((it) => this.newLine({ title: it.name, amount: it.amount.toFixed(2), mainGroup: base.mainGroup, subs: [...base.subs], who: new Set(base.who), mode: base.mode === 'equal' ? 'equal' : 'equal' }));
+        d.lines = sc.items.map((it) => this.newLine({ title: it.name, amount: it.amount.toFixed(2), who: new Set(base.who) }));
         this.syncTotal();
         this.scan = { ...sc, items: null, msg: `Listed ${d.lines.length} items${sc.merchant ? ' from ' + sc.merchant : ''}. Check each one, set its group if needed, then save.`, bad: false };
         this.render();
@@ -403,7 +408,7 @@ export const GroupManager = {
             await this.refresh(); this.view = 'detail'; this.tab = 'items'; this.render(); return;
         }
         const lines = d.lines;
-        const base = (l) => ({ action: 'save_group_item', groupId: this.g.id, title: l.title, amount: Number(String(l.amount).replace(/,/g, '')), date: d.date, mainGroup: l.mainGroup, s1: l.subs[0], s2: l.subs[1], s3: l.subs[2], s4: l.subs[3], s5: l.subs[4] });
+        const base = (l) => ({ action: 'save_group_item', groupId: this.g.id, title: l.title, amount: Number(String(l.amount).replace(/,/g, '')), date: d.date, mainGroup: d.mainGroup, s1: d.subs[0], s2: d.subs[1], s3: d.subs[2], s4: d.subs[3], s5: d.subs[4] });
         const split = (l, amount) => {
             if (!l.who.size) return { error: 'Pick at least one person who shares it.' };
             if (l.mode === 'equal') return { participants: [...l.who] };
@@ -427,7 +432,7 @@ export const GroupManager = {
             const p = { ...base(l), ...(d.id ? { id: d.id } : {}) };
             if (contrib) p.payers = payersFor(p.amount); else p.payer = d.payer;
             const sp = split(l, p.amount);
-            if (sp.error) { this.itemError(sp.error, i); return; }
+            if (sp.error) { if (!l.open) { l.open = true; this.render(); } this.itemError(sp.error, i); return; }
             posts.push({ ...p, ...sp });
         }
         let saved = 0;
@@ -498,7 +503,7 @@ export const GroupManager = {
                 }
             }
         }
-        if (t.dataset.lsub !== undefined) { const l = d.lines[Number(t.dataset.li)]; if (l) l.subs[Number(t.dataset.lsub)] = t.value; }
+        if (t.dataset.sub !== undefined) d.subs[Number(t.dataset.sub)] = t.value;
         if (t.dataset.payw !== undefined) { t.checked ? d.payWho.add(t.dataset.payw) : d.payWho.delete(t.dataset.payw); if (e.type === 'change') this.render(); }
         if (t.dataset.paya !== undefined) { d.payAmt[t.dataset.paya] = t.value; this.sumCheck(); }
         if (t.dataset.cust !== undefined || t.dataset.paya !== undefined || t.dataset.who !== undefined || t.dataset.payw !== undefined) document.querySelectorAll('#groupsBody [data-sum], #groupsBody [data-paysum]').forEach((x) => window.FormKit.clear(x));
@@ -554,10 +559,11 @@ export const GroupManager = {
         }
         if (ds.tab) { this.tab = ds.tab; return this.render(); }
         if ('people' in ds) return this.editMembers();
-        if (ds.addlsub !== undefined) { const l = this.draft.lines[Number(ds.addlsub)]; l.subShown = Math.min(5, l.subShown + 1); return this.render(); }
+        if ('addsub' in ds) { this.draft.subShown = Math.min(5, this.draft.subShown + 1); return this.render(); }
+        if (ds.togglesplit !== undefined) { const l = this.draft.lines[Number(ds.togglesplit)]; l.open = !l.open; return this.render(); }
         if ('addline' in ds) {
             const d = this.draft, last = d.lines[d.lines.length - 1];
-            d.lines.push(this.newLine({ mainGroup: last.mainGroup, subs: [...last.subs], who: new Set(last.who) }));
+            d.lines.push(this.newLine({ who: new Set(last.who) }));
             this.syncTotal(); return this.render();
         }
         if (ds.rmline !== undefined) { const d = this.draft; if (d.lines.length > 1) { d.lines.splice(Number(ds.rmline), 1); this.syncTotal(); this.render(); } return; }
