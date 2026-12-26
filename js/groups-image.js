@@ -25,51 +25,53 @@ function paint(ctx, g, H, dry) {
     ctx.fillText(maxW ? fit(ctx, s, maxW) : s, x, y);
   };
   if (!dry) {
-    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#4c1d95'); bg.addColorStop(0.22, '#f1f5f9'); bg.addColorStop(1, '#f1f5f9');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
   }
   let y = 120;
-  text('SPLIT SUMMARY', PAD, y, 30, 800, 'rgba(255,255,255,.7)');
+  text('SPLIT SUMMARY', PAD, y, 30, 800, '#94a3b8');
   y += 84;
-  text(g.name, PAD, y, 76, 800, '#ffffff', 'left', W - PAD * 2);
+  text(g.name, PAD, y, 76, 800, '#0f172a', 'left', W - PAD * 2);
   y += 56;
   const range = dates.length ? (dates[0] === dates[dates.length - 1] ? day(dates[0]) : `${day(dates[0])} to ${day(dates[dates.length - 1])}`) : '';
-  text(`${range}${range ? '  ·  ' : ''}${g.status === 'settled' ? 'Settled' : 'Not settled yet'}`, PAD, y, 32, 600, 'rgba(255,255,255,.85)');
+  text(`${range}${range ? '  ·  ' : ''}${g.status === 'settled' ? 'Settled' : 'Not settled yet'}`, PAD, y, 32, 600, '#64748b');
   y += 90;
   // total card
-  if (!dry) { ctx.fillStyle = '#fff'; rr(ctx, PAD, y, W - PAD * 2, 200, 36); ctx.shadowColor = 'rgba(15,23,42,.12)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8; ctx.fill(); ctx.shadowColor = 'transparent'; }
+  if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, 200, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
   text('TOTAL SPENT', PAD + 44, y + 70, 28, 800, '#94a3b8');
   text(money(g.total), PAD + 44, y + 148, 78, 800, '#0f172a');
   text(`${spend.length} expense${spend.length === 1 ? '' : 's'}`, W - PAD - 44, y + 148, 34, 700, '#64748b', 'right');
   y += 200 + 70;
 
   // items
-  text('EXPENSES', PAD, y, 28, 800, '#94a3b8'); y += 24;
-  const shown = spend.slice(0, MAX_ITEMS);
+  text('SPENT ON', PAD, y, 28, 800, '#94a3b8'); y += 24;
+  // Subtotals by first sub-group (main group when there is none), biggest first, so the list stays short
+  const bySub = new Map();
+  spend.forEach((i) => { const k = (i.s1 || '').trim() || (i.mainGroup || '').trim() || 'Other'; const e = bySub.get(k) || { name: k, amount: 0, n: 0 }; e.amount += i.amount; e.n++; bySub.set(k, e); });
+  const subs = [...bySub.values()].sort((a, b) => b.amount - a.amount);
+  const shown = subs.slice(0, MAX_ITEMS);
   const rowH = 118;
-  if (!dry) { ctx.fillStyle = '#fff'; rr(ctx, PAD, y, W - PAD * 2, shown.length * rowH + 20, 36); ctx.fill(); }
+  if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, shown.length * rowH + 20, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
   y += 10;
-  shown.forEach((i, k) => {
+  shown.forEach((e, k) => {
     const top = y + k * rowH;
-    if (!dry && k) { ctx.fillStyle = '#eef2f7'; ctx.fillRect(PAD + 40, top, W - PAD * 2 - 80, 2); }
-    const payer = (i.payers || []).map((p) => nm(p.memberId)).join(' + ');
-    text(i.title, PAD + 44, top + 54, 38, 700, '#0f172a', 'left', 600);
-    text(`${dayShort(i.date)}${payer ? '  ·  Paid by ' + payer : ''}${i.mainGroup ? '  ·  ' + i.mainGroup : ''}`, PAD + 44, top + 94, 26, 500, '#64748b', 'left', 620);
-    text(money(i.amount), W - PAD - 44, top + 66, 40, 800, '#0f172a', 'right');
+    if (!dry && k) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(PAD + 40, top, W - PAD * 2 - 80, 2); }
+    text(e.name, PAD + 44, top + 56, 40, 700, '#0f172a', 'left', 620);
+    text(`${e.n} item${e.n === 1 ? '' : 's'}`, PAD + 44, top + 94, 26, 500, '#64748b');
+    text(money(e.amount), W - PAD - 44, top + 72, 42, 800, '#0f172a', 'right');
   });
   y += shown.length * rowH + 10;
-  if (spend.length > shown.length) { y += 44; text(`+ ${spend.length - shown.length} more expenses`, W / 2, y, 30, 700, '#64748b', 'center'); y += 10; }
+  if (subs.length > shown.length) { y += 44; text(`+ ${subs.length - shown.length} more`, W / 2, y, 30, 700, '#64748b', 'center'); y += 10; }
   if (pays.length) { y += 52; text(`${pays.length} payment${pays.length === 1 ? '' : 's'} between members, ${money(pays.reduce((t, i) => t + i.amount, 0))}`, PAD, y, 28, 600, '#64748b'); }
   y += 80;
 
   // balances
   text('EACH PERSON', PAD, y, 28, 800, '#94a3b8'); y += 24;
   const bh = 124;
-  if (!dry) { ctx.fillStyle = '#fff'; rr(ctx, PAD, y, W - PAD * 2, g.balances.length * bh + 20, 36); ctx.fill(); }
+  if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, g.balances.length * bh + 20, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
   y += 10;
   g.balances.forEach((b, k) => {
     const top = y + k * bh;
-    if (!dry && k) { ctx.fillStyle = '#eef2f7'; ctx.fillRect(PAD + 40, top, W - PAD * 2 - 80, 2); }
+    if (!dry && k) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(PAD + 40, top, W - PAD * 2 - 80, 2); }
     text(nm(b.id), PAD + 44, top + 56, 38, 700, '#0f172a', 'left', 520);
     text(`Paid ${money(b.paid)}  ·  Share ${money(b.owed)}`, PAD + 44, top + 98, 26, 500, '#64748b', 'left', 560);
     const col = b.net > 0.004 ? '#059669' : b.net < -0.004 ? '#dc2626' : '#94a3b8';
@@ -81,12 +83,12 @@ function paint(ctx, g, H, dry) {
   text(g.transfers.length ? 'WHO PAYS WHOM' : 'ALL SETTLED', PAD, y, 28, 800, '#94a3b8'); y += 24;
   if (g.transfers.length) {
     const th = 112;
-    if (!dry) { ctx.fillStyle = '#ede9fe'; rr(ctx, PAD, y, W - PAD * 2, g.transfers.length * th + 20, 36); ctx.fill(); }
+    if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, g.transfers.length * th + 20, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
     y += 10;
     g.transfers.forEach((t, k) => {
       const top = y + k * th;
-      text(`${nm(t.from)}  pays  ${nm(t.to)}`, PAD + 44, top + 68, 36, 700, '#4c1d95', 'left', 640);
-      text(money(t.amount), W - PAD - 44, top + 68, 42, 800, '#4c1d95', 'right');
+      text(`${nm(t.from)}  pays  ${nm(t.to)}`, PAD + 44, top + 68, 36, 700, '#0f172a', 'left', 640);
+      text(money(t.amount), W - PAD - 44, top + 68, 42, 800, '#0f172a', 'right');
     });
     y += g.transfers.length * th + 10;
   } else {
