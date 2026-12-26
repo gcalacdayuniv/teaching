@@ -1,9 +1,9 @@
 import { peso as money } from './format.js';
 // js/groups-image.js - a picture of a group's summary (items, who paid, balances, who pays whom) for a story or a chat.
-const W = 1080, PAD = 64, MAX_ITEMS = 40;
+const W = 1080, H = 1920, PAD = 56;
 const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+const INK = '#0f172a', MUTE = '#64748b', FAINT = '#94a3b8', LINE = '#e2e8f0', CARD = '#f8fafc';
 const day = (iso) => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }); };
-const dayShort = (iso) => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }); };
 
 function fit(ctx, text, maxW) {
   let t = String(text || '');
@@ -13,98 +13,103 @@ function fit(ctx, text, maxW) {
 }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 
-// Draws everything; with dry = true only measures. Returns the height used.
-function paint(ctx, g, H, dry) {
+// One dashboard screen (1080 x 1920). k scales the row heights so a big group still fits; returns the height used at that k.
+function paint(ctx, g, k, dry) {
   const nm = (id) => (g.members.find((m) => m.id === id) || {}).name || '?';
-  const spend = g.items.filter((i) => !i.transfer).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const pays = g.items.filter((i) => i.transfer);
+  const spend = g.items.filter((i) => !i.transfer);
   const dates = g.items.map((i) => i.date).filter(Boolean).sort();
   const text = (s, x, y, size, weight, color, align = 'left', maxW) => {
     if (dry) return;
     ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
     ctx.fillText(maxW ? fit(ctx, s, maxW) : s, x, y);
   };
-  if (!dry) {
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-  }
-  let y = 120;
-  text('SPLIT SUMMARY', PAD, y, 30, 800, '#94a3b8');
-  y += 84;
-  text(g.name, PAD, y, 76, 800, '#0f172a', 'left', W - PAD * 2);
-  y += 56;
+  const box = (x, y, w, h, r = 32) => { if (dry) return; ctx.fillStyle = CARD; rr(ctx, x, y, w, h, r); ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.stroke(); };
+  const rule = (y) => { if (!dry) { ctx.fillStyle = LINE; ctx.fillRect(PAD + 36, y, W - PAD * 2 - 72, 2); } };
+  if (!dry) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+  const IN = PAD + 40, OUT = W - PAD - 40;
+
+  // header
+  let y = 96;
+  text('SPLIT SUMMARY', PAD, y, 26, 800, FAINT);
+  text(g.status === 'settled' ? 'SETTLED' : 'NOT SETTLED YET', W - PAD, y, 26, 800, g.status === 'settled' ? '#059669' : '#d97706', 'right');
+  y += 76; text(g.name, PAD, y, 70, 800, INK, 'left', W - PAD * 2);
+  y += 48;
   const range = dates.length ? (dates[0] === dates[dates.length - 1] ? day(dates[0]) : `${day(dates[0])} to ${day(dates[dates.length - 1])}`) : '';
-  text(`${range}${range ? '  ·  ' : ''}${g.status === 'settled' ? 'Settled' : 'Not settled yet'}`, PAD, y, 32, 600, '#64748b');
-  y += 90;
-  // total card
-  if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, 200, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
-  text('TOTAL SPENT', PAD + 44, y + 70, 28, 800, '#94a3b8');
-  text(money(g.total), PAD + 44, y + 148, 78, 800, '#0f172a');
-  text(`${spend.length} expense${spend.length === 1 ? '' : 's'}`, W - PAD - 44, y + 148, 34, 700, '#64748b', 'right');
-  y += 200 + 70;
+  text(range, PAD, y, 30, 600, MUTE);
 
-  // items
-  text('SPENT ON', PAD, y, 28, 800, '#94a3b8'); y += 24;
-  // Subtotals by first sub-group (main group when there is none), biggest first, so the list stays short
-  const bySub = new Map();
-  spend.forEach((i) => { const k = (i.s1 || '').trim() || (i.mainGroup || '').trim() || 'Other'; const e = bySub.get(k) || { name: k, amount: 0, n: 0 }; e.amount += i.amount; e.n++; bySub.set(k, e); });
-  const subs = [...bySub.values()].sort((a, b) => b.amount - a.amount);
-  const shown = subs.slice(0, MAX_ITEMS);
-  const rowH = 118;
-  if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, shown.length * rowH + 20, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
-  y += 10;
-  shown.forEach((e, k) => {
-    const top = y + k * rowH;
-    if (!dry && k) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(PAD + 40, top, W - PAD * 2 - 80, 2); }
-    text(e.name, PAD + 44, top + 56, 40, 700, '#0f172a', 'left', 620);
-    text(`${e.n} item${e.n === 1 ? '' : 's'}`, PAD + 44, top + 94, 26, 500, '#64748b');
-    text(money(e.amount), W - PAD - 44, top + 72, 42, 800, '#0f172a', 'right');
-  });
-  y += shown.length * rowH + 10;
-  if (subs.length > shown.length) { y += 44; text(`+ ${subs.length - shown.length} more`, W / 2, y, 30, 700, '#64748b', 'center'); y += 10; }
-  if (pays.length) { y += 52; text(`${pays.length} payment${pays.length === 1 ? '' : 's'} between members, ${money(pays.reduce((t, i) => t + i.amount, 0))}`, PAD, y, 28, 600, '#64748b'); }
-  y += 80;
+  // KPI tiles
+  y += 42;
+  const th = 176, gap = 24, w1 = Math.round((W - PAD * 2 - gap * 2) * 0.5), w2 = Math.round((W - PAD * 2 - gap * 2) * 0.25);
+  const tiles = [[w1, 'TOTAL SPENT', money(g.total), 64], [w2, 'EXPENSES', String(spend.length), 64], [w2, 'MEMBERS', String(g.members.length), 64]];
+  let x = PAD;
+  tiles.forEach(([w, lab, val, sz]) => { box(x, y, w, th); text(lab, x + 30, y + 54, 22, 800, FAINT); text(val, x + 30, y + 130, sz, 800, INK, 'left', w - 50); x += w + gap; });
+  y += th + 56;
 
-  // balances
-  text('EACH PERSON', PAD, y, 28, 800, '#94a3b8'); y += 24;
-  const bh = 124;
-  if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, g.balances.length * bh + 20, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
-  y += 10;
-  g.balances.forEach((b, k) => {
-    const top = y + k * bh;
-    if (!dry && k) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(PAD + 40, top, W - PAD * 2 - 80, 2); }
-    text(nm(b.id), PAD + 44, top + 56, 38, 700, '#0f172a', 'left', 520);
-    text(`Paid ${money(b.paid)}  ·  Share ${money(b.owed)}`, PAD + 44, top + 98, 26, 500, '#64748b', 'left', 560);
-    const col = b.net > 0.004 ? '#059669' : b.net < -0.004 ? '#dc2626' : '#94a3b8';
-    text(`${b.net > 0.004 ? '+' : b.net < -0.004 ? '-' : ''}${money(Math.abs(b.net))}`, W - PAD - 44, top + 76, 42, 800, col, 'right');
+  // spent on: bars by first sub-group
+  const by = new Map();
+  spend.forEach((i) => { const key = (i.s1 || '').trim() || (i.mainGroup || '').trim() || 'Other'; const e = by.get(key) || { name: key, amount: 0, n: 0 }; e.amount += i.amount; e.n++; by.set(key, e); });
+  let subs = [...by.values()].sort((a, b) => b.amount - a.amount);
+  if (subs.length > 5) { const rest = subs.slice(4); subs = [...subs.slice(0, 4), { name: `${rest.length} more`, amount: rest.reduce((t, e) => t + e.amount, 0), n: rest.reduce((t, e) => t + e.n, 0) }]; }
+  const sum = subs.reduce((t, e) => t + e.amount, 0) || 1;
+  text('SPENT ON', PAD, y, 24, 800, FAINT); y += 20;
+  const sh = Math.round(86 * k);
+  box(PAD, y, W - PAD * 2, subs.length * sh + 24);
+  y += 12;
+  subs.forEach((e, i) => {
+    const top = y + i * sh;
+    text(e.name, IN, top + sh * 0.46, 34, 700, INK, 'left', 520);
+    text(`${Math.round(e.amount / sum * 100)}%`, IN + 540, top + sh * 0.46, 26, 600, MUTE);
+    text(money(e.amount), OUT, top + sh * 0.46, 36, 800, INK, 'right');
+    if (!dry) { ctx.fillStyle = LINE; rr(ctx, IN, top + sh * 0.62, OUT - IN, 12, 6); ctx.fill(); ctx.fillStyle = INK; rr(ctx, IN, top + sh * 0.62, Math.max(12, (OUT - IN) * e.amount / sum), 12, 6); ctx.fill(); }
   });
-  y += g.balances.length * bh + 10 + 80;
+  y += subs.length * sh + 12 + 52;
+
+  // each person
+  let people = [...g.balances].sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+  const hidden = Math.max(0, people.length - 5); people = people.slice(0, 5);
+  text('EACH PERSON', PAD, y, 24, 800, FAINT); y += 20;
+  const ph = Math.round(92 * k), extra = hidden ? Math.round(52 * k) : 0;
+  box(PAD, y, W - PAD * 2, people.length * ph + extra + 24);
+  y += 12;
+  people.forEach((b, i) => {
+    const top = y + i * ph;
+    if (i) rule(top);
+    text(nm(b.id), IN, top + ph * 0.45, 34, 700, INK, 'left', 480);
+    text(`Paid ${money(b.paid)}  ·  Share ${money(b.owed)}`, IN, top + ph * 0.8, 24, 500, MUTE, 'left', 560);
+    const col = b.net > 0.004 ? '#059669' : b.net < -0.004 ? '#dc2626' : FAINT;
+    text(`${b.net > 0.004 ? '+' : b.net < -0.004 ? '-' : ''}${money(Math.abs(b.net))}`, OUT, top + ph * 0.58, 38, 800, col, 'right');
+  });
+  if (hidden) text(`+ ${hidden} more people`, W / 2, y + people.length * ph + extra * 0.7, 24, 600, MUTE, 'center');
+  y += people.length * ph + extra + 12 + 52;
 
   // who pays whom
-  text(g.transfers.length ? 'WHO PAYS WHOM' : 'ALL SETTLED', PAD, y, 28, 800, '#94a3b8'); y += 24;
-  if (g.transfers.length) {
-    const th = 112;
-    if (!dry) { ctx.fillStyle = '#f8fafc'; rr(ctx, PAD, y, W - PAD * 2, g.transfers.length * th + 20, 36); ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke(); }
-    y += 10;
-    g.transfers.forEach((t, k) => {
-      const top = y + k * th;
-      text(`${nm(t.from)}  pays  ${nm(t.to)}`, PAD + 44, top + 68, 36, 700, '#0f172a', 'left', 640);
-      text(money(t.amount), W - PAD - 44, top + 68, 42, 800, '#0f172a', 'right');
-    });
-    y += g.transfers.length * th + 10;
-  } else {
-    y += 30; text('Everyone is even. Nobody owes anything.', PAD, y + 20, 34, 600, '#64748b'); y += 40;
-  }
-  y += 90;
-  text('Made with My Finances · Split', W / 2, y, 26, 600, '#94a3b8', 'center');
-  return y + 90;
+  const tr = g.transfers.slice(0, 4), tmore = g.transfers.length - tr.length;
+  text(g.transfers.length ? 'WHO PAYS WHOM' : 'ALL SETTLED', PAD, y, 24, 800, FAINT); y += 20;
+  const trh = Math.round(76 * k), trExtra = tmore > 0 ? Math.round(48 * k) : 0, rows = Math.max(1, tr.length);
+  box(PAD, y, W - PAD * 2, rows * trh + trExtra + 24);
+  y += 12;
+  if (!tr.length) text('Everyone is even. Nobody owes anything.', IN, y + trh * 0.62, 30, 600, MUTE);
+  tr.forEach((t, i) => {
+    const top = y + i * trh;
+    if (i) rule(top);
+    text(`${nm(t.from)}  pays  ${nm(t.to)}`, IN, top + trh * 0.62, 32, 700, INK, 'left', 640);
+    text(money(t.amount), OUT, top + trh * 0.62, 36, 800, INK, 'right');
+  });
+  if (tmore > 0) text(`+ ${tmore} more payments`, W / 2, y + tr.length * trh + trExtra * 0.7, 24, 600, MUTE, 'center');
+  y += rows * trh + trExtra + 12;
+  return y;
 }
 
-// A PNG of the summary: story shaped (1080 x 1920) at least, as tall as needed for a long list.
+// One portrait phone screen (1080 x 1920) laid out like a dashboard.
 export async function summaryImage(g) {
   const probe = document.createElement('canvas').getContext('2d');
-  const h = Math.max(1920, Math.ceil(paint(probe, g, 0, true)));
-  const c = document.createElement('canvas'); c.width = W; c.height = h;
-  paint(c.getContext('2d'), g, h, false);
+  const h1 = paint(probe, g, 1, true), h0 = paint(probe, g, 0.5, true), foot = 110;
+  // rows grow to fill a small group's screen and shrink for a big one
+  const k = Math.max(0.55, Math.min(1.6, 1 - (h1 + foot - H) / (2 * (h1 - h0))));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  paint(ctx, g, k, false);
+  ctx.font = `600 24px ${FONT}`; ctx.fillStyle = FAINT; ctx.textAlign = 'center'; ctx.fillText('Made with My Finances · Split', W / 2, H - 56);
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
   if (!blob) throw new Error('Could not make the picture.');
   return blob;
