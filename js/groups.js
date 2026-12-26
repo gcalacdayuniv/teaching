@@ -4,6 +4,7 @@ import { CONFIG, API } from './globals.js';
 import * as IO from './groups-io.js';
 import { MODES, computeShares } from './split-modes.js';
 import { shareSummary } from './groups-share.js';
+import { openImagePreview } from './groups-image.js';
 import { esc, peso as money } from './format.js';
 const post = (data) => API.post(CONFIG.ENDPOINTS.POST_ACTION, data);
 const today = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -228,7 +229,7 @@ export const GroupManager = {
         const tr = g.transfers.map((t) => `<li class="py-2 text-sm text-slate-700 flex items-center justify-between gap-2"><span><b>${esc(this.name(t.from))}</b> owes <b>${esc(this.name(t.to))}</b></span><span class="font-extrabold text-slate-800">${money(t.amount)}</span></li>`).join('');
         return `<div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Group balances</p><ul class="divide-y divide-slate-100">${rows}</ul></div>
             <div class="${CARD}"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Simplified debts</p>${tr ? `<ul class="divide-y divide-slate-100">${tr}</ul>` : '<p class="text-sm text-slate-400 py-2">Everyone is settled up.</p>'}</div>
-            <button type="button" data-share class="w-full h-10 rounded-xl border border-violet-200 text-violet-700 text-sm font-bold bg-white"><i class="fas fa-share-nodes mr-1.5"></i>Share ${open ? 'balances' : 'summary'}</button>
+            <div class="flex gap-2"><button type="button" data-shareimg class="flex-[1.4] h-10 rounded-xl bg-violet-600 text-white text-sm font-bold"><i class="fas fa-image mr-1.5"></i>Share as picture</button><button type="button" data-share class="flex-1 h-10 rounded-xl border border-violet-200 text-violet-700 text-sm font-bold bg-white"><i class="fas fa-share-nodes mr-1.5"></i>As text</button></div>
             ${open && g.isOwner ? `<button type="button" data-settle class="${BTN} w-full"><i class="fas fa-check mr-1.5"></i>Settle up</button><p class="text-[11px] text-slate-400">Settling up locks the group and files an "I owe" entry for each person who pays and an "I lent" entry for each person who is paid, on their Balance sheet. Guests have no sheet, so track their payments yourself.</p>`
                 : open ? '<p class="text-[11px] text-slate-400">The group creator settles up.</p>' : '<p class="text-[11px] text-slate-400">Settled up. The entries are on each person\'s Balance sheet.</p>'}`;
     },
@@ -611,6 +612,10 @@ export const GroupManager = {
                 const r = this.calcSplit(undefined, l); if (!r.error) r.shares.forEach((x) => { l.custom[x.memberId] = x.amount ? String(x.amount) : ''; });
             }
             l.mode = ds.mode; return this.render();
+        }
+        if ('shareimg' in ds) {
+            try { await openImagePreview(this.g); } catch (err) { window.Toast.show(err.message || 'Could not make the picture.', { kind: 'error', key: 'grp-img' }); }
+            return;
         }
         if ('share' in ds) {
             const r = await shareSummary(this.g);
