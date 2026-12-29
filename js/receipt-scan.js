@@ -27,6 +27,8 @@ export const ReceiptScan = {
     },
     // Returns YYYY-MM-DD or null. Dates in the future (OCR slips) are dropped.
     date(text, todayIso) {
+        // permit, accreditation and validity dates printed at the bottom are not the purchase date
+        text = String(text).split('\n').filter((l) => !/valid|until|issued|expir|accred|ptu|permit|\bbir\b/i.test(l)).join('\n');
         const today = todayIso || new Date().toISOString().slice(0, 10);
         const cands = [];
         let m;
@@ -52,6 +54,9 @@ export const ReceiptScan = {
         for (const l of lines) {
             const letters = (l.match(/[A-Za-z]/g) || []).length;
             if (l.length < 3 || skip.test(l) || letters < l.replace(/\s/g, '').length * 0.6) continue;
+            // OCR noise has no real words: want two words of 4+ letters, or one of 5+
+            const words = l.match(/[A-Za-z]{4,}/g) || [];
+            if (words.length < 2 && !words.some((w) => w.length >= 5)) continue;
             const clean = l.replace(/[^A-Za-z0-9&'.\- ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
             if (clean.length >= 3) return clean === clean.toUpperCase() ? clean.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : clean;
         }
@@ -60,12 +65,17 @@ export const ReceiptScan = {
     // The purchased lines: "NAME ... price" (the last amount on the line is that line's total). Totals, tax, cash, change and the like are skipped.
     items(text) {
         const skip = /sub\s*-?\s*total|total|amount\s*due|amt\s*due|balance|cash|change|tender|vat|tax|disc|service|s\.?\s*charge|tip\b|card|visa|master|gcash|maya|point|senior|pwd|exempt|zero.?rated|qty|item\s*count|invoice|receipt|\bor\s*(no|#)|\btin\b|serial|terminal|cashier|table|order|date|time|tel\b|phone|ref\b|thank|www\./i;
+        const payLine = /\bpay\w*|\bcc\b|cash\s*card|e-?wallet/i;
+        const countLine = /\b\d+\s*[a-z]{0,2}t[eca][nm]\b|[it]t?[eca][nm]\s*[\(\{\[]\s*s/i;
         const lines = String(text).split(/\n/).map((l) => l.trim());
         const out = [];
-        const clean = (n) => n.replace(/^[\s\d.,xX*@#:\-]+(?=[A-Za-z])/, (q) => (/^\s*\d{1,3}\s*[xX*]?\s*$/.test(q) ? q.replace(/\s+/g, '') + ' ' : '')).replace(/[^A-Za-z0-9&'.\-+ \/]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[\s.\-]+$/, '').slice(0, 50);
+        const clean = (n) => n.replace(/^[\s\d.,xX*@#:\-]+(?=[A-Za-z])/, (q) => (/^\s*\d{1,3}\s*[xX*]?\s*$/.test(q) ? q.replace(/\s+/g, '') + ' ' : '')).replace(/[^A-Za-z0-9&'.\-+ \/]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[\s.\-]+$/, '').replace(/^[1Iil|]\s+(?=[A-Za-z])/, '').slice(0, 50);
         const isName = (n) => (n.match(/[A-Za-z]/g) || []).length >= 3;
-        lines.forEach((line, i) => {
-            if (!line || skip.test(line)) return;
+        lines.forEach((line0, i) => {
+            let line = line0;
+            if (!line || skip.test(line) || payLine.test(line) || countLine.test(line)) return;
+            // a trailing VAT flag (V) is often misread as a digit: "252.804" is 252.80 + a flag
+            line = line.replace(/(\d[.,]\d{2})\d(?=\s*$)/, '$1').replace(/(\d[.,])\s+(\d{2})(?!\d)/, '$1$2');
             MONEY.lastIndex = 0;
             const ms = []; let m;
             while ((m = MONEY.exec(line))) ms.push({ at: m.index + m[0].indexOf(m[1]), v: Number(m[1].replace(/,/g, '') + '.' + m[2]) });
@@ -95,6 +105,40 @@ export const ReceiptScan = {
         return c;
     },
 
+    // Faint ink (purple, blue or grey thermal print) under a shadow or on a busy background defeats a plain read.
+    // Use the green channel (ink is darkest there) and divide by the local paper brightness to flatten shadows.
+    normalized(canvas) {
+        const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const d = ctx.getImageData(0, 0, w, h).data, B = 10, gw = Math.ceil(w / B), gh = Math.ceil(h / B);
+        // paper brightness = median of each block, then median over 5 x 5 blocks (about a 50 px window): ink and stripes are the minority
+        const grid = new Float32Array(gw * gh), hist = new Uint16Array(256);
+        for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) {
+            hist.fill(0); let n = 0;
+            for (let y = by * B; y < Math.min(h, by * B + B); y++) for (let x = bx * B; x < Math.min(w, bx * B + B); x++) { hist[d[(y * w + x) * 4 + 1]]++; n++; }
+            let c = 0, k = 0; while (k < 255 && c + hist[k] < n / 2) c += hist[k++];
+            grid[by * gw + bx] = k;
+        }
+        const sm = new Float32Array(gw * gh), win = [];
+        for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) {
+            win.length = 0;
+            for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const y = by + dy, x = bx + dx; if (y >= 0 && y < gh && x >= 0 && x < gw) win.push(grid[y * gw + x]); }
+            win.sort((a, b) => a - b);
+            sm[by * gw + bx] = win[win.length >> 1];
+        }
+        const small = document.createElement('canvas'); small.width = gw; small.height = gh;
+        const sc = small.getContext('2d'), sd = sc.createImageData(gw, gh);
+        for (let i = 0; i < gw * gh; i++) { sd.data[i * 4] = sd.data[i * 4 + 1] = sd.data[i * 4 + 2] = sm[i]; sd.data[i * 4 + 3] = 255; }
+        sc.putImageData(sd, 0, 0);
+        const bg = document.createElement('canvas'); bg.width = w; bg.height = h;
+        const bc = bg.getContext('2d', { willReadFrequently: true }); bc.imageSmoothingEnabled = true; bc.drawImage(small, 0, 0, w, h);
+        const bd = bc.getImageData(0, 0, w, h).data, out = ctx.createImageData(w, h);
+        for (let i = 0; i < w * h; i++) { const v = Math.min(255, d[i * 4 + 1] / Math.max(1, bd[i * 4]) * 255); out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = v; out.data[i * 4 + 3] = 255; }
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(out, 0, 0);
+        return c;
+    },
+    // How much a read got: total, date, shop name and up to three item lines
+    score(r) { return (r.total != null) + !!r.date + !!r.merchant + Math.min(3, (r.items || []).length); },
+
     async scan(file, { onProgress, tesseractUrl, workerOptions, todayIso } = {}) {
         const say = (m) => onProgress && onProgress(m);
         say('Loading scanner…');
@@ -106,13 +150,17 @@ export const ReceiptScan = {
             await worker.setParameters({ tessedit_pageseg_mode: '4' });
             let text = (await worker.recognize(canvas)).data.text || '';
             let r = this.parse(text, todayIso);
-            if (r.total == null || !r.date) {
-                // Second try on a cleaned black-and-white copy, keep whichever read more
+            // A weak read gets a second try on a shadow-flattened copy, then on a black-and-white one; keep the best
+            const weak = (x) => x.total == null || !x.date || !x.items.length;
+            if (weak(r)) {
                 say('Trying again…');
-                const gray = TicketScan.gray(canvas), th = TicketScan.otsu(gray);
-                const text2 = (await worker.recognize(TicketScan.binarize(canvas, gray, Math.min(235, th + 10)))).data.text || '';
-                const r2 = this.parse(text2, todayIso);
-                if ((r2.total != null) + !!r2.date + !!r2.merchant > (r.total != null) + !!r.date + !!r.merchant) { r = r2; text = text2; }
+                const tries = [() => this.normalized(canvas), () => { const gray = TicketScan.gray(canvas), th = TicketScan.otsu(gray); return TicketScan.binarize(canvas, gray, Math.min(235, th + 10)); }];
+                for (const make of tries) {
+                    const t2 = (await worker.recognize(make())).data.text || '';
+                    const r2 = this.parse(t2, todayIso);
+                    if (this.score(r2) > this.score(r)) { r = r2; text = t2; }
+                    if (!weak(r)) break;
+                }
             }
             return { ...r, text };
         } finally { await worker.terminate(); }
