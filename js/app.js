@@ -16,6 +16,7 @@ import { Updater } from './updater.js';
 import { PushManagerUI } from './push.js';
 import './toast.js';
 import './form-kit.js';
+import './photo-pick.js';
 import { initKeyboard } from './keyboard.js';
 import { OfflineSync } from './offline.js';
 import { APP_VERSION } from './version.js';

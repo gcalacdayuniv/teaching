@@ -258,12 +258,12 @@ export const FinanceForm = {
                     <span id="finAmtHint_${idx}" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 pointer-events-none" aria-live="polite"></span>
                 </div>
                 <label for="finScan_${idx}" title="Scan a receipt" aria-label="Scan a receipt" class="cursor-pointer text-slate-400 hover:text-blue-500 transition w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0"><i class="fas fa-receipt"></i></label>
-                <input type="file" id="finScan_${idx}" accept="image/*" class="hidden">
+                <input type="file" id="finScan_${idx}" accept="image/*" data-photo class="hidden">
                 <label for="finFile_${idx}" title="Add/Update Image" class="cursor-pointer text-slate-400 hover:text-blue-500 transition relative w-10 h-10 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0">
                     <i class="fas fa-image"></i>
                     <span id="finFileBadge_${idx}" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border border-white rounded-full"></span>
                 </label>
-                <input type="file" id="finFile_${idx}" accept="image/*" class="hidden" onchange="document.getElementById('finFileBadge_${idx}').classList.remove('hidden'); document.getElementById('finFileBadge_${idx}').className='absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border border-white rounded-full';">
+                <input type="file" id="finFile_${idx}" accept="image/*" data-photo class="hidden" onchange="document.getElementById('finFileBadge_${idx}').classList.remove('hidden'); document.getElementById('finFileBadge_${idx}').className='absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border border-white rounded-full';">
                 <input type="hidden" id="finExistingFile_${idx}">
             </div>
 

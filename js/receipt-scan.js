@@ -136,8 +136,28 @@ export const ReceiptScan = {
         const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(out, 0, 0);
         return c;
     },
-    // How much a read got: total, date, shop name and up to three item lines
-    score(r) { return (r.total != null) + !!r.date + !!r.merchant + Math.min(3, (r.items || []).length); },
+    // How much a read got: total, date, shop name and up to three item lines; a total that matches the items counts extra
+    score(r) { return (r.total != null) + !!r.date + !!r.merchant + Math.min(3, (r.items || []).length) + (this.consistent(r) ? 3 : 0); },
+    sum(r) { return Math.round((r.items || []).reduce((a, i) => a + (Number(i.amount) || 0), 0) * 100) / 100; },
+    consistent(r) { return r.total != null && (r.items || []).length > 0 && Math.abs(this.sum(r) - r.total) < 0.011; },
+    // A misread digit or two (418.86 for 318.80) is the usual OCR slip: when the items add up to a number that close, trust the items
+    oneOff(a, b, max = 1) { const x = a.toFixed(2), y = b.toFixed(2); if (x.length !== y.length) return false; let n = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) n++; return n <= max; },
+    // Combine several reads of the same photo: the best read, plus whatever the others found that it missed
+    merge(reads) {
+        const best = reads.slice().sort((p, q) => this.score(q) - this.score(p))[0];
+        const r = { ...best };
+        for (const o of reads) {
+            if (!r.date && o.date) r.date = o.date;
+            if (!r.merchant && o.merchant) r.merchant = o.merchant;
+        }
+        if (r.items.length && !this.consistent(r)) {
+            const sum = this.sum(r);
+            const alt = reads.map((o) => o.total).find((t) => t != null && Math.abs(t - sum) < 0.011);
+            if (alt != null || (r.total != null && sum > 0 && this.oneOff(r.total, sum, r.items.length > 1 ? 2 : 1))) r.total = sum;
+            else if (r.total == null && sum > 0 && r.items.length > 1) r.total = sum;
+        }
+        return r;
+    },
 
     async scan(file, { onProgress, tesseractUrl, workerOptions, todayIso } = {}) {
         const say = (m) => onProgress && onProgress(m);
@@ -148,20 +168,25 @@ export const ReceiptScan = {
             say('Reading the receipt…');
             const canvas = await this.toCanvas(file);
             await worker.setParameters({ tessedit_pageseg_mode: '4' });
-            let text = (await worker.recognize(canvas)).data.text || '';
-            let r = this.parse(text, todayIso);
-            // A weak read gets a second try on a shadow-flattened copy, then on a black-and-white one; keep the best
-            const weak = (x) => x.total == null || !x.date || !x.items.length;
-            if (weak(r)) {
-                say('Trying again…');
-                const tries = [() => this.normalized(canvas), () => { const gray = TicketScan.gray(canvas), th = TicketScan.otsu(gray); return TicketScan.binarize(canvas, gray, Math.min(235, th + 10)); }];
-                for (const make of tries) {
-                    const t2 = (await worker.recognize(make())).data.text || '';
-                    const r2 = this.parse(t2, todayIso);
-                    if (this.score(r2) > this.score(r)) { r = r2; text = t2; }
-                    if (!weak(r)) break;
-                }
+            const reads = [], texts = [];
+            const read = async (cv, psm) => {
+                if (psm) await worker.setParameters({ tessedit_pageseg_mode: psm });
+                const t = (await worker.recognize(cv)).data.text || '';
+                texts.push(t); reads.push(this.parse(t, todayIso));
+            };
+            await read(canvas);
+            // Always compare with a shadow-flattened copy (a clean photo costs a few extra seconds, a shadowed one is rescued); then a black-and-white one if still thin
+            const weak = () => { const m = this.merge(reads); return !this.consistent(m) || !m.date || !m.items.length; };
+            say('Checking it again…');
+            const flat = this.normalized(canvas);
+            await read(flat, '4');
+            if (weak()) { say('One more look…'); await read(flat, '6'); }
+            if (weak()) {
+                const gray = TicketScan.gray(canvas), th = TicketScan.otsu(gray);
+                await read(TicketScan.binarize(canvas, gray, Math.min(235, th + 10)), '4');
             }
+            const r = this.merge(reads);
+            const text = texts[reads.map((x) => this.score(x)).indexOf(Math.max(...reads.map((x) => this.score(x))))] || texts[0];
             return { ...r, text };
         } finally { await worker.terminate(); }
     }
