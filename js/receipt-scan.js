@@ -66,6 +66,8 @@ export const ReceiptScan = {
     items(text) {
         const skip = /sub\s*-?\s*total|total|amount\s*due|amt\s*due|balance|cash|change|tender|vat|tax|disc|service|s\.?\s*charge|tip\b|card|visa|master|gcash|maya|point|senior|pwd|exempt|zero.?rated|qty|item\s*count|invoice|receipt|\bor\s*(no|#)|\btin\b|serial|terminal|cashier|table|order|date|time|tel\b|phone|ref\b|thank|www\./i;
         const payLine = /\bpay\w*|\bcc\b|cash\s*card|e-?wallet/i;
+        // VAT / tax summary lines, including OCR slips (VAI, UAT, V4T, VATable, Non-VAT, 12%)
+        const vatLine = /\b[vuy][a4][t1il]\b|vat\s*(able|-?\s*exempt|amount)|non-?\s*vat|\bv\.?a\.?t\b|%|\bnet\s*of\b|\bsales\b|\bzero\s*rated|\bvatable/i;
         const countLine = /\b\d+\s*[a-z]{0,2}t[eca][nm]\b|[it]t?[eca][nm]\s*[\(\{\[]\s*s/i;
         const lines = String(text).split(/\n/).map((l) => l.trim());
         const out = [];
@@ -73,7 +75,7 @@ export const ReceiptScan = {
         const isName = (n) => (n.match(/[A-Za-z]/g) || []).length >= 3;
         lines.forEach((line0, i) => {
             let line = line0;
-            if (!line || skip.test(line) || payLine.test(line) || countLine.test(line)) return;
+            if (!line || skip.test(line) || vatLine.test(line) || payLine.test(line) || countLine.test(line)) return;
             // a trailing VAT flag (V) is often misread as a digit: "252.804" is 252.80 + a flag
             line = line.replace(/(\d[.,]\d{2})\d(?=\s*$)/, '$1').replace(/(\d[.,])\s+(\d{2})(?!\d)/, '$1$2');
             MONEY.lastIndex = 0;
