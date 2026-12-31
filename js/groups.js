@@ -260,6 +260,7 @@ export const GroupManager = {
             : { mainGroup: '', subs: ['', '', '', '', ''], lines: [this.newLine({ who: new Set(g.members.map((m) => m.id)) })], amount: '', date: today(), payer: me, multi: false, payWho: new Set([me]), payAmt: {} };
         this.scan = null;
         this.draft.subShown = Math.max(1, ...this.draft.subs.map((x, n) => (x ? n + 1 : 0)));
+        this.draft.grpOpen = !this.draft.mainGroup;
         this.view = 'item'; this.render();
     },
     newLine(o = {}) {
@@ -288,14 +289,23 @@ export const GroupManager = {
             const on = d.payWho.has(m.id);
             return `<div class="flex items-center gap-2 py-1.5"><label class="flex items-center gap-2 flex-1 min-w-0 text-sm text-slate-700"><input type="checkbox" data-payw="${esc(m.id)}" class="w-4 h-4 accent-violet-600" ${on ? 'checked' : ''}><span class="truncate">${esc(m.name)}</span></label>${on ? `<input data-paya="${esc(m.id)}" data-num="calc" inputmode="decimal" value="${esc(d.payAmt[m.id] ?? '')}" placeholder="0.00" class="w-24 h-9 px-2 rounded-lg border border-slate-200 text-sm text-right">` : ''}</div>`;
         }).join('');
-        const subs = Array.from({ length: d.subShown }, (_, n) => `<input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" data-fl="Sub-group ${n + 1}" placeholder="Sub-group ${n + 1}" aria-label="Sub-group ${n + 1}" autocomplete="off" class="${INP} flex-1 min-w-[7rem]">`).join('');
+        const subs = Array.from({ length: d.subShown }, (_, n) => `<input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" data-fl="Sub-group ${n + 1}" placeholder="Sub-group ${n + 1}" aria-label="Sub-group ${n + 1}" autocomplete="off" class="${INP} w-full">`).join('');
+        const grpSum = [d.mainGroup, ...d.subs].filter(Boolean).map(esc).join(' › ');
+        const grpOpen = !!d.grpOpen || !d.mainGroup;
         return `<div class="max-w-xl mx-auto space-y-2">
             <div class="${CARD} space-y-2">
                 <div class="flex gap-1.5 items-end"><div class="shrink-0"><label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5" for="grpDate">Date</label><input id="grpDate" data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" class="${INP} !w-[9.5rem]"></div>
                     <div class="flex-1 min-w-0"><div class="flex items-center justify-between mb-0.5"><label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400" for="grpPayer">Paid by</label><button type="button" data-multipay class="text-[10px] font-bold text-violet-700">${d.multi ? 'One person' : 'Several people'}</button></div>
                     ${d.multi ? `<div class="h-10 flex items-center text-xs text-slate-500">${[...d.payWho].length} paying, see below</div>` : `<select id="grpPayer" data-f="payer" class="${INP}">${g.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`}</div></div>
                 ${d.multi ? `<div class="divide-y divide-slate-100 rounded-xl border border-slate-200 px-2">${payRows}</div><p data-paysum class="text-[11px] text-slate-500"></p>` : ''}
-                <div class="flex flex-wrap gap-1.5 items-center"><input data-f="mainGroup" list="dl_MainGroup" data-fl="Main group" data-msg="Pick a main group, like Food or Travel." required value="${esc(d.mainGroup)}" placeholder="Main group (whole receipt)" aria-label="Main group" maxlength="80" autocomplete="off" class="${INP} flex-1 min-w-[9rem]">${subs}${d.subShown < 5 ? `<button type="button" data-addsub class="text-xs font-bold text-blue-600 px-1"><i class="fas fa-plus text-[10px] mr-1"></i>Sub-group</button>` : ''}</div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50/60">
+                    <button type="button" data-togglegrp class="w-full flex items-center gap-2 px-3 h-10 text-left" aria-expanded="${grpOpen}"><i class="fas fa-layer-group text-violet-500 text-xs"></i><span class="flex-1 min-w-0 truncate text-sm ${grpSum ? 'font-semibold text-slate-800' : 'text-slate-400'}">${grpSum || 'Group (main and sub-groups)'}</span><i class="fas fa-chevron-${grpOpen ? 'up' : 'down'} text-[10px] text-slate-400"></i></button>
+                    <div class="${grpOpen ? '' : 'hidden'} px-3 pb-3 space-y-1.5">
+                        <input data-f="mainGroup" list="dl_MainGroup" data-fl="Main group" data-msg="Pick a main group, like Food or Travel." required value="${esc(d.mainGroup)}" placeholder="Main group (whole receipt)" aria-label="Main group" maxlength="80" autocomplete="off" class="${INP} w-full">
+                        ${subs}
+                        ${d.subShown < 5 ? `<button type="button" data-addsub class="text-xs font-bold text-blue-600 py-1"><i class="fas fa-plus text-[10px] mr-1"></i>Sub-group</button>` : ''}
+                    </div>
+                </div>
                 ${d.id ? '' : this.scanHtml()}
             </div>
             <div class="${CARD} space-y-2">
@@ -560,6 +570,7 @@ export const GroupManager = {
         }
         if (ds.tab) { this.tab = ds.tab; return this.render(); }
         if ('people' in ds) return this.editMembers();
+        if ('togglegrp' in ds) { const d = this.draft; d.grpOpen = !(d.grpOpen || !d.mainGroup); return this.render(); }
         if ('addsub' in ds) { this.draft.subShown = Math.min(5, this.draft.subShown + 1); return this.render(); }
         if (ds.togglesplit !== undefined) { const l = this.draft.lines[Number(ds.togglesplit)]; l.open = !l.open; return this.render(); }
         if ('addline' in ds) {
