@@ -291,7 +291,7 @@ export const GroupManager = {
         }).join('');
         const subs = Array.from({ length: d.subShown }, (_, n) => `<input data-sub="${n}" list="dl_SubGroup${n + 1}" value="${esc(d.subs[n])}" maxlength="80" data-fl="Sub-group ${n + 1}" placeholder="Sub-group ${n + 1}" aria-label="Sub-group ${n + 1}" autocomplete="off" class="${INP} w-full">`).join('');
         const grpSum = [d.mainGroup, ...d.subs].filter(Boolean).map(esc).join(' › ');
-        const grpOpen = !!d.grpOpen || !d.mainGroup;
+        const grpOpen = !!d.grpOpen;
         return `<div class="max-w-xl mx-auto space-y-2">
             <div class="${CARD} space-y-2">
                 <div class="flex gap-1.5 items-end"><div class="shrink-0"><label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5" for="grpDate">Date</label><input id="grpDate" data-f="date" type="date" data-fl="Date" required value="${esc(d.date)}" class="${INP} !w-[9.5rem]"></div>
@@ -411,6 +411,7 @@ export const GroupManager = {
     },
     async saveItem() {
         const d = this.draft;
+        if (!d.pay && !d.mainGroup && !d.grpOpen) { this.draft.grpOpen = true; this.render(); } // the required main group must be visible to be flagged
         if (!window.FormKit.validate(document.getElementById('groupsBody'))) return;
         if (d.pay) {
             if (d.from === d.to) return this.itemError('Choose two different people.');
@@ -570,7 +571,7 @@ export const GroupManager = {
         }
         if (ds.tab) { this.tab = ds.tab; return this.render(); }
         if ('people' in ds) return this.editMembers();
-        if ('togglegrp' in ds) { const d = this.draft; d.grpOpen = !(d.grpOpen || !d.mainGroup); return this.render(); }
+        if ('togglegrp' in ds) { const d = this.draft; d.grpOpen = !d.grpOpen; return this.render(); }
         if ('addsub' in ds) { this.draft.subShown = Math.min(5, this.draft.subShown + 1); return this.render(); }
         if (ds.togglesplit !== undefined) { const l = this.draft.lines[Number(ds.togglesplit)]; l.open = !l.open; return this.render(); }
         if ('addline' in ds) {
