@@ -84,6 +84,14 @@ export const FinanceExport = {
         this.downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }), `project_${name}.csv`);
     },
 
+    // Any list of raw records as a CSV download (used by "select several")
+    exportRecords(tx, fileName) {
+        const matrix = this.buildExportMatrix({ transactions: tx, teachingHours: [] });
+        if (!matrix.length) { window.Toast.show('Nothing to export.', { kind: 'info' }); return; }
+        const csv = [HEADERS, ...matrix].map(row => row.map(csvCell).join(',')).join('\r\n');
+        this.downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }), fileName);
+    },
+
     async exportLedger(format) {
         const matrix = this.buildExportMatrix();
         if (!matrix.length) {
